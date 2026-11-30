@@ -19,7 +19,7 @@ class PaymentQrPrivacyTest extends TestCase
             $this->markTestSkipped('Set PAYMENT_QR_NATIVE_TEST=1 in a verified environment with the existing Node QR dependencies.');
         }
         Http::fake();
-        $output = QrPngRenderer::dataUri('https://satflux.test/pay/e/synthetic-capability', 180, allowExternalFallback: false);
+        $output = QrPngRenderer::dataUri('https://satflux.test/pay/e/synthetic-capability', 180);
         $this->assertIsString($output);
         $png = base64_decode(substr($output, 22), true);
         $dimensions = getimagesizefromstring($png);
@@ -33,7 +33,7 @@ class PaymentQrPrivacyTest extends TestCase
         Http::fake();
         Process::fake(['*' => Process::result(output: self::PNG)]);
         $capability = 'https://satflux.test/pay/e/'.str_repeat('a', 64);
-        $this->assertSame(self::PNG, QrPngRenderer::dataUri($capability, 180, allowExternalFallback: false));
+        $this->assertSame(self::PNG, QrPngRenderer::dataUri($capability, 180));
         Process::assertRan(fn ($process) => $process->command === ['node', base_path('scripts/render-payment-qr.cjs')]
             && json_decode($process->input, true) === ['data' => $capability, 'size' => 180]
             && $process->timeout === 5);
@@ -41,11 +41,11 @@ class PaymentQrPrivacyTest extends TestCase
     }
 
     #[Test]
-    public function local_failure_does_not_send_the_private_capability_to_the_http_fallback(): void
+    public function local_failure_omits_the_qr_without_sending_payment_data(): void
     {
         Http::fake();
         Process::fake(['*' => Process::result(exitCode: 1)]);
-        $this->assertNull(QrPngRenderer::dataUri('https://satflux.test/pay/e/private', 180, allowExternalFallback: false));
+        $this->assertNull(QrPngRenderer::dataUri('https://satflux.test/pay/e/private', 180));
         Http::assertNothingSent();
     }
 
@@ -55,18 +55,20 @@ class PaymentQrPrivacyTest extends TestCase
         Http::fake();
         foreach (['data:image/png;base64,'.base64_encode('not a PNG'), str_repeat('a', 1_048_577)] as $output) {
             Process::fake(['*' => Process::result(output: $output)]);
-            $this->assertNull(QrPngRenderer::dataUri('private', 180, allowExternalFallback: false));
+            $this->assertNull(QrPngRenderer::dataUri('private', 180));
         }
         Http::assertNothingSent();
     }
 
     #[Test]
-    public function existing_bank_qr_http_fallback_is_preserved_without_starting_a_node_process(): void
+    public function bank_payment_data_uses_local_stdin_without_http(): void
     {
-        Process::fake();
-        Http::fake(['*' => Http::response(base64_decode(substr(self::PNG, 22)), 200)]);
-        $this->assertSame(self::PNG, QrPngRenderer::dataUri('synthetic-bank-data'));
-        Process::assertNothingRan();
-        Http::assertSent(fn ($request) => $request['data'] === 'synthetic-bank-data');
+        Http::fake();
+        Process::fake(['*' => Process::result(output: self::PNG)]);
+        $transfer = "BCD\n002\n1\nSCT\n\nExample Supplier\nDE89370400440532013000\nEUR123.45\n\n\nInvoice 1001";
+        $this->assertSame(self::PNG, QrPngRenderer::dataUri($transfer));
+        Process::assertRan(fn ($process) => $process->command === ['node', base_path('scripts/render-payment-qr.cjs')]
+            && json_decode($process->input, true) === ['data' => $transfer, 'size' => 200]);
+        Http::assertNothingSent();
     }
 }

@@ -225,7 +225,7 @@ class BusinessDocumentPdfService
             $qrTarget = $this->resolveBtcPayQrTarget($document);
             if ($qrTarget) {
                 $btcPayUrl = $qrTarget;
-                $btcPayQr = QrPngRenderer::dataUri($qrTarget, 180, allowExternalFallback: false);
+                $btcPayQr = QrPngRenderer::dataUri($qrTarget, 180);
             }
         }
 

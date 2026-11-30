@@ -2,12 +2,16 @@
 title: Invoice deductions, buyer details and payments
 category: invoicing
 order: 5
-updated: 2026-11-16
+updated: 2026-11-30
 ---
 
 # Invoice deductions, buyer details and payments
 
 Invoice details keep deductions, buyer identity and payment evidence together.
+
+## Saving during a connection loss
+
+In an open local-first invoice editor, saving a valid draft stores the changes on this device before requesting a number. If the server is unreachable, the editor confirms the local save. Reconnect and save the same draft again to issue it or download its PDF.
 
 ## Deduction items
 

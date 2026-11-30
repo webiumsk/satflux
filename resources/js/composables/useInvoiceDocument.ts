@@ -16,7 +16,7 @@ import {
   type EvoluDocumentSnapshotRow,
   type IssuedDocumentSnapshotV1,
 } from '../evolu/documentSnapshotCrud';
-import type { CompanyId, DocumentId } from '../evolu/schema';
+import type { CompanyId, DocumentId, DocumentLineId } from '../evolu/schema';
 import type { DocumentSavePayload } from '../evolu/documentCrud';
 import { calcDocumentTotals, payloadFromApiDocument, markLocalDocumentPaid } from '../evolu/documentCrud';
 import { hasHistoricalSignedSource, isSignedInvoiceLine, signedLineAmounts } from '../evolu/signedInvoiceLines';
@@ -47,6 +47,7 @@ import { invoicingDocumentRoutes, type InvoicingDocumentRoutes } from './useInvo
 import type { InvoicingDocumentKind } from './useInvoicingLayout';
 import { defaultWarehouseId, type WarehouseRow } from './useCompanyWarehouse';
 import { toAppRows } from "../evolu/queryLoad";
+import { withTimeout } from '../evolu/asyncTimeout';
 
 function parseDocumentAmountPaid(value: unknown): number | null {
   if (value == null || value === '') {
@@ -508,6 +509,9 @@ export function useInvoiceDocument() {
   function extractError(rawError: unknown) {
     companyLimitBlocked.value = false;
     const localMessage = asApiError(rawError).message;
+    if (localMessage && ['invalid_document_line', 'document_save_unconfirmed', 'document_save_missing'].includes(localMessage)) {
+      return t(`invoicing.${localMessage}`);
+    }
     if (localMessage && ["positive_total_required", "positive_quantity_required", "nonzero_quantity_required", "deduction_stock_not_supported", "unsupported_negative_lines"].includes(localMessage)) {
       return t(`invoicing.issue_error_${localMessage}`);
     }
@@ -880,7 +884,11 @@ export function useInvoiceDocument() {
     }
   });
 
+  let newDraftEditId: string | null = null;
   watch(documentId, async (id, prevId) => {
+    // The active editor already holds this new draft. Reloading it here can
+    // replace newer input while the number reservation is still pending.
+    if (!prevId && id && id === newDraftEditId) return;
     if (id) {
       await reloadDocument();
       return;
@@ -1314,31 +1322,67 @@ export function useInvoiceDocument() {
     );
   }
 
-  async function saveLocalDocumentFlow(): Promise<string | null> {
+  let pendingDocumentCommit: { id: DocumentId; completed: Promise<'confirmed' | 'missing' | 'unknown'> } | null = null;
+
+  async function waitForDocumentCommit(pending: NonNullable<typeof pendingDocumentCommit>) {
+    const result = await withTimeout(pending.completed, 10_000, 'document_save_unconfirmed');
+    // After a rollback the subscribed editor rows can still contain pre-COMMIT
+    // patches. A page reload discards them before the next replacement write.
+    if (result === 'missing') throw new Error('document_save_missing');
+    if (result !== 'confirmed') throw new Error('document_save_unconfirmed');
+    if (pendingDocumentCommit === pending) pendingDocumentCommit = null;
+  }
+
+  async function saveLocalDocumentFlow() {
     if (!local) return null;
+    // After an uncertain commit, avoid inserting replacement lines until the
+    // same document's earlier write is acknowledged and its rows can be read.
+    if (pendingDocumentCommit && documentId.value === pendingDocumentCommit.id) {
+      await waitForDocumentCommit(pendingDocumentCommit);
+    }
     await local.refreshAll();
     const p = payload() as DocumentSavePayload;
     const isNewDocument = !documentId.value;
     const wasDraft = isNewDocument || documentStatus.value === 'draft';
+    let onComplete!: (lineId: DocumentLineId) => void;
+    const receipt = new Promise<DocumentLineId>(resolve => { onComplete = resolve; });
     const saveResult = local.saveLocalDocument(
       local.evolu,
       companyId.value as CompanyId,
       p,
       {
         ...localSaveOptions(),
+        onComplete,
       },
     );
     if (!saveResult.ok) {
       throw new Error(typeof saveResult.error === 'string' ? saveResult.error : 'validation');
     }
     const docId = saveResult.value.id;
+    // Evolu posts onComplete before SQLite COMMIT. A private query for one
+    // freshly inserted line runs in the worker after COMMIT, including on an
+    // edit where the document's existing ID would also match after rollback.
+    const completed = receipt.then(async lineId => {
+      const query = local.evolu.createQuery(db => db.selectFrom('documentLine').select('id')
+        .where('id', '=', lineId).where('documentId', '=', docId));
+      const rows = await local.evolu.loadQuery(query);
+      return rows.some(row => row.id === lineId) ? 'confirmed' as const : 'missing' as const;
+    }).catch(() => 'unknown' as const);
+    const pending = { id: docId, completed };
+    pendingDocumentCommit = pending;
     if (isNewDocument) {
-      await router.replace({
-        name: documentRoutes.value.edit,
-        params: { companyId: companyId.value, documentId: docId },
-      });
-      await local.refreshAll();
+      newDraftEditId = docId;
+      try {
+        await router.replace({
+          name: documentRoutes.value.edit,
+          params: { companyId: companyId.value, documentId: docId },
+        });
+      } finally {
+        newDraftEditId = null;
+      }
     }
+    await waitForDocumentCommit(pending);
+    if (isNewDocument) await local.refreshAll();
     if (wasDraft) {
       const companyRow = toAppRows<import('../evolu/companyMap').EvoluCompanyRow>(
         local.companyRows.value,
@@ -1364,6 +1408,9 @@ export function useInvoiceDocument() {
         companyRow,
       );
       if (!issueResult.ok) {
+        if (issueResult.error === 'issue_requires_online') {
+          return { id: docId, outcome: 'draft_saved_offline' } as const;
+        }
         throw new Error(typeof issueResult.error === 'string' ? issueResult.error : 'issue');
       }
       await local.refreshAll();
@@ -1371,7 +1418,7 @@ export function useInvoiceDocument() {
       if (apiDoc) await applyDocument(apiDoc);
     }
     await refreshFrozenIssuedContent();
-    return docId;
+    return { id: docId, outcome: 'saved' } as const;
   }
 
   async function persistLocalPdfOptions(): Promise<void> {

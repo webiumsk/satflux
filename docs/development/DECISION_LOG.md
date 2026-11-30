@@ -1,5 +1,12 @@
 # Development decision log
 
+## Keep local save separate from online issuance - 2026-11-30
+
+The owner approved the bounded draft confirmation and PDF privacy fixes.
+Invoice numbers continue to come from the server. PDF rendering stays on
+Satflux, and bank QR generation is local to the renderer. Existing session
+and plan authorization apply.
+
 ## 2026-11-19 - Publish the reviewed public documentation branch
 
 The owner authorizes committing and pushing `feat/public-llm-docs` to

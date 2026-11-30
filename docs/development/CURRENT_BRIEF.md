@@ -1,6 +1,10 @@
 # Satflux current brief
 
-Updated 2026-11-18.
+Updated 2026-11-30.
+
+- The invoice draft and PDF privacy fixes are on
+  `fix/invoice-export-privacy-and-draft-status`. See the latest invoicing
+  entry in [Project state](PROJECT_STATE.md) for review and test evidence.
 
 - Use the Product Owner's current request to identify the active task and authorized
   scope. Verify the checkout, branch, remote and local edits before acting.

@@ -1,5 +1,11 @@
 # Development roadmap
 
+## Offline invoice editing and export - 2026-11-30
+
+The reviewed branch covers editing in an already-open tab and narrowing
+export payloads. Offline startup and a time-limited offline Pro authorization
+would require a separate design for session expiry, logout and account changes.
+
 ## Public documentation discovery and agent instructions - 2026-11-18
 
 The owner approves initial HTML, Markdown and a curated `/llms.txt` for public

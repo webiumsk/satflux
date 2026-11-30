@@ -466,7 +466,10 @@
           </div>
         </section>
 
-        <p v-if="error" class="text-sm text-red-600">{{ error }}</p>
+        <p v-if="savedOfflineDraftId && savedOfflineDraftId === documentId" role="status" class="invoicing-alert-info">
+          {{ t('invoicing.draft_saved_on_device') }}
+        </p>
+        <p v-if="error" role="alert" class="text-sm text-red-600">{{ error }}</p>
         <router-link
           v-if="companyLimitBlocked"
           :to="{ name: 'invoicing', query: { buy_company_slot: '1' } }"
@@ -510,7 +513,7 @@
 <script setup lang="ts">
 import { clearManualDeductionWarehouse, supportsNegativeQuantity } from "../../evolu/signedInvoiceLines";
 import { asApiError } from "../../utils/apiError";
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import ContactCreateModal from '../../components/invoicing/ContactCreateModal.vue';
 import InvoicingAppHeader from '../../components/invoicing/InvoicingAppHeader.vue';
 import InvoiceLineUnitSelect from '../../components/invoicing/InvoiceLineUnitSelect.vue';
@@ -793,15 +796,31 @@ function addLine() {
   form.lines.push(newLine());
 }
 
+const savedOfflineDraftId = ref<string | null>(null);
+let editRevision = 0;
+watch([form, tagsInput, companyId], () => {
+  editRevision++;
+  savedOfflineDraftId.value = null;
+}, { flush: 'sync' });
+watch(documentId, () => { savedOfflineDraftId.value = null; });
+
 async function save(downloadPdf: boolean) {
-  if (isLocked.value) return;
+  if (isLocked.value || saving.value) return;
+  const submittedRevision = editRevision;
   saving.value = true;
+  savedOfflineDraftId.value = null;
+  companyLimitBlocked.value = false;
   error.value = '';
   try {
     if (localFirst) {
-      const docId = await saveLocalDocumentFlow();
-      if (!docId) {
+      const result = await saveLocalDocumentFlow();
+      if (!result) {
         error.value = t('invoicing.company_save_validation_error');
+        return;
+      }
+      const docId = result.id;
+      if (result.outcome === 'draft_saved_offline') {
+        if (submittedRevision === editRevision) savedOfflineDraftId.value = docId;
         return;
       }
       if (downloadPdf) {

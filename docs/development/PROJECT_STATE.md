@@ -1,5 +1,17 @@
 # Project state
 
+## Invoice draft confirmation and export privacy - 2026-11-30
+
+Local branch `fix/invoice-export-privacy-and-draft-status` is based on
+`a745e54e`. The editor checks that the draft and its replacement lines
+committed before confirming a save. Browser export payloads filter sensitive
+settings. Bank QR rendering uses only local encoders. Chrome verified two
+offline edits followed by online reload and issuance under the same ID, a real
+PDF download and signed simulated settlement. A second Chrome context recovered
+the latest line through a local test relay with the same synthetic owner.
+Independent QA and security reviews covered the local confirmation and export
+boundaries.
+
 ## Public documentation discovery and agent guidance - 2026-11-19
 
 The owner-approved work is retained in `feat/public-llm-docs` over verified

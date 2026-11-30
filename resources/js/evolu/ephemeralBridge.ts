@@ -450,6 +450,76 @@ export function buildEphemeralSnapshot(
     };
 }
 
+/** Copy only scalar fields consumed by the renderer. Local snapshots also serve mail and e-invoicing. */
+function renderScalars(record: Record<string, unknown>, keys: readonly string[]): Record<string, unknown> {
+    const result: Record<string, unknown> = {};
+    for (const key of keys) {
+        const value = record[key];
+        if (value === undefined) continue;
+        if (value !== null && !["string", "number", "boolean"].includes(typeof value)) {
+            throw new Error(`Invalid invoice export field: ${key}`);
+        }
+        result[key] = value;
+    }
+    return result;
+}
+
+function renderCompanyFields(company: EphemeralSnapshotPayload["company"], includeLogo: boolean, includeSignature: boolean): Record<string, unknown> {
+    const fields = renderScalars(company, [
+        "legal_name", "trade_name", "registration_number", "tax_id", "vat_number", "street", "city",
+        "postal_code", "country", "state_region", "iban", "bic", "bank_name", "bank_account", "bank_code",
+        "default_currency", "jurisdiction", "vat_payer", "vat_status", "vat_rate_default", "register_court",
+        "register_number", "managing_directors", "supervisory_board_chair", "legal_footer_note",
+        "issuer_name", "issuer_phone", "issuer_email", "website",
+        ...(includeLogo ? ["logo_url"] : []), ...(includeSignature ? ["signature_stamp_url"] : []),
+    ]);
+    if (company.app_settings && typeof company.app_settings === "object") {
+        fields.app_settings = renderScalars(company.app_settings as Record<string, unknown>, [
+            "show_pay_by_square", "rounding_method", "us_sales_tax_provider",
+        ]);
+    }
+    return fields;
+}
+
+function renderDocumentFields(item: EphemeralBulkDocumentItem, includePohodaNote = false, includePdf = true) {
+    const doc = renderScalars(item.document, [
+        "type", "status", "title", "number", "variable_symbol", "constant_symbol", "specific_symbol",
+        "issue_date", "delivery_date", "due_date", "currency", "note_above_lines", "note_footer",
+        "pdf_locale", "pdf_bank_qr", "pdf_show_signature", "pdf_show_payment_info", "payment_bank_enabled",
+        "payment_btc_enabled", "discount_percent", "amount_paid",
+        ...(includePohodaNote ? ["internal_note"] : []),
+    ]);
+    const contact = item.contact && renderScalars(item.contact, [
+        "name", "email", "registration_number", "tax_id", "vat_id", "street", "city", "postal_code",
+        "state_region", "country",
+    ]);
+    const lines = item.lines.map(line => renderScalars(line, [
+        "name", "description", "quantity", "unit", "unit_price", "line_discount_percent", "tax_rate",
+    ]));
+    const totals = item.source_totals;
+    if (totals && (!Array.isArray(totals.line_totals) || !totals.line_totals.every(value => typeof value === "string"))) {
+        throw new Error("Invalid invoice export line totals");
+    }
+    return {
+        document: doc,
+        contact,
+        lines,
+        ...(totals ? { source_totals: { ...renderScalars(totals, ["subtotal", "tax_total", "total"]), line_totals: totals.line_totals } } : {}),
+        // The server derives its own payable link from the store and local document identifiers.
+        ...(includePdf && doc.payment_btc_enabled && item.store_id
+            ? renderScalars(item, ["store_id", "evolu_document_id"])
+            : {}),
+    };
+}
+
+function renderBulkFields(body: EphemeralBulkRequestBody, includePohodaNote = false, includePdf = true) {
+    const showSignature = includePdf && body.documents.some(item => item.document.pdf_show_signature !== false);
+    return {
+        company: renderCompanyFields(body.company, includePdf && body.documents.length > 0, showSignature),
+        documents: body.documents.map(item => renderDocumentFields(item, includePohodaNote, includePdf)),
+    };
+}
+
 export async function downloadEphemeralPdf(
     snapshot: EphemeralSnapshotPayload,
     filename: string,
@@ -458,7 +528,7 @@ export async function downloadEphemeralPdf(
     await downloadEphemeralBlob(
         EPHEMERAL_PDF_PATH,
         bridgeCompanyId ? companyScopedEphemeralPdfPath(bridgeCompanyId) : null,
-        snapshot,
+        { company: renderCompanyFields(snapshot.company, true, snapshot.document.pdf_show_signature !== false), ...renderDocumentFields(snapshot) },
         filename,
     );
 }
@@ -466,7 +536,7 @@ export async function downloadEphemeralPdf(
 async function downloadEphemeralBlob(
     companyLessPath: string,
     companyScopedPath: string | null,
-    snapshot: EphemeralSnapshotPayload,
+    snapshot: object,
     filename: string,
 ): Promise<void> {
     const res = await postWithCompanyScopedFallback<Blob>(
@@ -845,7 +915,7 @@ export async function downloadEphemeralPdfZip(
     const res = await postWithCompanyScopedFallback<Blob>(
         EPHEMERAL_BULK_PDF_ZIP_PATH,
         bridgeCompanyId ? companyScopedEphemeralBulkPdfZipPath(bridgeCompanyId) : null,
-        body,
+        renderBulkFields(body),
         { responseType: "blob", signal: options?.signal },
     );
     downloadResponseBlob(res.data as Blob, "invoices.zip");
@@ -859,7 +929,7 @@ export async function downloadEphemeralPdfMerge(
     const res = await postWithCompanyScopedFallback<Blob>(
         EPHEMERAL_BULK_PDF_MERGE_PATH,
         bridgeCompanyId ? companyScopedEphemeralBulkPdfMergePath(bridgeCompanyId) : null,
-        body,
+        renderBulkFields(body),
         { responseType: "blob", signal: options?.signal },
     );
     downloadResponseBlob(res.data as Blob, "invoices-merged.pdf");
@@ -949,10 +1019,26 @@ export async function fetchEphemeralAccountantExport(
     bridgeCompanyId: string | null | undefined,
     options?: { signal?: AbortSignal },
 ): Promise<Blob> {
+    // POHODA writes internal notes to its intNote XML element for both invoices and expenses.
+    const includePohodaNote = body.options.formats.includes("pohoda");
+    const expenses = body.expenses.map(expense => ({
+        ...renderScalars(expense, [
+            "internal_number", "external_number", "supplier_name", "supplier_registration_number", "supplier_tax_id",
+            "supplier_vat_id", "variable_symbol", "constant_symbol", "issue_date", "delivery_date", "due_date",
+            "paid_at", "total", "currency", "status", ...(includePohodaNote ? ["note"] : []),
+        ]),
+        attachments: body.options.include_expense_attachments
+            ? expense.attachments.map(file => renderScalars(file, ["filename", "mime", "content_base64"]))
+            : [],
+    }));
     const res = await postWithCompanyScopedFallback<Blob>(
         EPHEMERAL_ACCOUNTANT_EXPORT_PATH,
         bridgeCompanyId ? companyScopedEphemeralAccountantExportPath(bridgeCompanyId) : null,
-        body,
+        {
+            ...renderBulkFields(body, includePohodaNote, body.options.include_pdf),
+            expenses,
+            options: body.options,
+        },
         { responseType: "blob", signal: options?.signal },
     );
     return res.data as Blob;

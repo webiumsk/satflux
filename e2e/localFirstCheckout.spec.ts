@@ -120,11 +120,51 @@ test.describe.serial('Local-first invoice BTCPay checkout (Greenfield stub)', ()
         await lineName.fill('E2E Service');
         await page.locator('input.invoicing-sf-input-table[type="number"][step="0.01"]:visible').fill('21.00');
 
+        await page.context().setOffline(true);
+        let draftPath: string;
+        try {
+            await page.locator('button[type="submit"]').click();
+            await page.waitForURL(/\/invoices\/[^/]+\/edit$/);
+            draftPath = new URL(page.url()).pathname;
+            const saved = page.getByRole('status').filter({ hasText: /Draft saved on this device/i });
+            await expect(saved).toBeVisible();
+            await lineName.fill('Revised E2E Service');
+            await expect(saved).toBeHidden();
+            await page.getByRole('button', { name: /Issue and download PDF/i }).click();
+            await expect(saved).toBeVisible();
+            expect(new URL(page.url()).pathname).toBe(draftPath);
+        } finally {
+            await page.context().setOffline(false);
+        }
+
+        await page.reload();
+        await expect(lineName).toHaveValue('Revised E2E Service');
         await page.locator('button[type="submit"]').click();
-        // Saving first navigates through the edit route while issuing. Wait
-        // for the final document view, where checkout actions are available.
-        await page.waitForURL((url) => /\/(?:invoices|documents)\/(?!new$)[^/]+$/.test(url.pathname), { timeout: 30_000 });
+        await page.waitForURL(url => url.pathname === draftPath.replace(/\/edit$/, ''), { timeout: 30_000 });
         await expect(page.getByRole('button', { name: /create checkout link/i })).toBeVisible();
+    });
+
+    test('downloads the edited invoice through the private PDF export', async () => {
+        const viewport = page.viewportSize();
+        await page.setViewportSize({ width: 390, height: 844 });
+        try {
+            await page.locator('.invoicing-mobile-toolbar button').click();
+            const [response, download] = await Promise.all([
+                page.waitForResponse(r => r.request().method() === 'POST'
+                    && new URL(r.url()).pathname.endsWith('/ephemeral/pdf')),
+                page.waitForEvent('download'),
+                page.locator('button.invoicing-dropdown-item').filter({ hasText: /^Download PDF$/i }).click(),
+            ]);
+            expect(response.status()).toBe(200);
+            const snapshot = response.request().postDataJSON();
+            expect(snapshot.lines[0].name).toBe('Revised E2E Service');
+            expect('internal_note' in snapshot.document).toBe(false);
+            expect('email_settings' in snapshot.company).toBe(false);
+            expect((await response.body()).subarray(0, 5).toString()).toBe('%PDF-');
+            expect(await download.failure()).toBeNull();
+        } finally {
+            if (viewport) await page.setViewportSize(viewport);
+        }
     });
 
     test('mints the ephemeral BTCPay checkout against the stub', async () => {

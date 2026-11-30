@@ -4,8 +4,8 @@ import {
     NonEmptyString,
     sqliteTrue,
 } from "@evolu/common";
-import type { Evolu } from "@evolu/common/local-first";
-import type { InvoicingLocalSchema, CompanyId, DocumentId, DocumentLineId } from "./schema";
+import { insertable, type Evolu } from "@evolu/common/local-first";
+import { InvoicingLocalSchema, type CompanyId, type DocumentId, type DocumentLineId } from "./schema";
 import {
     evoluDocumentToApi,
     type EvoluDocumentLineRow,
@@ -90,7 +90,9 @@ export type DocumentSavePayload = {
 };
 
 const TitleType = maxLength(1000)(NonEmptyString);
-const LineNameType = maxLength(255)(NonEmptyString);
+// The parent ID is assigned by the header insert. Validate every user-supplied column first.
+const { documentId: _parentId, ...lineSchema } = InvoicingLocalSchema.documentLine;
+const DocumentLineFields = insertable(lineSchema);
 const CurrencyType = maxLength(3)(NonEmptyString);
 
 function fmtDec(value: number, digits = 2): string {
@@ -211,25 +213,12 @@ function buildDocumentFields(
     };
 }
 
-function syncDocumentLines(
-    evolu: Evolu<InvoicingLocalSchema>,
-    documentId: DocumentId,
-    payload: DocumentSavePayload,
-    lineTotals: string[],
-    existingLines: EvoluDocumentLineRow[],
-) {
-    for (const line of existingLines) {
-        if (line.documentId !== documentId) continue;
-        evolu.update("documentLine", { id: line.id as DocumentLineId, isDeleted: sqliteTrue });
-    }
-
-    payload.lines.forEach((line, index) => {
-        const name = LineNameType.from(line.name.trim());
-        if (!name.ok) return;
-        evolu.insert("documentLine", {
-            documentId,
+function prepareDocumentLines(payload: DocumentSavePayload, lineTotals: string[]) {
+    const rows = [];
+    for (const [index, line] of payload.lines.entries()) {
+        const result = DocumentLineFields.fromUnknown({
             sortOrder: String(index),
-            name: name.value,
+            name: line.name.trim(),
             description: line.description,
             quantity: fmtDec(line.quantity, 4),
             unit: line.unit || "ks",
@@ -240,7 +229,10 @@ function syncDocumentLines(
             companyStockItemId: line.company_stock_item_id,
             companyWarehouseId: line.company_warehouse_id,
         });
-    });
+        if (!result.ok) return { ok: false as const, error: "invalid_document_line" as const };
+        rows.push(result.value);
+    }
+    return { ok: true as const, value: rows };
 }
 
 /** Lines + buyer needed to freeze an issue snapshot (audit F2). */
@@ -367,6 +359,8 @@ export function saveLocalDocument(
          * set, any save against a non-draft document is rejected.
          */
         lockIssuedContent?: boolean;
+        /** Provides a freshly inserted line ID for a post-COMMIT read of this exact batch. */
+        onComplete?: (lineId: DocumentLineId) => void;
     },
 ) {
     const existing = options.existingDocument ?? null;
@@ -441,24 +435,41 @@ export function saveLocalDocument(
         fields.value.amountPaid = existing.amountPaid;
     }
 
+    const lines = prepareDocumentLines(payload, totals.lineTotals);
+    if (!lines.ok) return lines;
+
+    // Evolu commits synchronous mutations as one batch. A rejected mutation
+    // aborts the whole batch. The SDK returns each new ID synchronously,
+    // before the worker acknowledges the batch through onComplete.
+    let insertedLineId: DocumentLineId;
+    const completion = options.onComplete ? { onComplete: () => options.onComplete?.(insertedLineId) } : undefined;
     let docId = options.documentId;
     if (docId) {
         const result = evolu.upsert("document", {
             id: docId,
             companyId,
             ...fields.value,
-        });
+        }, completion);
         if (!result.ok) return result;
     } else {
         const result = evolu.insert("document", {
             companyId,
             ...fields.value,
-        });
+        }, completion);
         if (!result.ok) return result;
         docId = result.value.id;
     }
 
-    syncDocumentLines(evolu, docId, payload, totals.lineTotals, options.existingLines);
+    for (const line of options.existingLines) {
+        if (line.documentId !== docId) continue;
+        const result = evolu.update("documentLine", { id: line.id as DocumentLineId, isDeleted: sqliteTrue });
+        if (!result.ok) return { ok: false as const, error: "invalid_document_line" as const };
+    }
+    for (const line of lines.value) {
+        const result = evolu.insert("documentLine", { documentId: docId, ...line });
+        if (!result.ok) return { ok: false as const, error: "invalid_document_line" as const };
+        insertedLineId = result.value.id;
+    }
 
     // Edit + re-freeze: saving an already issued document appends a new
     // snapshot version reflecting the edited content. Best-effort - the save

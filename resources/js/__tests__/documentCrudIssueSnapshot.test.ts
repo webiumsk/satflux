@@ -672,6 +672,31 @@ describe("saveLocalDocument re-freeze", () => {
         existingLines: [] as EvoluDocumentLineRow[],
     };
 
+    it.each([{ name: " " }, { name: "x".repeat(256) }, { description: "x".repeat(4001) }, { unit: "x".repeat(33) }])(
+        "prevalidates every invoice line before changing existing draft contents", async invalid => {
+            const { saveLocalDocument } = await import("@/evolu/documentCrud");
+            const evolu = fakeEvolu({ allDocumentsQuery: [draft] });
+            const payload = { ...savePayload, lines: [savePayload.lines[0], { ...savePayload.lines[0], ...invalid }] };
+            const result = saveLocalDocument(evolu as never, companyId, payload, {
+                ...taxOptions, documentId, existingDocument: draft, existingLines: [line],
+            });
+            expect(result).toEqual({ ok: false, error: "invalid_document_line" });
+            expect(evolu.calls).toEqual([]);
+        },
+    );
+
+    it.each(["delete", "insert"])("reports a rejected document line when the SDK %s invalidates the batch", async operation => {
+        const { saveLocalDocument } = await import("@/evolu/documentCrud");
+        const evolu = fakeEvolu({ allDocumentsQuery: [draft] });
+        const failed = { ok: false, error: "synthetic_line_failure" };
+        if (operation === "delete") evolu.update.mockReturnValueOnce(failed as never);
+        else evolu.insert.mockReturnValueOnce(failed as never);
+        const result = saveLocalDocument(evolu as never, companyId, savePayload, {
+            ...taxOptions, documentId, existingDocument: draft, existingLines: [line],
+        });
+        expect(result).toEqual({ ok: false, error: "invalid_document_line" });
+    });
+
     it("blocks edits to a persisted pending migration", async () => {
         const { saveLocalDocument } = await import("@/evolu/documentCrud");
         const evolu = fakeEvolu();

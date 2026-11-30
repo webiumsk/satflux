@@ -1,5 +1,11 @@
 # Local workspace
 
+## Invoice export and draft confirmation - 2026-11-30
+
+The scoped worktree `storage/app/private/worktrees/invoice-export-privacy`
+holds `fix/invoice-export-privacy-and-draft-status` over `a745e54e`.
+Changes and test evidence are local.
+
 ## Public documentation and agent guidance - 2026-11-18
 
 The scoped worktree `storage/app/private/worktrees/public-llm-docs` holds
