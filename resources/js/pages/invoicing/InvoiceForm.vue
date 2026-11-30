@@ -20,6 +20,7 @@
         class="invoicing-sf-input max-w-[240px]"
         :value="''"
         :aria-label="t('invoicing.template_load_placeholder')"
+        :disabled="issuingLocalDraft"
         @change="onPickTemplate"
       >
         <option value="">{{ t('invoicing.template_load_placeholder') }}</option>
@@ -42,7 +43,8 @@
     <div v-if="isLocked" class="invoicing-alert-warn mb-4">{{ t('invoicing.readonly_locked_hint') }}</div>
     <div v-else-if="isIssued" class="invoicing-alert-info mb-4">{{ t('invoicing.issued_edit_hint') }}</div>
 
-    <form class="invoicing-card-pad space-y-6" @submit.prevent="save(false)">
+    <form class="invoicing-card-pad" @submit.prevent="save(false)">
+      <fieldset class="min-w-0 space-y-6" :disabled="issuingLocalDraft">
         <section>
           <h2 class="text-xs font-bold uppercase tracking-wide text-gray-600 mb-4">
             {{ t('invoicing.section_general') }}
@@ -238,7 +240,7 @@
                       :quantity-on-hand="line.stock_quantity_hint"
                       :deduct-on-issue="line.warehouse_deduct_on_issue"
                       :unit="line.unit"
-                      :enabled="showLineSuggester"
+                      :enabled="showLineSuggester && !issuingLocalDraft"
                       :disabled="isLocked"
                       :required="!isLocked"
                       :description-placeholder="t('invoicing.item_description')"
@@ -331,7 +333,7 @@
                 :quantity-on-hand="line.stock_quantity_hint"
                 :deduct-on-issue="line.warehouse_deduct_on_issue"
                 :unit="line.unit"
-                :enabled="showLineSuggester"
+                :enabled="showLineSuggester && !issuingLocalDraft"
                 :disabled="isLocked"
                 :required="!isLocked"
                 :description-placeholder="t('invoicing.item_description')"
@@ -499,7 +501,8 @@
             {{ t('common.cancel') }}
           </RouterLink>
         </div>
-      </form>
+      </fieldset>
+    </form>
 
     <ContactCreateModal
       :open="showContactCreateModal"
@@ -627,6 +630,8 @@ async function saveAsTemplate() {
   }
 }
 
+const pendingTemplateApplications = new Set<Promise<void>>();
+
 async function onPickTemplate(event: Event) {
   const select = event.target as HTMLSelectElement;
   const id = select.value;
@@ -639,7 +644,13 @@ async function onPickTemplate(event: Event) {
     flashStore.error(t('invoicing.template_apply_failed'));
     return;
   }
-  await applyDocument(templateToDraftDocument(snapshot));
+  const application = applyDocument(templateToDraftDocument(snapshot));
+  pendingTemplateApplications.add(application);
+  try {
+    await application;
+  } finally {
+    pendingTemplateApplications.delete(application);
+  }
   flashStore.success(t('invoicing.template_applied', { name: tpl.name }));
 }
 
@@ -797,6 +808,7 @@ function addLine() {
 }
 
 const savedOfflineDraftId = ref<string | null>(null);
+const issuingLocalDraft = ref(false);
 let editRevision = 0;
 watch([form, tagsInput, companyId], () => {
   editRevision++;
@@ -806,13 +818,18 @@ watch(documentId, () => { savedOfflineDraftId.value = null; });
 
 async function save(downloadPdf: boolean) {
   if (isLocked.value || saving.value) return;
-  const submittedRevision = editRevision;
+  const issueDraft = localFirst && (isNew.value || documentStatus.value === 'draft');
+  if (issueDraft && showContactCreateModal.value) return;
+  issuingLocalDraft.value = issueDraft;
   saving.value = true;
   savedOfflineDraftId.value = null;
   companyLimitBlocked.value = false;
   error.value = '';
   try {
     if (localFirst) {
+      // A previously selected template can still be filling in the number and title.
+      if (issueDraft && pendingTemplateApplications.size) await Promise.all(pendingTemplateApplications);
+      const submittedRevision = editRevision;
       const result = await saveLocalDocumentFlow();
       if (!result) {
         error.value = t('invoicing.company_save_validation_error');
@@ -831,10 +848,11 @@ async function save(downloadPdf: boolean) {
           bridgeCompanyId,
         );
       }
-      router.push({
+      const navigation = router.push({
         name: documentRoutes.value.show,
         params: { companyId: companyId.value, documentId: docId },
       });
+      if (issueDraft) await navigation;
       return;
     }
 
@@ -867,6 +885,7 @@ async function save(downloadPdf: boolean) {
     const e = asApiError(rawError);
     error.value = extractError(e);
   } finally {
+    issuingLocalDraft.value = false;
     saving.value = false;
   }
 }

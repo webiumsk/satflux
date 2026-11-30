@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import InvoiceForm from '@/pages/invoicing/InvoiceForm.vue';
 
 const calls = vi.hoisted(() => ({
-  readDocument: vi.fn(), save: vi.fn(), readCommit: vi.fn(), issue: vi.fn(), pdf: vi.fn(), resolveCompany: vi.fn(),
+  previewNumber: vi.fn(), readDocument: vi.fn(), save: vi.fn(), readCommit: vi.fn(), issue: vi.fn(), pdf: vi.fn(), resolveCompany: vi.fn(),
 }));
 const companyId = 'synthetic-company';
 const docId = 'synthetic-draft';
@@ -19,10 +19,10 @@ vi.mock('@/evolu/flags', () => ({ isInvoicingLocalFirst: () => true }));
 vi.mock('@/evolu/client', () => ({ allDocumentSnapshotsQuery: {}, allCompaniesDetailQuery: {} }));
 vi.mock('@/store/auth', () => ({ useAuthStore: () => ({ user: { id: 1 } }) }));
 vi.mock('@/store/stores', () => ({ useStoresStore: () => ({ stores: [{ id: 'synthetic-store' }] }) }));
-vi.mock('@/store/flash', () => ({ useFlashStore: () => ({}) }));
+vi.mock('@/store/flash', () => ({ useFlashStore: () => ({ success: vi.fn() }) }));
 vi.mock('@/composables/useInvoicingLayout', () => ({ useInvoicingLayout: () => ({ rememberCompany: vi.fn() }) }));
 vi.mock('@/composables/useEfakturaFeature', () => ({ useEfakturaFeature: () => ({ enabled: ref(false), load: vi.fn() }) }));
-vi.mock('@/composables/useInvoicingInvoiceTemplates', () => ({ useInvoicingInvoiceTemplates: () => ({ templates: ref([]) }) }));
+vi.mock('@/composables/useInvoicingInvoiceTemplates', () => ({ useInvoicingInvoiceTemplates: () => ({ templates: ref([{ id: 'template-1', name: 'Test template', payloadJson: JSON.stringify({ document: { internal_note: 'Template note' } }) }]) }) }));
 vi.mock('@/evolu/ephemeralBridge', () => ({
   resolveEphemeralBridgeCompanyId: calls.resolveCompany, downloadEphemeralPdf: calls.pdf,
   buildEphemeralSnapshot: () => ({}),
@@ -35,13 +35,13 @@ vi.mock('@/composables/useLocalInvoiceDocument', () => ({
     },
     companyRows: ref([{ id: companyId }]), documentRows: ref([]),
     companyApi: () => ({ id: companyId, legal_name: 'Test' }), contactsForCompany: () => [],
-    documentApi: calls.readDocument, previewNumberAsync: async () => 'INV1', refreshAll: async () => {},
+    documentApi: calls.readDocument, previewNumberAsync: calls.previewNumber, refreshAll: async () => {},
     saveOptions: () => ({}), saveLocalDocument: calls.save, issueLocalDocumentAsync: calls.issue,
   }),
 }));
 
 enableAutoUnmount(afterEach);
-async function openForm() {
+async function openForm(existingId?: string) {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -50,7 +50,9 @@ async function openForm() {
       { name: 'invoicing-invoice-show', path: '/:companyId/:documentId', component: { template: '<div />' } },
     ],
   });
-  await router.push({ name: 'invoicing-invoice-new', params: { companyId } });
+  await router.push(existingId
+    ? { name: 'invoicing-invoice-edit', params: { companyId, documentId: existingId } }
+    : { name: 'invoicing-invoice-new', params: { companyId } });
   const form = shallowMount(InvoiceForm, { global: {
     plugins: [router], stubs: { InvoicingPageShell: { template: '<div><slot /></div>' } },
   } });
@@ -65,6 +67,7 @@ describe('invoice form local draft status', () => {
       queueMicrotask(() => options.onComplete(lineId));
       return { ok: true, value: { id: docId } };
     });
+    calls.previewNumber.mockResolvedValue('INV1');
     calls.readCommit.mockResolvedValue([{ id: lineId }]);
     calls.issue.mockResolvedValue({ ok: false, error: 'issue_requires_online' });
     calls.resolveCompany.mockResolvedValue('synthetic-bridge');
@@ -78,6 +81,7 @@ describe('invoice form local draft status', () => {
     expect(calls.readDocument).not.toHaveBeenCalled();
     expect(router.currentRoute.value.params.documentId).toBe(docId);
     expect(form.get('[role=status]').text()).toBe('invoicing.draft_saved_on_device');
+    expect(form.get('textarea[rows="2"]').element.matches(':disabled')).toBe(false);
     expect(form.find('[role=alert]').exists()).toBe(false);
 
     await form.get('textarea[rows="2"]').setValue('Updated');
@@ -99,21 +103,73 @@ describe('invoice form local draft status', () => {
     expect(form.find('[role=status]').exists()).toBe(false);
   });
 
-  it('does not label newer edits as saved after a delayed reservation failure', async () => {
-    const { form } = await openForm();
-    let finishIssue!: (result: { ok: false; error: string }) => void;
+  it.each([undefined, docId])('locks the draft from capture through issuance and navigation (existing ID %s)', async existingId => {
+    calls.readDocument.mockReturnValue({ id: docId, status: 'draft' });
+    const { form, router } = await openForm(existingId);
+    const note = form.get('textarea[rows="2"]');
+    await note.setValue('Submitted revision');
+    let commit!: (id: string) => void;
+    calls.save.mockImplementationOnce((_evolu, _company, _payload, options) => {
+      commit = options.onComplete;
+      return { ok: true, value: { id: docId } };
+    });
+    let finishIssue!: (result: { ok: true }) => void;
     calls.issue.mockImplementationOnce(() => new Promise(resolve => { finishIssue = resolve; }));
+    calls.readDocument.mockReturnValue({ id: docId, status: 'issued', number: 'INV1', internal_note: 'Submitted revision' });
+    let finishNavigation!: () => void;
+    router.beforeEach(to => to.name === 'invoicing-invoice-show'
+      ? new Promise<void>(resolve => { finishNavigation = resolve; })
+      : true);
+
     await form.get('form').trigger('submit');
+    await flushPromises();
+    expect(calls.save.mock.calls[0][2].internal_note).toBe('Submitted revision');
+    expect(note.element.matches(':disabled')).toBe(true);
+    expect(form.get('[aria-label="invoicing.template_load_placeholder"]').element.matches(':disabled')).toBe(true);
+    expect(form.getComponent({ name: 'StockLineSuggestField' }).props('enabled')).toBe(false);
+    commit(lineId);
     await flushPromises();
     expect(calls.issue).toHaveBeenCalledOnce();
-    await form.get('textarea[rows="2"]').setValue('Changed during reservation');
-    finishIssue({ ok: false, error: 'issue_requires_online' });
+    expect(note.element.matches(':disabled')).toBe(true);
+    finishIssue({ ok: true });
     await flushPromises();
-    expect(form.find('[role=status]').exists()).toBe(false);
-    expect(calls.pdf).not.toHaveBeenCalled();
+    expect(calls.readDocument).toHaveBeenCalledWith(docId);
+    expect(note.element.matches(':disabled')).toBe(true);
+    finishNavigation();
+    await flushPromises();
+    expect(router.currentRoute.value.name).toBe('invoicing-invoice-show');
+  });
+
+  it('finishes applying a selected template before capturing the draft', async () => {
+    const { form } = await openForm();
+    let finishPreview!: (number: string) => void;
+    calls.previewNumber.mockImplementationOnce(() => new Promise(resolve => { finishPreview = resolve; }));
+    await form.get('[aria-label="invoicing.template_load_placeholder"]').setValue('template-1');
+    await flushPromises();
     await form.get('form').trigger('submit');
     await flushPromises();
+    expect(calls.save).not.toHaveBeenCalled();
+    finishPreview('INV42');
+    await flushPromises();
+    expect(calls.save.mock.calls[0][2]).toMatchObject({ title: 'invoicing.invoice_title_prefix INV42', internal_note: 'Template note' });
     expect(form.get('[role=status]').text()).toBe('invoicing.draft_saved_on_device');
+  });
+
+  it('keeps the fields editable when saving changes to an already issued invoice', async () => {
+    calls.readDocument.mockReturnValue({ id: docId, status: 'issued', number: 'INV1' });
+    const { form, router } = await openForm(docId);
+    let commit!: (id: string) => void;
+    calls.save.mockImplementationOnce((_evolu, _company, _payload, options) => {
+      commit = options.onComplete;
+      return { ok: true, value: { id: docId } };
+    });
+    await form.get('form').trigger('submit');
+    await flushPromises();
+    expect(form.get('textarea[rows="2"]').element.matches(':disabled')).toBe(false);
+    commit(lineId);
+    await flushPromises();
+    expect(calls.issue).not.toHaveBeenCalled();
+    expect(router.currentRoute.value.name).toBe('invoicing-invoice-show');
   });
 
   it('waits for the full local commit before trying issuance and retains the ID when confirmation times out', async () => {
