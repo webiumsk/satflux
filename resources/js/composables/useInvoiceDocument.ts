@@ -968,12 +968,21 @@ export function useInvoiceDocument() {
     const id = editor.documentId;
     if (!id) return;
     editorReady.value = false;
+    let doc;
     if (local) {
       await local.refreshAll();
-      if (!editor.isCurrent() || existingLocalDocument(id)?.companyId !== editor.companyId) return;
+      if (!editor.isCurrent()) return;
+      doc = existingLocalDocument(id)?.companyId === editor.companyId ? local.documentApi(id) : null;
+      if (!doc) {
+        resetDocumentStateForNewDraft();
+        error.value = t('errors.not_found');
+        return;
+      }
+      error.value = '';
+    } else {
+      doc = await invoicingApi.documents.get(editor.companyId, id);
+      if (!doc || !editor.isCurrent()) return;
     }
-    const doc = local ? local.documentApi(id) : await invoicingApi.documents.get(editor.companyId, id);
-    if (!doc || !editor.isCurrent()) return;
     await applyDocument(doc);
     if (!editor.isCurrent()) return;
     editorReady.value = true;

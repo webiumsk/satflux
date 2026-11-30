@@ -309,12 +309,45 @@ describe('invoice form local draft status', () => {
     ]);
   });
 
-  it.each(['missing-draft', 'draft-B'])('rejects editing %s outside its persisted company scope', async id => {
-    const { form } = await openForm(id, false);
-    await form.get('form').trigger('submit');
+  it.each(['missing-draft', 'draft-B', 'unreadable-draft'])('clears the previous invoice when %s cannot be loaded', async id => {
+    const { form, router } = await openForm('other-draft', false);
+    const note = form.get<HTMLTextAreaElement>('textarea[rows="2"]');
+    expect(note.element.value).toBe('other-draft');
+    if (id === 'unreadable-draft') {
+      documentRows.value.push({ id, companyId, status: 'draft' });
+      calls.readDocument.mockReturnValueOnce(null);
+    }
+    await router.push({ name: 'invoicing-invoice-edit', params: { companyId, documentId: id } });
     await flushPromises();
+
+    expect(note.element.value).toBe('');
+    expect(form.get('[role=alert]').text()).toBe('errors.not_found');
+    expect(form.get<HTMLButtonElement>('button[type=submit]').element.disabled).toBe(true);
+    await form.get('form').trigger('submit');
     expect(calls.save).not.toHaveBeenCalled();
     expect(calls.issue).not.toHaveBeenCalled();
+
+    await router.push({ name: 'invoicing-invoice-edit', params: { companyId, documentId: 'other-draft' } });
+    await flushPromises();
+    expect(note.element.value).toBe('other-draft');
+    expect(form.find('[role=alert]').exists()).toBe(false);
+    expect(form.get<HTMLButtonElement>('button[type=submit]').element.disabled).toBe(false);
+  });
+
+  it('ignores a missing document result after navigation to a valid invoice', async () => {
+    const { form, router } = await openForm(docId);
+    const refresh = deferred<void>();
+    calls.refresh.mockReturnValueOnce(refresh.promise);
+    await router.push({ name: 'invoicing-invoice-edit', params: { companyId, documentId: 'missing-draft' } });
+    await flushPromises();
+    await router.push({ name: 'invoicing-invoice-edit', params: { companyId, documentId: 'other-draft' } });
+    await flushPromises();
+    refresh.resolve();
+    await flushPromises();
+
+    expect(form.get<HTMLTextAreaElement>('textarea[rows="2"]').element.value).toBe('other-draft');
+    expect(form.find('[role=alert]').exists()).toBe(false);
+    expect(form.get<HTMLButtonElement>('button[type=submit]').element.disabled).toBe(false);
   });
 
   it('does not issue or allocate a second draft when the new-to-edit navigation is refused', async () => {
