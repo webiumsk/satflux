@@ -16,14 +16,17 @@ loaded in a tab and the recovery phrase unlocked:
 - attachments (up to 384 KB per file, stored in Evolu).
 
 Changes made offline are CRDT mutations that upload automatically once the
-relay WebSocket reconnects; nothing is lost by going offline mid-work.
+relay WebSocket reconnects. A second device needs the same Evolu owner
+and a reachable relay that received those changes.
 
 ## What requires the server (online)
 
 - ISSUING any document - the number allocator reserves atomically on the
   server (no local fallback, by design; audit F3). Offline the document
-  stays a draft and the form says an internet connection is needed.
-- PDF / ISDOC / UBL rendering and e-mail sending (ephemeral bridge).
+  stays a draft. After the local transaction commits, the editor confirms
+  the save on this device and keeps the draft open.
+- PDF rendering sends the selected printable data to Satflux. The PDF renderer
+  generates bank QR codes locally. ISDOC, UBL and email also require the server.
 - ISDOC extraction, e-faktura, BTCPay checkout, WooCommerce inbox.
 - Server number-series preview (falls back to a local preview offline).
 - Authentication (login, session refresh).
@@ -47,7 +50,8 @@ auth strategy - tracked as a P2 project, deliberately out of P1 scope.
   offline and names the above split.
 - The relay sync indicator (P1 phase 4) shows `unreachable` while offline;
   changes stay local and upload on reconnect.
-- Issue attempts offline fail fast with `invoicing.issue_requires_online`.
+- The draft save confirmation clears on the next edit. An uncertain local
+  write shows an error and prevents issuance.
 - Deleting an ISSUED invoice offline fails fast too
   (`invoicing.delete_requires_online`): gapless numbering (P3) frees the
   number on the server allocator before the local delete, so the sequence

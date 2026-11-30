@@ -2,12 +2,16 @@
 title: Deducciones, datos del cliente y pagos de facturas
 category: invoicing
 order: 5
-updated: 2026-11-16
+updated: 2026-11-30
 ---
 
 # Deducciones, datos del cliente y pagos de facturas
 
 El detalle de la factura muestra las deducciones, la identidad del cliente y el método de pago registrado.
+
+## Guardar durante una interrupción de la conexión
+
+En el editor abierto con facturación local, los cambios de un borrador válido se guardan en este dispositivo antes de solicitar un número. Si el servidor no está disponible, el editor confirma que se ha guardado el borrador en el dispositivo. Vuelve a conectarte y guarda el mismo borrador para emitir la factura o descargar el PDF.
 
 ## Partidas de deducción
 

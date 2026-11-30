@@ -253,7 +253,7 @@
         :can-pdf="documentStatus !== 'draft'"
         :can-eu-export="supportsEuExport && documentStatus !== 'draft'"
         :can-send-email="documentStatus !== 'draft' && documentStatus !== 'cancelled'"
-        :can-issue="documentStatus === 'draft' && !isRelaySyncing"
+        :can-issue="editorReady && documentStatus === 'draft' && !isRelaySyncing"
         :show-create-final-invoice="canCreateFinalInvoice"
         :show-approve-quote="canApproveQuote"
         :show-reject-quote="canRejectQuote"
@@ -334,6 +334,7 @@ const {
   error,
   success,
   documentStatus,
+  editorReady,
   displayDocumentNumber,
   documentNumber,
   paidAt,

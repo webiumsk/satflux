@@ -2,12 +2,16 @@
 title: Abzugsposten, Käuferdaten und Rechnungszahlungen
 category: invoicing
 order: 5
-updated: 2026-11-16
+updated: 2026-11-30
 ---
 
 # Abzugsposten, Käuferdaten und Rechnungszahlungen
 
 Die Rechnungsdetails zeigen Abzüge, Käuferdaten und die erfasste Zahlungsart.
+
+## Speichern bei unterbrochener Verbindung
+
+Im geöffneten Editor mit lokaler Rechnungsverwaltung werden Änderungen an einem gültigen Entwurf auf diesem Gerät gespeichert, bevor eine Rechnungsnummer angefordert wird. Ist der Server nicht erreichbar, bestätigt der Editor die lokale Speicherung. Stellen Sie die Verbindung wieder her und speichern Sie denselben Entwurf erneut, um die Rechnung auszustellen oder als PDF herunterzuladen.
 
 ## Abzugsposten
 

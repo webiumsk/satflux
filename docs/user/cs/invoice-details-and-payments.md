@@ -2,12 +2,16 @@
 title: Odpočtové položky, odběratel a úhrady faktury
 category: invoicing
 order: 5
-updated: 2026-11-16
+updated: 2026-11-30
 ---
 
 # Odpočtové položky, odběratel a úhrady faktury
 
 Detail faktury zobrazuje odpočty, identitu odběratele i evidovaný způsob úhrady.
+
+## Uložení při výpadku připojení
+
+V otevřeném editoru s místní fakturací se změny platného konceptu uloží do zařízení ještě před vyžádáním čísla. Pokud je server nedostupný, editor potvrdí místní uložení. Po obnovení připojení znovu uložte stejný koncept, abyste jej vystavili nebo stáhli jeho PDF.
 
 ## Odpočtové položky
 

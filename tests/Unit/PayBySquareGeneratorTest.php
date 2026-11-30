@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\Invoicing\PayBySquareGenerator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Process;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -53,15 +54,12 @@ class PayBySquareGeneratorTest extends TestCase
         $this->assertMatchesRegularExpression('/^[0-9A-V]+$/', $payload);
         $this->assertGreaterThan(40, strlen($payload));
 
-        // Without chillerlan installed the renderer falls back to the
-        // qrserver.com API - fake it so the test never leaves the machine
-        // (the old file_get_contents fallback used to make a real request).
-        Http::fake([
-            'api.qrserver.com/*' => Http::response('png-bytes'),
-        ]);
+        Http::fake();
+        Process::fake(['*' => Process::result(output: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==')]);
 
         $qr = $service->generateQrDataUri($company, $document);
         $this->assertNotNull($qr);
         $this->assertStringStartsWith('data:image/png;base64,', $qr);
+        Http::assertNothingSent();
     }
 }
