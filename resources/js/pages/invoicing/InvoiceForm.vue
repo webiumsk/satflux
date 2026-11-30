@@ -481,14 +481,14 @@
         </router-link>
 
         <div v-if="!isLocked" class="flex flex-wrap gap-3 pt-2">
-        <button type="submit" class="invoicing-btn-primary px-6 py-3" :disabled="saving">
+        <button type="submit" class="invoicing-btn-primary px-6 py-3" :disabled="saving || !editorReady">
             {{ isNew || documentStatus === 'draft' ? t('invoicing.save_invoice') : t('invoicing.save_changes') }}
           </button>
         <button
           v-if="isNew || documentStatus === 'draft'"
           type="button"
           class="invoicing-btn-primary px-6 py-3"
-          :disabled="saving"
+          :disabled="saving || !editorReady"
           @click="save(true)"
         >
           {{ t('invoicing.save_and_pdf') }}
@@ -591,6 +591,9 @@ const {
   defaultWarehouseIdValue,
   localFirst,
   saveLocalDocumentFlow,
+  captureDocumentSubmission,
+  editorRevision,
+  editorReady,
   buildCurrentEphemeralSnapshot,
 } = useInvoiceDocument();
 
@@ -644,6 +647,7 @@ async function onPickTemplate(event: Event) {
     flashStore.error(t('invoicing.template_apply_failed'));
     return;
   }
+  const editor = captureDocumentSubmission();
   const application = applyDocument(templateToDraftDocument(snapshot));
   pendingTemplateApplications.add(application);
   try {
@@ -651,7 +655,7 @@ async function onPickTemplate(event: Event) {
   } finally {
     pendingTemplateApplications.delete(application);
   }
-  flashStore.success(t('invoicing.template_applied', { name: tpl.name }));
+  if (editor.isCurrent()) flashStore.success(t('invoicing.template_applied', { name: tpl.name }));
 }
 
 const isNew = computed(() => !documentId.value);
@@ -816,9 +820,20 @@ watch([form, tagsInput, companyId], () => {
 }, { flush: 'sync' });
 watch(documentId, () => { savedOfflineDraftId.value = null; });
 
+watch(editorRevision, () => {
+  pendingTemplateApplications.clear();
+  savedOfflineDraftId.value = null;
+  issuingLocalDraft.value = false;
+  saving.value = false;
+  error.value = '';
+  companyLimitBlocked.value = false;
+}, { flush: 'sync' });
+
 async function save(downloadPdf: boolean) {
-  if (isLocked.value || saving.value) return;
-  const issueDraft = localFirst && (isNew.value || documentStatus.value === 'draft');
+  if (isLocked.value || saving.value || !editorReady.value) return;
+  const submission = captureDocumentSubmission();
+  const wasDraft = !submission.documentId || documentStatus.value === 'draft';
+  const issueDraft = localFirst && wasDraft;
   if (issueDraft && showContactCreateModal.value) return;
   issuingLocalDraft.value = issueDraft;
   saving.value = true;
@@ -829,47 +844,51 @@ async function save(downloadPdf: boolean) {
     if (localFirst) {
       // A previously selected template can still be filling in the number and title.
       if (issueDraft && pendingTemplateApplications.size) await Promise.all(pendingTemplateApplications);
+      if (!submission.isCurrent()) return;
       const submittedRevision = editRevision;
-      const result = await saveLocalDocumentFlow();
-      if (!result) {
-        error.value = t('invoicing.company_save_validation_error');
-        return;
-      }
+      const result = await saveLocalDocumentFlow(submission);
+      if (!result || !submission.isCurrent()) return;
       const docId = result.id;
       if (result.outcome === 'draft_saved_offline') {
         if (submittedRevision === editRevision) savedOfflineDraftId.value = docId;
         return;
       }
       if (downloadPdf) {
-        const bridgeCompanyId = await resolveEphemeralBridgeCompanyId();
+        const snapshot = buildCurrentEphemeralSnapshot();
+        const bridgeCompanyId = await resolveEphemeralBridgeCompanyId(company.value ?? undefined);
+        if (!submission.isCurrent()) return;
         await downloadEphemeralPdf(
-          buildCurrentEphemeralSnapshot(),
+          snapshot,
           `invoice-${docId}.pdf`,
           bridgeCompanyId,
         );
+        if (!submission.isCurrent()) return;
       }
       const navigation = router.push({
         name: documentRoutes.value.show,
-        params: { companyId: companyId.value, documentId: docId },
+        params: { companyId: submission.companyId, documentId: docId },
       });
       if (issueDraft) await navigation;
       return;
     }
 
-    const wasDraft = isNew.value || documentStatus.value === 'draft';
-    let docId = documentId.value;
-    if (!isNew.value && docId) {
-      await invoicingApi.documents.update(companyId.value, docId, payload());
+    let docId: string | undefined = submission.documentId;
+    if (docId) {
+      await invoicingApi.documents.update(submission.companyId, docId, payload());
     } else {
-      const created = await invoicingApi.documents.create<{ id: string }>(companyId.value, payload());
+      const created = await invoicingApi.documents.create<{ id: string }>(submission.companyId, payload());
       docId = created.id;
     }
+    if (!submission.isCurrent()) return;
     if (wasDraft && docId) {
-      const issued = await invoicingApi.documents.action(companyId.value, docId, 'issue');
+      const issued = await invoicingApi.documents.action(submission.companyId, docId, 'issue');
+      if (!submission.isCurrent()) return;
       await applyDocument(issued);
+      if (!submission.isCurrent()) return;
     }
     if (downloadPdf && docId) {
-      const blob = await getWebBlob(businessDocumentPdfPath(companyId.value, docId));
+      const blob = await getWebBlob(businessDocumentPdfPath(submission.companyId, docId));
+      if (!submission.isCurrent()) return;
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -879,18 +898,22 @@ async function save(downloadPdf: boolean) {
     }
     router.push({
       name: documentRoutes.value.show,
-      params: { companyId: companyId.value, documentId: docId! },
+      params: { companyId: submission.companyId, documentId: docId! },
     });
   } catch (rawError) {
+    if (!submission.isCurrent()) return;
     const e = asApiError(rawError);
     error.value = extractError(e);
   } finally {
-    issuingLocalDraft.value = false;
-    saving.value = false;
+    if (submission.isCurrent()) {
+      issuingLocalDraft.value = false;
+      saving.value = false;
+    }
   }
 }
 
 onMounted(async () => {
+  const editor = captureDocumentSubmission();
   rememberCompany(companyId.value);
   void loadEfakturaFeature();
   documentType.value =
@@ -906,10 +929,12 @@ onMounted(async () => {
               ? 'order_received'
               : 'invoice';
   await loadCompanyAndContacts();
+  if (!editor.isCurrent()) return;
   if (documentId.value) {
     await reloadDocument();
   } else {
     await initNewDraft();
+    if (!editor.isCurrent()) return;
     const prefill = route.query.contact as string | undefined;
     if (prefill && contacts.value.some((c) => c.id === prefill)) {
       form.company_contact_id = prefill;

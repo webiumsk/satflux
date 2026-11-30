@@ -90,6 +90,8 @@ export function useInvoiceDocument() {
   const error = ref('');
   const success = ref('');
   const documentStatus = ref('draft');
+  const editorReady = ref(false);
+  const editorRevision = ref(0);
   const canDelete = ref(false);
   const canCancel = ref(false);
   const canUnmarkPaid = ref(false);
@@ -117,7 +119,7 @@ export function useInvoiceDocument() {
   const localBtcpayInvoiceId = ref('');
   const localBtcpayIntent = ref<EphemeralPaymentLink | null>(null);
   let localBtcpayGeneration = 0;
-  let checkoutDisposed = false;
+  let disposed = false;
   let localBtcpaySyncing = false;
   let localBtcpayPollTimer: ReturnType<typeof setInterval> | null = null;
   const sourceDocument = ref<{ id: string; number?: string; type?: string } | null>(null);
@@ -552,19 +554,19 @@ export function useInvoiceDocument() {
     );
   }
 
-  function existingLocalDocument() {
-    if (!local || !documentId.value) return null;
+  function existingLocalDocument(id = documentId.value) {
+    if (!local || !id) return null;
     return (
       toAppRows<import('../evolu/documentMap').EvoluDocumentRow>(local.documentRows.value)
-        .find((row) => row.id === documentId.value)
+        .find((row) => row.id === id)
     ) ?? null;
   }
 
-  function localSaveOptions() {
+  function localSaveOptions(id = documentId.value) {
     return {
       ...localTaxHelpers(),
-      documentId: documentId.value as DocumentId | undefined,
-      existingDocument: existingLocalDocument(),
+      documentId: id as DocumentId | undefined,
+      existingDocument: existingLocalDocument(id),
       // Edit + re-freeze (audit F2): saving an issued document appends a new
       // snapshot version with the current supplier/buyer. DE companies are
       // exempt from re-freezing by design - their issued documents are
@@ -593,6 +595,7 @@ export function useInvoiceDocument() {
   }
 
   async function applyDocument(d: any) {
+    const editor = captureDocumentSubmission();
     documentType.value =
       d.type === 'proforma'
         ? 'proforma'
@@ -663,6 +666,7 @@ export function useInvoiceDocument() {
     });
     if (documentStatus.value === 'draft' && !documentNumber.value) {
       await loadNextNumberPreview();
+      if (!editor.isCurrent()) return;
     }
     const numberForTitle = documentNumber.value || nextNumberPreview.value;
     // An empty title is stored as the "Document" fallback (copies, credit
@@ -683,23 +687,24 @@ export function useInvoiceDocument() {
   }
 
   async function loadNextNumberPreview() {
+    const editor = captureDocumentSubmission();
+    const id = companyId.value;
+    const type = documentType.value;
+    let number: string;
     if (local) {
       await local.refreshAll();
-      nextNumberPreview.value = await local.previewNumberAsync(
-        companyId.value as CompanyId,
-        documentType.value,
-      );
+      if (!editor.isCurrent()) return;
+      number = await local.previewNumberAsync(id as CompanyId, type);
     } else {
       try {
-        const preview = await invoicingApi.numberSeries.preview<{ next_number?: string }>(
-          companyId.value,
-          { type: documentType.value },
-        );
-        nextNumberPreview.value = preview?.next_number ?? '';
+        const preview = await invoicingApi.numberSeries.preview<{ next_number?: string }>(id, { type });
+        number = preview?.next_number ?? '';
       } catch {
-        nextNumberPreview.value = '';
+        number = '';
       }
     }
+    if (!editor.isCurrent()) return;
+    nextNumberPreview.value = number;
 
     if (
       !documentId.value
@@ -767,6 +772,8 @@ export function useInvoiceDocument() {
   }
 
   async function initNewDraft() {
+    const editor = captureDocumentSubmission();
+    editorReady.value = false;
     resetDocumentStateForNewDraft();
     form.lines.push(newLine());
     applyPaymentDefaults();
@@ -781,6 +788,7 @@ export function useInvoiceDocument() {
       form.payment_bank_enabled = app.show_pay_by_square;
     }
     await loadNextNumberPreview();
+    if (!editor.isCurrent()) return;
     const numberForTitle = documentNumber.value || nextNumberPreview.value;
     if (!form.title && numberForTitle) {
       const prefixKey = isProforma.value
@@ -792,6 +800,7 @@ export function useInvoiceDocument() {
             : 'invoicing.invoice_title_prefix';
       form.title = `${t(prefixKey)} ${numberForTitle}`;
     }
+    editorReady.value = true;
   }
 
   function applyPaymentDefaults() {
@@ -818,12 +827,14 @@ export function useInvoiceDocument() {
   }
 
   async function loadCompanyAndContacts() {
+    const editor = captureDocumentSubmission();
     if (local) {
       if (!storesStore.stores.length) {
         await storesStore.fetchStores();
       }
       await local.refreshAll();
-      company.value = local.companyApi(companyId.value);
+      if (!editor.isCurrent()) return;
+      company.value = local.companyApi(editor.companyId);
       linkedStores.value = company.value?.stores ?? [];
       contacts.value = local.contactsForCompany(companyId.value);
       warehouses.value = [];
@@ -850,7 +861,9 @@ export function useInvoiceDocument() {
       return;
     }
 
-    company.value = await invoicingApi.companies.get<InvoicingCompanyRecord>(companyId.value);
+    const profile = await invoicingApi.companies.get<InvoicingCompanyRecord>(editor.companyId);
+    if (!editor.isCurrent()) return;
+    company.value = profile;
     linkedStores.value = company.value?.stores ?? [];
     form.currency = company.value?.default_currency || 'EUR';
     if (!form.note_footer) form.note_footer = company.value?.legal_footer_note || '';
@@ -871,11 +884,11 @@ export function useInvoiceDocument() {
       applyQuoteDueDefault();
     }
 
-    contacts.value = (await invoicingApi.contacts.list<CompanyContactRow>(companyId.value)).data;
-
-    warehouses.value = (await invoicingApi.warehouses.list<WarehouseRow>(companyId.value)).filter(
-      (w) => w.is_active,
-    );
+    const customers = await invoicingApi.contacts.list<CompanyContactRow>(editor.companyId);
+    if (!editor.isCurrent()) return;
+    contacts.value = customers.data;
+    const locations = await invoicingApi.warehouses.list<WarehouseRow>(editor.companyId);
+    if (editor.isCurrent()) warehouses.value = locations.filter(w => w.is_active);
   }
 
   watch(documentType, async () => {
@@ -884,29 +897,42 @@ export function useInvoiceDocument() {
     }
   });
 
-  let newDraftEditId: string | null = null;
-  watch(documentId, async (id, prevId) => {
-    // The active editor already holds this new draft. Reloading it here can
-    // replace newer input while the number reservation is still pending.
-    if (!prevId && id && id === newDraftEditId) return;
-    if (id) {
-      await reloadDocument();
-      return;
+  let draftPromotion: { from: typeof router.currentRoute.value; path: string } | null = null;
+  let promotedRoute: typeof router.currentRoute.value | null = null;
+  watch(router.currentRoute, (to, from) => {
+    if (draftPromotion?.from === from && draftPromotion.path === to.fullPath && !to.redirectedFrom) {
+      promotedRoute = to;
+    } else if (from.name !== to.name || from.params.companyId !== to.params.companyId || from.params.documentId !== to.params.documentId) {
+      editorReady.value = false;
+      editorRevision.value++;
     }
-    if (prevId) {
+  }, { flush: 'sync' });
+
+  function captureDocumentSubmission() {
+    const revision = editorRevision.value;
+    return {
+      companyId: companyId.value as CompanyId,
+      documentId: documentId.value as DocumentId | undefined,
+      isCurrent: () => !disposed && editorRevision.value === revision,
+    };
+  }
+
+  watch([companyId, documentId, () => route.name], async ([company, id, name], [previousCompany, prevId, previousName]) => {
+    // The active editor already holds the draft created by this submission.
+    const editor = captureDocumentSubmission();
+    if (!prevId && id && router.currentRoute.value === promotedRoute) return;
+    if (!company) return;
+    const companyChanged = company !== previousCompany;
+    if (companyChanged) {
+      await loadCompanyAndContacts();
+      if (!editor.isCurrent()) return;
+    }
+    if (id && (id !== prevId || companyChanged || name !== previousName)) {
+      await reloadDocument();
+    } else if (!id && (prevId || companyChanged || (name !== previousName && NEW_DOCUMENT_ROUTE_NAMES.has(String(name))))) {
       await initNewDraft();
     }
   });
-
-  watch(
-    () => route.name,
-    async (name, prevName) => {
-      if (!documentId.value && name && name !== prevName && NEW_DOCUMENT_ROUTE_NAMES.has(String(name))) {
-        documentType.value = resolveDocumentTypeFromRoute();
-        await initNewDraft();
-      }
-    },
-  );
 
   /**
    * Newest frozen snapshot of the displayed document (audit F2). The detail
@@ -919,13 +945,16 @@ export function useInvoiceDocument() {
   ));
 
   async function refreshFrozenIssuedContent() {
+    const editor = captureDocumentSubmission();
+    const id = documentId.value;
     frozenIssuedContent.value = null;
-    if (!local || !documentId.value) return;
+    if (!local || !id) return;
     try {
       const rows = toAppRows<EvoluDocumentSnapshotRow>(
         await local.evolu.loadQuery(allDocumentSnapshotsQuery),
       );
-      const latest = latestSnapshotRowForDocument(rows, documentId.value);
+      if (!editor.isCurrent()) return;
+      const latest = latestSnapshotRowForDocument(rows, id);
       if (!latest) return;
       const parsed = parseIssuedSnapshotRow(latest);
       if (parsed.ok) frozenIssuedContent.value = parsed.value;
@@ -935,16 +964,23 @@ export function useInvoiceDocument() {
   }
 
   async function reloadDocument() {
-    if (!documentId.value) return;
+    const editor = captureDocumentSubmission();
+    const id = editor.documentId;
+    if (!id) return;
+    editorReady.value = false;
     if (local) {
       await local.refreshAll();
-      const apiDoc = local.documentApi(documentId.value as DocumentId);
-      if (apiDoc) await applyDocument(apiDoc);
-      await refreshFrozenIssuedContent();
-      await loadLocalBtcpayCheckout();
-      return;
+      if (!editor.isCurrent() || existingLocalDocument(id)?.companyId !== editor.companyId) return;
     }
-    await applyDocument(await invoicingApi.documents.get(companyId.value, documentId.value));
+    const doc = local ? local.documentApi(id) : await invoicingApi.documents.get(editor.companyId, id);
+    if (!doc || !editor.isCurrent()) return;
+    await applyDocument(doc);
+    if (!editor.isCurrent()) return;
+    editorReady.value = true;
+    if (local) {
+      await refreshFrozenIssuedContent();
+      if (editor.isCurrent()) await loadLocalBtcpayCheckout();
+    }
   }
 
   function buildCurrentEphemeralSnapshot() {
@@ -1133,7 +1169,7 @@ export function useInvoiceDocument() {
   }
 
   function localCheckoutOwnsGeneration(generation: number): boolean {
-    return !checkoutDisposed && generation === localBtcpayGeneration;
+    return !disposed && generation === localBtcpayGeneration;
   }
 
   function stopLocalBtcpayPolling() {
@@ -1223,7 +1259,7 @@ export function useInvoiceDocument() {
   }
 
   onUnmounted(() => {
-    checkoutDisposed = true;
+    disposed = true;
     localBtcpayGeneration++;
     stopLocalBtcpayPolling();
   });
@@ -1322,36 +1358,65 @@ export function useInvoiceDocument() {
     );
   }
 
-  let pendingDocumentCommit: { id: DocumentId; completed: Promise<'confirmed' | 'missing' | 'unknown'> } | null = null;
+  type DocumentCommit = { id: DocumentId; completed: Promise<'confirmed' | 'missing' | 'unknown'> };
+  const pendingDocumentCommits = new Map<DocumentId, DocumentCommit>();
 
-  async function waitForDocumentCommit(pending: NonNullable<typeof pendingDocumentCommit>) {
+  async function waitForDocumentCommit(pending: DocumentCommit) {
     const result = await withTimeout(pending.completed, 10_000, 'document_save_unconfirmed');
     // After a rollback the subscribed editor rows can still contain pre-COMMIT
     // patches. A page reload discards them before the next replacement write.
     if (result === 'missing') throw new Error('document_save_missing');
     if (result !== 'confirmed') throw new Error('document_save_unconfirmed');
-    if (pendingDocumentCommit === pending) pendingDocumentCommit = null;
+    if (pendingDocumentCommits.get(pending.id) === pending) pendingDocumentCommits.delete(pending.id);
   }
 
-  async function saveLocalDocumentFlow() {
-    if (!local) return null;
+  let unpromotedDraft: { editor: ReturnType<typeof captureDocumentSubmission>; id: DocumentId } | null = null;
+
+  async function openCreatedDraft(submission: ReturnType<typeof captureDocumentSubmission>, id: DocumentId) {
+    const edit = { name: documentRoutes.value.edit, params: { companyId: submission.companyId, documentId: id } };
+    const promotion = { from: router.currentRoute.value, path: router.resolve(edit).fullPath };
+    draftPromotion = promotion;
+    try {
+      const failure = await router.replace(edit);
+      if (!submission.isCurrent()) return false;
+      if (failure || router.currentRoute.value !== promotedRoute) throw new Error('document_save_unconfirmed');
+      unpromotedDraft = null;
+      return true;
+    } finally {
+      if (draftPromotion === promotion) draftPromotion = null;
+    }
+  }
+
+  async function saveLocalDocumentFlow(submission: ReturnType<typeof captureDocumentSubmission>) {
+    if (!local || !submission.isCurrent() || !editorReady.value) return null;
+    let targetId = submission.documentId;
+    if (!targetId && unpromotedDraft?.editor.isCurrent()) {
+      targetId = unpromotedDraft.id;
+      if (!await openCreatedDraft(submission, targetId) || !submission.isCurrent()) return null;
+    }
     // After an uncertain commit, avoid inserting replacement lines until the
     // same document's earlier write is acknowledged and its rows can be read.
-    if (pendingDocumentCommit && documentId.value === pendingDocumentCommit.id) {
-      await waitForDocumentCommit(pendingDocumentCommit);
+    const previousCommit = targetId && pendingDocumentCommits.get(targetId);
+    if (previousCommit) {
+      await waitForDocumentCommit(previousCommit);
+      if (!submission.isCurrent()) return null;
     }
     await local.refreshAll();
+    if (!submission.isCurrent()) return null;
+    if (company.value?.id !== submission.companyId || (targetId && existingLocalDocument(targetId)?.companyId !== submission.companyId)) {
+      throw new Error('company');
+    }
     const p = payload() as DocumentSavePayload;
-    const isNewDocument = !documentId.value;
+    const isNewDocument = !targetId;
     const wasDraft = isNewDocument || documentStatus.value === 'draft';
     let onComplete!: (lineId: DocumentLineId) => void;
     const receipt = new Promise<DocumentLineId>(resolve => { onComplete = resolve; });
     const saveResult = local.saveLocalDocument(
       local.evolu,
-      companyId.value as CompanyId,
+      submission.companyId,
       p,
       {
-        ...localSaveOptions(),
+        ...localSaveOptions(targetId),
         onComplete,
       },
     );
@@ -1369,24 +1434,21 @@ export function useInvoiceDocument() {
       return rows.some(row => row.id === lineId) ? 'confirmed' as const : 'missing' as const;
     }).catch(() => 'unknown' as const);
     const pending = { id: docId, completed };
-    pendingDocumentCommit = pending;
+    pendingDocumentCommits.set(docId, pending);
     if (isNewDocument) {
-      newDraftEditId = docId;
-      try {
-        await router.replace({
-          name: documentRoutes.value.edit,
-          params: { companyId: companyId.value, documentId: docId },
-        });
-      } finally {
-        newDraftEditId = null;
-      }
+      unpromotedDraft = { editor: submission, id: docId };
+      if (!await openCreatedDraft(submission, docId) || !submission.isCurrent()) return null;
     }
     await waitForDocumentCommit(pending);
-    if (isNewDocument) await local.refreshAll();
+    if (!submission.isCurrent()) return null;
+    if (isNewDocument) {
+      await local.refreshAll();
+      if (!submission.isCurrent()) return null;
+    }
     if (wasDraft) {
       const companyRow = toAppRows<import('../evolu/companyMap').EvoluCompanyRow>(
         local.companyRows.value,
-      ).find((c) => c.id === companyId.value);
+      ).find((c) => c.id === submission.companyId);
       if (!companyRow) throw new Error('company');
       // DE § 14 UStG: above the 250 EUR Kleinbetrag limit the buyer's full
       // name and address are mandatory - block the issue with an
@@ -1407,6 +1469,7 @@ export function useInvoiceDocument() {
         docId as DocumentId,
         companyRow,
       );
+      if (!submission.isCurrent()) return null;
       if (!issueResult.ok) {
         if (issueResult.error === 'issue_requires_online') {
           return { id: docId, outcome: 'draft_saved_offline' } as const;
@@ -1414,8 +1477,10 @@ export function useInvoiceDocument() {
         throw new Error(typeof issueResult.error === 'string' ? issueResult.error : 'issue');
       }
       await local.refreshAll();
+      if (!submission.isCurrent()) return null;
       const apiDoc = local.documentApi(docId as DocumentId);
       if (apiDoc) await applyDocument(apiDoc);
+      if (!submission.isCurrent()) return null;
     }
     await refreshFrozenIssuedContent();
     return { id: docId, outcome: 'saved' } as const;
@@ -1508,6 +1573,9 @@ export function useInvoiceDocument() {
     contactNewTo,
     formatContactAddress,
     saveLocalDocumentFlow,
+    captureDocumentSubmission,
+    editorRevision,
+    editorReady,
     persistLocalPdfOptions,
     persistLocalDraftBeforeIssue,
     buildCurrentEphemeralSnapshot,
