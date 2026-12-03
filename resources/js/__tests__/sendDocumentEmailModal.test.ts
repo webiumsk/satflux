@@ -17,6 +17,7 @@ const api = vi.hoisted(() => ({
 vi.mock('../evolu/localEmailAttention', () => ({
   EMAIL_ATTENTION_TIMEOUT_MS: 2500, recordLocalEmailFailure: api.recordFailure, recordLocalEmailSent: api.recordSent,
 }));
+vi.mock('../evolu/client', () => ({}));
 vi.mock('../services/api', () => ({
   invoicingApi: { documents: { emailPreview: api.preview, sendEmail: api.send } },
 }));
@@ -180,6 +181,52 @@ describe('invoice email language selection', () => {
     expect(api.recordFailure).not.toHaveBeenCalled();
     expect(wrapper.emitted('sent')).toBeUndefined();
     expect(wrapper.emitted('close')).toBeUndefined();
+  });
+
+  it('keeps the signed invoice draft and closes once when tracking refreshes the same snapshot', async () => {
+    const { buildEphemeralSnapshot } = await vi.importActual<typeof import('../evolu/ephemeralBridge')>('../evolu/ephemeralBridge');
+    const sentAt = '2026-01-01T10:00:00Z';
+    const document = {
+      type: 'invoice', status: 'issued', emailSentAt: null as string | null,
+      subtotal: '-10.00', tax_total: '0.00', total: '-10.00', lines: [{ line_total: '-10.00' }],
+    };
+    const lines = [{
+      name: 'Deduction', description: null, quantity: -1, unit: 'pcs', unit_price: 10,
+      line_discount_percent: 0, tax_rate: 0, company_stock_item_id: null, company_warehouse_id: null,
+    }];
+    const snapshot = () => buildEphemeralSnapshot({}, null, document, lines, { evoluDocumentId: props.documentId });
+    api.ephemeralPreview.mockResolvedValue(preview());
+    api.ephemeralSend.mockResolvedValue({ email_sent_at: sentAt });
+    const wrapper = mount(SendDocumentEmailModal, { props: { ...props, ephemeralSnapshot: snapshot() } });
+    await flushPromises();
+    await wrapper.get('textarea').setValue('Edited draft');
+    api.recordSent.mockImplementationOnce(async () => {
+      document.emailSentAt = sentAt;
+      await wrapper.setProps({ ephemeralSnapshot: snapshot() });
+      return true;
+    });
+
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    expect(api.recordSent).toHaveBeenCalledOnce();
+    expect(api.ephemeralPreview).toHaveBeenCalledTimes(1);
+    expect(wrapper.get('textarea').element.value).toBe('Edited draft');
+    expect(wrapper.emitted('sent')).toEqual([[{
+      companyId: props.companyId, documentId: props.documentId, email_sent_at: sentAt,
+    }]]);
+    expect(wrapper.emitted('close')).toHaveLength(1);
+  });
+
+  it('refreshes the preview when the invoice payload changes on the same document', async () => {
+    const snapshot = { company: {}, contact: {}, document: { total: 10 }, lines: [] };
+    api.ephemeralPreview.mockResolvedValueOnce(preview()).mockResolvedValueOnce({ ...preview(), body: 'Updated total' });
+    const wrapper = mount(SendDocumentEmailModal, { props: { ...props, ephemeralSnapshot: snapshot } });
+    await flushPromises();
+
+    await wrapper.setProps({ ephemeralSnapshot: { ...snapshot, document: { total: 20 } } });
+    await flushPromises();
+    expect(api.ephemeralPreview).toHaveBeenCalledTimes(2);
+    expect(wrapper.get('textarea').element.value).toBe('Updated total');
   });
 
   it('keeps confirmed delivery successful if the local worker stalls', async () => {

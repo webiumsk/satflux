@@ -208,8 +208,16 @@ function close() {
 }
 
 watch(
-  () => [props.open, props.companyId, props.documentId, props.ephemeralSnapshot, props.bridgeCompanyId] as const,
-  async ([open, companyId, documentId, snapshot, bridgeCompanyId], _, onCleanup) => {
+  [
+    () => props.open,
+    () => props.companyId,
+    () => props.documentId,
+    () => props.bridgeCompanyId,
+    // A local delivery timestamp can rebuild the signed invoice's identical API payload.
+    () => props.open && props.ephemeralSnapshot ? JSON.stringify(props.ephemeralSnapshot) : null,
+  ] as const,
+  async ([open, companyId, documentId, bridgeCompanyId], _, onCleanup) => {
+    const snapshot = props.ephemeralSnapshot;
     const session = draftSession;
     onCleanup(() => { draftSession++; });
     drafts.value = { company: { subject: '', body: '' } };
