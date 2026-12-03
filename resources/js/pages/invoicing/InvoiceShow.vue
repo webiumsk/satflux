@@ -319,9 +319,9 @@ import {
   downloadEphemeralUbl,
   resolveEphemeralBridgeCompanyId,
 } from '../../evolu/ephemeralBridge';
-import { markLocalDocumentEmailSent, prepareCopiedPayload } from '../../evolu/documentCrud';
+import { prepareCopiedPayload } from '../../evolu/documentCrud';
 import { appSettingsFromCompany } from '../../composables/useCompanyAppSettings';
-import type { DocumentId } from '../../evolu/schema';
+import type { DocumentEmailDelivery } from '../../evolu/localEmailAttention';
 import { supportsStructuredDocumentExport } from '../../config/jurisdictionRules';
 
 const {
@@ -480,17 +480,11 @@ async function onEfakturaSent() {
   await loadHistory();
 }
 
-async function onEmailSent(payload?: { email_sent_at?: string }) {
-  if (localFirst && local && documentId.value) {
-    markLocalDocumentEmailSent(
-      local.evolu,
-      documentId.value as DocumentId,
-      payload?.email_sent_at,
-    );
-  }
+async function onEmailSent(delivery: DocumentEmailDelivery) {
+  if (delivery.companyId !== companyId.value || delivery.documentId !== documentId.value) return;
   success.value = t('invoicing.send_email_success');
   await reloadDocument();
-  await loadHistory();
+  if (delivery.companyId === companyId.value && delivery.documentId === documentId.value) await loadHistory();
 }
 
 async function persistPdfOptions() {

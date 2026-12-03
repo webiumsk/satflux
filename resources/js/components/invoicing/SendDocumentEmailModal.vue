@@ -74,7 +74,9 @@ import { computed, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { SupportedLocale } from '../../i18n';
 import type { EmailTemplate } from '../../composables/useCompanyEmailSettings';
-import { recordLocalEmailFailure } from '../../evolu/localEmailAttention';
+import { companyShareRoutingKey } from '../../evolu/companyShareRegistry';
+import { withTimeout } from '../../evolu/asyncTimeout';
+import { EMAIL_ATTENTION_TIMEOUT_MS, recordLocalEmailFailure, recordLocalEmailSent, type DocumentEmailDelivery } from '../../evolu/localEmailAttention';
 import { invoicingApi } from '../../services/api';
 import {
   previewEphemeralEmail,
@@ -93,7 +95,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   close: [];
-  sent: [payload?: { email_sent_at?: string }];
+  sent: [delivery: DocumentEmailDelivery];
 }>();
 
 const { t } = useI18n();
@@ -164,7 +166,7 @@ async function send() {
   const attemptCompanyId = props.companyId;
   const attemptDocumentId = props.documentId;
   const attemptStartedAt = new Date().toISOString();
-  const localAttempt = Boolean(props.ephemeralSnapshot);
+  const localRouting = props.ephemeralSnapshot ? companyShareRoutingKey(attemptCompanyId) : null;
   sending.value = true;
   error.value = '';
   try {
@@ -178,13 +180,22 @@ async function send() {
     const result = props.ephemeralSnapshot
       ? await sendEphemeralEmail(props.ephemeralSnapshot, fields, props.bridgeCompanyId)
       : await invoicingApi.documents.sendEmail<{ email_sent_at?: string }>(props.companyId, props.documentId, fields);
+    const delivery = {
+      companyId: attemptCompanyId,
+      documentId: attemptDocumentId,
+      email_sent_at: result?.email_sent_at ?? new Date().toISOString(),
+    };
+    if (localRouting !== null) {
+      // A stalled local worker can finish tracking the delivery after the dialog closes.
+      await withTimeout(recordLocalEmailSent(delivery, localRouting), EMAIL_ATTENTION_TIMEOUT_MS).catch(() => undefined);
+    }
     if (session === draftSession) {
-      emit('sent', result?.email_sent_at ? { email_sent_at: result.email_sent_at } : {});
+      emit('sent', delivery);
       emit('close');
     }
   } catch (e: unknown) {
     if (session === draftSession) error.value = extractError(e);
-    if (localAttempt) {
+    if (localRouting !== null) {
       void recordLocalEmailFailure(attemptCompanyId, attemptDocumentId, attemptStartedAt);
     }
   } finally {

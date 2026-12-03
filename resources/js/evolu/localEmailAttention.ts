@@ -3,6 +3,36 @@ import { withTimeout } from './asyncTimeout';
 
 export const EMAIL_ATTENTION_TIMEOUT_MS = 2500;
 
+export type DocumentEmailDelivery = { companyId: string; documentId: string; email_sent_at: string };
+
+/** Record a confirmed send against the original document, even after its composer closes. */
+export async function recordLocalEmailSent(delivery: DocumentEmailDelivery, attemptRouting: string): Promise<boolean> {
+    const { companyId, documentId, email_sent_at } = delivery;
+    const share = companyShareInfo(companyId);
+    if (!isCompanyShareRegistryReady() || (share && share.status !== 'active')
+        || companyShareRoutingKey(companyId) !== attemptRouting) return false;
+
+    try {
+        const [{ evolu, allDocumentsQuery }, { markLocalDocumentEmailSent }, { scopedEvolu }] = await Promise.all([
+            import('./client'), import('./documentCrud'), import('./ownerScope'),
+        ]);
+        const [ownerId, rows] = await Promise.all([
+            share?.ownerId ?? evolu.appOwner.then(owner => owner.id),
+            evolu.loadQuery(allDocumentsQuery),
+        ]);
+        if (companyShareRoutingKey(companyId) !== attemptRouting) return false;
+        const row = rows.find(doc => doc.id === documentId && doc.companyId === companyId
+            && Reflect.get(doc, 'ownerId') === ownerId);
+        if (!row) return false;
+
+        // Both the timestamp and its history event belong to the verified owner partition.
+        return markLocalDocumentEmailSent(scopedEvolu(evolu, ownerId), row.id, email_sent_at).ok;
+    } catch {
+        // A local storage error cannot turn a confirmed delivery into a failed send.
+        return false;
+    }
+}
+
 /** Best-effort encrypted evidence. Never retain recipient, message or transport error. */
 export async function recordLocalEmailFailure(companyId: string, documentId: string, attemptStartedAt = new Date().toISOString()): Promise<boolean> {
     if (!companyId || !documentId || !isCompanyShareRegistryReady()) return false;

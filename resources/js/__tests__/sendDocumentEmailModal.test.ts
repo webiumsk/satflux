@@ -11,9 +11,12 @@ const api = vi.hoisted(() => ({
   ephemeralPreview: vi.fn(),
   ephemeralSend: vi.fn(),
   recordFailure: vi.fn(),
+  recordSent: vi.fn(),
 }));
 
-vi.mock('../evolu/localEmailAttention', () => ({ recordLocalEmailFailure: api.recordFailure }));
+vi.mock('../evolu/localEmailAttention', () => ({
+  EMAIL_ATTENTION_TIMEOUT_MS: 2500, recordLocalEmailFailure: api.recordFailure, recordLocalEmailSent: api.recordSent,
+}));
 vi.mock('../services/api', () => ({
   invoicingApi: { documents: { emailPreview: api.preview, sendEmail: api.send } },
 }));
@@ -43,6 +46,7 @@ describe('invoice email language selection', () => {
     api.preview.mockResolvedValue(preview());
     api.send.mockResolvedValue({});
     api.ephemeralSend.mockResolvedValue({});
+    api.recordSent.mockResolvedValue(true);
   });
 
   it('starts in the buyer language and sends the selected draft with the edited recipients', async () => {
@@ -95,6 +99,11 @@ describe('invoice email language selection', () => {
     expect(api.ephemeralSend).toHaveBeenCalledWith(snapshot, expect.objectContaining(variants.es), 'bridge');
     expect(api.ephemeralPreview).toHaveBeenCalledTimes(1);
     expect(api.preview).not.toHaveBeenCalled();
+    await flushPromises();
+    expect(api.recordSent).toHaveBeenCalledTimes(1);
+    expect(wrapper.emitted('sent')?.[0]).toEqual([{
+      companyId: props.companyId, documentId: props.documentId, email_sent_at: expect.any(String),
+    }]);
   });
 
   it('discards earlier previews and clears recipients and drafts between invoices', async () => {
@@ -145,6 +154,57 @@ describe('invoice email language selection', () => {
     expect(wrapper.get<HTMLButtonElement>('button[type="submit"]').element.disabled).toBe(false);
   });
 
+  it.each(['switch', 'unmount'])('records the original local delivery once after %s', async (contextChange) => {
+    const sentAt = '2026-01-01T10:00:00Z';
+    let finish!: () => void;
+    api.ephemeralPreview.mockResolvedValue(preview());
+    api.ephemeralSend.mockReturnValueOnce(new Promise(resolve => {
+      finish = () => resolve({ email_sent_at: sentAt });
+    }));
+    const wrapper = mount(SendDocumentEmailModal, {
+      props: { ...props, ephemeralSnapshot: { company: {}, contact: {}, document: {}, lines: [] } },
+    });
+    await flushPromises();
+    await wrapper.get('form').trigger('submit');
+    if (contextChange === 'switch') {
+      await wrapper.setProps({ companyId: 'company-b', documentId: 'invoice-b' });
+    } else {
+      wrapper.unmount();
+    }
+    finish();
+    await flushPromises();
+    expect(api.recordSent).toHaveBeenCalledOnce();
+    expect(api.recordSent).toHaveBeenCalledWith(
+      { companyId: 'company-a', documentId: 'invoice-a', email_sent_at: sentAt }, expect.any(String),
+    );
+    expect(api.recordFailure).not.toHaveBeenCalled();
+    expect(wrapper.emitted('sent')).toBeUndefined();
+    expect(wrapper.emitted('close')).toBeUndefined();
+  });
+
+  it('keeps confirmed delivery successful if the local worker stalls', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      let release!: () => void;
+      api.recordSent.mockReturnValueOnce(new Promise(resolve => { release = () => resolve(true); }));
+      api.ephemeralPreview.mockResolvedValue(preview());
+      const wrapper = mount(SendDocumentEmailModal, {
+        props: { ...props, ephemeralSnapshot: { company: {}, contact: {}, document: {}, lines: [] } },
+      });
+      await flushPromises();
+      await wrapper.get('form').trigger('submit');
+      await vi.advanceTimersByTimeAsync(2501);
+      expect(wrapper.emitted('sent')).toHaveLength(1);
+      expect(wrapper.emitted('close')).toHaveLength(1);
+      expect(api.recordFailure).not.toHaveBeenCalled();
+      release();
+      await flushPromises();
+      expect(api.recordSent).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('records a late local delivery failure against the original invoice', async () => {
     let failDelivery!: (error: Error) => void;
     api.ephemeralPreview.mockResolvedValue(preview());
@@ -158,6 +218,7 @@ describe('invoice email language selection', () => {
     await flushPromises();
     failDelivery(new Error('Delivery failed'));
     await flushPromises();
+    expect(api.recordSent).not.toHaveBeenCalled();
     expect(api.recordFailure).toHaveBeenCalledOnce();
     expect(api.recordFailure).toHaveBeenCalledWith('company-a', 'invoice-a', expect.any(String));
     expect(wrapper.text()).not.toContain('Delivery failed');

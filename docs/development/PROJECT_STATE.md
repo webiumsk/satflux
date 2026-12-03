@@ -4,6 +4,8 @@
 
 Invoice email previews now use the billing country captured on the document to select Slovak, Czech, German, Spanish or English. A missing or unmapped country selects English. Both stored and local-first documents support editing and switching language drafts in the send dialog. Local verification passed 17 frontend tests, 17 repository PHP tests and 2 independent PHP API tests, as well as locale parity, lint, typecheck, frontend build, scoped Pint and PHPStan. Integration with master `e867e8d5` retains local delivery failure tracking for the original invoice. All 27 focused frontend tests passed on the feature branch `feat/invoice-email-language`.
 
+PR 462 corrects late local email delivery tracking. Both invoice screens use the original company and document identity. Independent QA passed 47 focused checks, including three integration cases. The original CI run passed 3,950 PHP tests before Composer audit failed. Its Node job stopped at the production audit. The correction updates the Laravel and cross-spawn locks and preserves the audit thresholds.
+
 ## Invoice draft confirmation and export privacy - 2026-11-30
 
 Local branch `fix/invoice-export-privacy-and-draft-status` is based on

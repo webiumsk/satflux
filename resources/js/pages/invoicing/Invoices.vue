@@ -1235,10 +1235,10 @@ import {
   cancelLocalDocumentAsync,
   markLocalDocumentPaid,
   unmarkLocalDocumentPaid,
-  markLocalDocumentEmailSent,
   payloadFromApiDocument,
   prepareCopiedPayload,
 } from "../../evolu/documentCrud";
+import type { DocumentEmailDelivery } from "../../evolu/localEmailAttention";
 import type { CompanyId, DocumentId } from "../../evolu/schema";
 import type { EvoluCompanyRow } from "../../evolu/companyMap";
 import type { EvoluDocumentLineRow, EvoluDocumentRow } from "../../evolu/documentMap";
@@ -1907,15 +1907,17 @@ function emailIndicatorTitle(d: { email_sent_at?: string | null }) {
 }
 
 async function openSendEmail(d: { id: string }) {
+  const attemptCompanyId = companyId.value;
   sendEmailDocumentId.value = d.id;
   sendEmailEphemeralSnapshot.value = null;
   sendEmailBridgeCompanyId.value = null;
   if (localFirst && localDoc) {
     const ctx = await buildLocalDocumentEphemeralSnapshot(
       localDoc,
-      companyId.value,
+      attemptCompanyId,
       d.id,
     );
+    if (attemptCompanyId !== companyId.value || sendEmailDocumentId.value !== d.id) return;
     if (!ctx) {
       error.value = t("common.error_generic");
       return;
@@ -1933,19 +1935,10 @@ function closeSendEmail() {
   sendEmailBridgeCompanyId.value = null;
 }
 
-function onEmailSent(payload?: { email_sent_at?: string }) {
-  const id = sendEmailDocumentId.value;
-  if (localFirst && localDoc && id) {
-    markLocalDocumentEmailSent(
-      localDoc.evolu,
-      id as DocumentId,
-      payload?.email_sent_at,
-    );
-  }
-  const row = documents.value.find((doc) => doc.id === id);
-  if (row) {
-    row.email_sent_at = payload?.email_sent_at ?? new Date().toISOString();
-  }
+function onEmailSent(delivery: DocumentEmailDelivery) {
+  if (delivery.companyId !== companyId.value || delivery.documentId !== sendEmailDocumentId.value) return;
+  const row = documents.value.find((doc) => doc.id === delivery.documentId);
+  if (row) row.email_sent_at = delivery.email_sent_at;
   success.value = t("invoicing.send_email_success");
   closeSendEmail();
   void load();
