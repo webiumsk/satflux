@@ -145,6 +145,12 @@
       "sourceSha": "eee6cd01f649170c6d433250e025ebc06290b817",
       "phase": "published",
       "entryId": "cl_GKt4U7oiM5dEFOckOBIaM"
+    },
+    "invoice-email-language": {
+      "hash": "dd71f0fddbea1147cad4d50e921aae06239c7673f8390085e4dd13d2478edf3b",
+      "source": "https://github.com/webiumsk/satflux/pull/462",
+      "sourceSha": "d0b9799b79696b35e14f5a2638d4b6da84fd8bb2",
+      "phase": "create_pending"
     }
   },
   "deploymentSha": "9dfc4166a6fd52575b831bf1fd0d31fabbb4a9a5"
