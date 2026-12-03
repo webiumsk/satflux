@@ -1,3 +1,5 @@
+import type { SupportedLocale } from "@/i18n";
+import type { EmailTemplate } from "@/composables/useCompanyEmailSettings";
 import api, { invoicingApi } from "@/services/api";
 import { matchCompanyByIdentity, normalizeCompanyIdentityKey } from "@/evolu/duplicateCompanies";
 import { clearCompanyUnbridged } from "@/evolu/bridgeCompanyCache";
@@ -705,21 +707,20 @@ export async function fetchEphemeralBtcpayCheckout(
     }
 }
 
-export async function previewEphemeralEmail(
-    snapshot: EphemeralSnapshotPayload,
-    bridgeCompanyId?: string | null,
-): Promise<{
-    to: string;
+export type DocumentEmailPreview = {
+    to: string | null;
     subject: string;
     body: string;
     attachment_filename: string;
-}> {
-    const res = await postWithCompanyScopedFallback<{ data: {
-        to: string;
-        subject: string;
-        body: string;
-        attachment_filename: string;
-    } }>(
+    locale?: SupportedLocale;
+    variants?: Record<SupportedLocale, EmailTemplate>;
+};
+
+export async function previewEphemeralEmail(
+    snapshot: EphemeralSnapshotPayload,
+    bridgeCompanyId?: string | null,
+): Promise<DocumentEmailPreview> {
+    const res = await postWithCompanyScopedFallback<{ data: DocumentEmailPreview }>(
         EPHEMERAL_EMAIL_PREVIEW_PATH,
         bridgeCompanyId ? companyScopedEphemeralEmailPreviewPath(bridgeCompanyId) : null,
         snapshot,

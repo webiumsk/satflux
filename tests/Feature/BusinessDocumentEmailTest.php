@@ -13,6 +13,7 @@ use App\Models\Subscription;
 use App\Models\SubscriptionPlan;
 use App\Models\User;
 use App\Services\Invoicing\BusinessDocumentPdfService;
+use App\Support\Invoicing\CompanyEmailSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use PHPUnit\Framework\Attributes\Test;
@@ -110,7 +111,30 @@ class BusinessDocumentEmailTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.to', 'client@example.com')
             ->assertJsonPath('data.template_key', 'invoice')
-            ->assertJsonPath('data.subject', 'Acme s.r.o. - Faktúra 20260001');
+            ->assertJsonPath('data.locale', 'en')
+            ->assertJsonPath('data.subject', 'Acme s.r.o. - Invoice 20260001')
+            ->assertJsonPath('data.body', fn (string $body) => str_starts_with($body, 'Hello,'));
+    }
+
+    #[Test]
+    public function preview_uses_the_issued_buyer_country_and_keeps_only_customized_fields(): void
+    {
+        $this->document->contact->update(['country' => 'SK']);
+        $this->document->update(['buyer_snapshot' => ['name' => 'Buyer', 'country' => 'Austria']]);
+        $this->company->update(['email_settings' => ['templates' => ['invoice' => [
+            'subject' => 'Our invoice #NUMBER#',
+            'body' => CompanyEmailSettings::defaultTemplates()['invoice']['body'],
+        ]]]]);
+
+        $preview = $this->actingAs($this->proUser)
+            ->getJson("/api/invoicing/companies/{$this->company->id}/documents/{$this->document->id}/email-preview")
+            ->assertOk()
+            ->assertJsonPath('data.locale', 'de')
+            ->assertJsonPath('data.subject', 'Our invoice 20260001')
+            ->assertJsonPath('data.variants.de.subject', 'Acme s.r.o. - Rechnung 20260001')
+            ->json('data');
+        $this->assertSame($preview['variants']['de']['body'], $preview['body']);
+        $this->assertStringStartsWith('Guten Tag,', $preview['body']);
     }
 
     #[Test]

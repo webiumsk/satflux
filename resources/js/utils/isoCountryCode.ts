@@ -1,28 +1,6 @@
-const COUNTRY_NAME_TO_ISO: Record<string, string> = {
-    slovensko: "SK",
-    slovakia: "SK",
-    cesko: "CZ",
-    "czech republic": "CZ",
-    czechia: "CZ",
-    rakusko: "AT",
-    austria: "AT",
-    osterreich: "AT",
-    madarsko: "HU",
-    hungary: "HU",
-    magyarorszag: "HU",
-    polsko: "PL",
-    poland: "PL",
-    polska: "PL",
-    nemecko: "DE",
-    germany: "DE",
-    deutschland: "DE",
-    usa: "US",
-    "united states": "US",
-    "united states of america": "US",
-    "united kingdom": "GB",
-    "great britain": "GB",
-    england: "GB",
-};
+import countryNames from "../../data/invoicing-country-names.json";
+
+const COUNTRY_NAME_TO_ISO: Readonly<Record<string, string>> = countryNames;
 
 function countryLookupKey(value: string): string {
     return value
@@ -43,5 +21,5 @@ export function normalizeIsoCountryCode(value: string | null | undefined): strin
     }
 
     const mapped = COUNTRY_NAME_TO_ISO[countryLookupKey(text)];
-    return mapped ?? null;
+    return typeof mapped === "string" ? mapped : null;
 }

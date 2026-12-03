@@ -1,5 +1,9 @@
 # Development roadmap
 
+## Invoice email language selection - 2026-12-03
+
+The invoice email language selector and English fallback are implemented and tested locally for both document storage modes. The feature branch is ready for integration review.
+
 ## Offline invoice editing and export - 2026-11-30
 
 The reviewed branch covers editing in an already-open tab and narrowing

@@ -1,5 +1,9 @@
 # Development decision log
 
+## Invoice email language selection - 2026-12-03
+
+Select the default email text from the issued buyer snapshot, with the live billing contact as fallback for documents without a snapshot. Preserve customized company fields in the initial draft and offer each stock language separately. Keep manual edits for each draft until the composer closes. Treat exact saved copies of stock text as defaults so older company settings also follow the recipient country.
+
 ## Keep local save separate from online issuance - 2026-11-30
 
 The owner approved the bounded draft confirmation and PDF privacy fixes.

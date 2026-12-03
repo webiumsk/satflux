@@ -2,6 +2,9 @@
 
 namespace App\Support\Invoicing;
 
+use Illuminate\Support\Facades\File;
+use Normalizer;
+
 final class IsoCountryCode
 {
     /**
@@ -18,18 +21,16 @@ final class IsoCountryCode
             return strtoupper($text);
         }
 
-        $key = mb_strtolower($text);
+        static $countryNames;
+        $countryNames ??= json_decode(
+            File::get(resource_path('data/invoicing-country-names.json')),
+            true,
+            flags: JSON_THROW_ON_ERROR,
+        );
 
-        return match ($key) {
-            'slovensko', 'slovakia' => 'SK',
-            'česko', 'cesko', 'czech republic', 'czechia' => 'CZ',
-            'rakúsko', 'rakusko', 'austria', 'österreich', 'osterreich' => 'AT',
-            'maďarsko', 'madarsko', 'hungary', 'magyarország', 'magyarorszag' => 'HU',
-            'poľsko', 'polsko', 'poland', 'polska' => 'PL',
-            'nemecko', 'germany', 'deutschland' => 'DE',
-            'usa', 'united states', 'united states of america' => 'US',
-            'united kingdom', 'great britain', 'england' => 'GB',
-            default => null,
-        };
+        $key = Normalizer::normalize(mb_strtolower($text), Normalizer::FORM_D);
+        $key = preg_replace('/\p{M}/u', '', (string) $key);
+
+        return $countryNames[$key] ?? null;
     }
 }
