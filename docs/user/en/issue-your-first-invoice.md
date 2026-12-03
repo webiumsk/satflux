@@ -29,6 +29,8 @@ On the invoice you can enable payment options:
 
 Use **Send by email** to deliver the PDF to your customer, or download the PDF to share it yourself. You can also export ISDOC/UBL where supported.
 
+The email subject and message use the language associated with the customer’s billing country, with English as the fallback. If you have customized your company template, it opens first. You can choose another language and edit the text before sending. Switching back to a language restores your edits while the window is open.
+
 ## Track payment
 
 Mark invoices paid manually, or let [bank payment matching](/documentation/bank-payment-matching) reconcile them automatically from your bank statements.

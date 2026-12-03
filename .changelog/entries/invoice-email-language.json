@@ -1,0 +1,9 @@
+{
+  "id": "invoice-email-language",
+  "source": "https://github.com/webiumsk/satflux/pull/462",
+  "title": "Choose the language of an invoice email",
+  "body": "The email draft uses the customer’s billing country to select a language, with English as the fallback. You can switch between five languages and keep your edits in each draft. If you open another invoice while a local invoice email is being sent, the original invoice keeps the delivery record.",
+  "labels": [
+    "invoicing"
+  ]
+}

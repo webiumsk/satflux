@@ -6,6 +6,7 @@ use App\Models\BusinessDocument;
 use App\Models\Company;
 use App\Models\User;
 use App\Support\Invoicing\CompanyEmailSettings;
+use App\Support\Invoicing\IsoCountryCode;
 use App\Support\Invoicing\PlaceholderLegacyAliases;
 
 class CompanyEmailTemplateRenderer
@@ -16,19 +17,39 @@ class CompanyEmailTemplateRenderer
         BusinessDocument $document,
         ?User $sender = null,
     ): array {
-        $settings = CompanyEmailSettings::from($company->email_settings);
-        $templates = $settings->get('templates');
-        $tpl = is_array($templates[$templateKey] ?? null)
-            ? $templates[$templateKey]
-            : (CompanyEmailSettings::defaultTemplates()[$templateKey] ?? ['subject' => '', 'body' => '']);
-
         $document->loadMissing('contact', 'company', 'sourceDocument');
-        $replacements = $this->replacements($company, $document, $sender);
+        $country = IsoCountryCode::normalize($document->resolvedBuyer()?->country);
+        $locale = match ($country) {
+            'SK' => 'sk',
+            'CZ' => 'cs',
+            'AT', 'CH', 'DE', 'LI' => 'de',
+            'AR', 'BO', 'CL', 'CO', 'CR', 'CU', 'DO', 'EC', 'ES', 'GQ', 'GT',
+            'HN', 'MX', 'NI', 'PA', 'PE', 'PR', 'PY', 'SV', 'UY', 'VE' => 'es',
+            default => 'en',
+        };
 
-        return [
-            'subject' => $this->applyTokens((string) ($tpl['subject'] ?? ''), $replacements),
-            'body' => $this->applyTokens((string) ($tpl['body'] ?? ''), $replacements),
-        ];
+        $replacements = $this->replacements($company, $document, $sender);
+        $variants = [];
+        $stockFields = ['subject' => [], 'body' => []];
+        foreach (CompanyEmailSettings::localizedTemplates() as $language => $templates) {
+            $template = $templates[$templateKey] ?? ['subject' => '', 'body' => ''];
+            foreach ($template as $field => $text) {
+                $variants[$language][$field] = $this->applyTokens($text, $replacements);
+                $stockFields[$field][] = $text;
+            }
+        }
+
+        $selected = $variants[$locale];
+        $stored = $company->getAttribute('email_settings')['templates'][$templateKey] ?? [];
+        // Older settings saves include the stock text even for untouched fields.
+        foreach (array_keys($selected) as $field) {
+            $override = $stored[$field] ?? null;
+            if (is_string($override) && trim($override) !== '' && ! in_array($override, $stockFields[$field], true)) {
+                $selected[$field] = $this->applyTokens($override, $replacements);
+            }
+        }
+
+        return [...$selected, 'locale' => $locale, 'variants' => $variants];
     }
 
     /**

@@ -1782,6 +1782,7 @@
     "send_email_to_placeholder": "email{'@'}firma.cz nebo více adres oddělených čárkou",
     "send_email_cc": "Kopie (CC)",
     "send_email_bcc": "Skrytá kopie (BCC)",
+    "send_email_company_template": "Firemní šablona",
     "send_email_subject": "Předmět",
     "send_email_body": "Text e-mailu",
     "send_email_attachment": "Příloha",

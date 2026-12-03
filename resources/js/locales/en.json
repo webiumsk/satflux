@@ -1782,6 +1782,7 @@
     "send_email_to_placeholder": "client{'@'}example.com or comma-separated addresses",
     "send_email_cc": "CC",
     "send_email_bcc": "BCC",
+    "send_email_company_template": "Company template",
     "send_email_subject": "Subject",
     "send_email_body": "Email body",
     "send_email_attachment": "Attachment",

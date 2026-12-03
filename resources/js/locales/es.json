@@ -4825,6 +4825,7 @@
     "send_email_to_placeholder": "cliente{'@'}ejemplo.com o varias direcciones separadas por comas",
     "send_email_cc": "Copia (CC)",
     "send_email_bcc": "Copia oculta (BCC)",
+    "send_email_company_template": "Plantilla de la empresa",
     "send_email_subject": "Asunto",
     "send_email_body": "Cuerpo del correo",
     "send_email_attachment": "Adjunto",
