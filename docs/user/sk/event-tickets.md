@@ -2,12 +2,22 @@
 title: Vstupenky a poradie typov
 category: payments
 order: 20
-updated: 2026-10-22
+updated: 2026-12-04
 ---
 
 # Vstupenky a poradie typov
 
 Podujatia vytvárate a upravujete v existujúcej aplikácii Tickets. Verejná ponuka používa názov, formátovaný popis, fyzický alebo virtuálny typ, miesto, dátumy, obrázok, menu a nastavenia kapacity.
+
+## Rodinné vstupenky a ubytovanie
+
+V Tickets rozbaľte podujatie a otvorte rodinné vstupenky a ubytovanie. Pri každom aktívnom type lístka si môžete skontrolovať ponuku, do ktorej patrí. Na zmenu pravidiel otvorte v BTCPay **Satflux Tickets**, vyberte podujatie a v zozname typov vstupeniek otvorte **Rodinné vstupenky a ubytovanie**.
+
+Pri podujatí **Meetup/Koncert** stačí nastaviť kapacitu a ceny vstupeniek. Ak má mať jedno dieťa vstup zdarma, priraďte dospelý aj detský lístok do rovnakej ponuky. Vyberte roly **Dospelý** a **Dieťa**, nastavte vekovú hranicu a zvoľte jedno dieťa zdarma na objednávku s platiacim dospelým. Limit 12 rokov zahŕňa aj deti, ktoré majú v prvý deň podujatia 12 rokov.
+
+Po uložení pravidiel vyskúšajte v Satfluxe objednávku počas otvoreného predaja. Pri cenách 85 € za dospelého a 60 € za dieťa stojí jeden dospelý s dvoma deťmi **145 €** (85 + 0 + 60). Dvaja dospelí s jedným dieťaťom zaplatia **170 €**. Skúšobný výpočet overí aktuálnu dostupnosť bez rezervácie miest.
+
+Pri podujatí s pobytom vytvorte ponuku pre každý termín. Uveďte izby, počet lôžok a typy vstupeniek, ktoré zahŕňajú nocľah. Aj dieťa s nulovou cenou potrebuje miesto a pri pobyte aj lôžko. Pre konferenciu s voliteľným ubytovaním ponúknite samostatný lístok iba na vstup.
 
 ## Zoradenie typov lístkov
 

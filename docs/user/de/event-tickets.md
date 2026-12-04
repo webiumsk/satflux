@@ -2,12 +2,22 @@
 title: Veranstaltungstickets und Reihenfolge
 category: payments
 order: 20
-updated: 2026-10-22
+updated: 2026-12-04
 ---
 
 # Veranstaltungstickets und Reihenfolge
 
 Veranstaltungen erstellen und bearbeiten Sie weiterhin in der Tickets-App. Titel, formatierte Beschreibung, Vor-Ort- oder Online-Typ, Ort, Termine, Bild, Währung und Kapazität bestimmen das öffentliche Angebot.
+
+## Familientickets und Unterkunft
+
+Klappen Sie in Tickets die Veranstaltung auf und öffnen Sie den Bereich für Familientickets und Unterkunft. Dort sehen Sie, welchem Angebot jede aktive Ticketart zugeordnet ist. Zum Ändern der Regeln öffnen Sie **Satflux Tickets** in BTCPay, wählen die Veranstaltung und öffnen in der Liste der Ticketarten **Familientickets und Unterkunft**.
+
+Für ein **Meetup/Konzert** legen Sie die Kapazität und die Ticketpreise fest. Soll ein Kind kostenlos teilnehmen, ordnen Sie das Erwachsenen- und das Kinderticket demselben Angebot zu. Wählen Sie die Rollen **Erwachsener** und **Kind**, geben Sie das Höchstalter an und erlauben Sie ein kostenloses Kinderticket je Buchung mit einem zahlenden Erwachsenen. Bei einem Höchstalter von 12 Jahren sind Kinder eingeschlossen, die am ersten Veranstaltungstag 12 Jahre alt sind.
+
+Nach dem Speichern der Regeln können Sie bei geöffnetem Verkauf eine Buchung in Satflux ausprobieren. Bei 85 € je Erwachsenem und 60 € je Kind zahlt ein Erwachsener mit zwei Kindern **145 €** (85 + 0 + 60). Zwei Erwachsene mit einem Kind zahlen **170 €**. Die Berechnung prüft die aktuelle Verfügbarkeit, ohne Plätze zu reservieren.
+
+Erstellen Sie für eine Veranstaltung mit Übernachtung ein Angebot je Aufenthaltszeitraum. Geben Sie die Zimmer, deren Bettenzahl und die Ticketarten mit Übernachtung an. Auch ein Kind mit Freikarte belegt einen Platz und bei gebuchter Übernachtung ein Bett. Bieten Sie für eine Konferenz mit optionaler Unterkunft zusätzlich ein reines Eintrittsticket an.
 
 ## Tickettypen sortieren
 

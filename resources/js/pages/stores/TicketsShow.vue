@@ -995,12 +995,13 @@
                 class="border-t border-gray-700 bg-gray-850"
               >
                 <!-- Tab Nav -->
-                <div class="flex border-b border-gray-700">
+                <div class="flex flex-wrap border-b border-gray-700">
                   <button
+                    :aria-pressed="activeTab === 'types'"
                     @click="activeTab = 'types'"
                     :disabled="orderLocked"
                     :class="[
-                      'px-6 py-3 text-sm font-medium transition-colors border-b-2',
+                      'px-3 sm:px-6 py-3 text-sm font-medium transition-colors border-b-2',
                       activeTab === 'types'
                         ? 'border-indigo-500 text-indigo-400'
                         : 'border-transparent text-gray-400 hover:text-white',
@@ -1009,13 +1010,22 @@
                     {{ t("tickets.ticket_types") }}
                   </button>
                   <button
+                    type="button"
+                    :disabled="orderLocked"
+                    :aria-pressed="activeTab === 'booking'"
+                    class="border-b-2 px-3 py-3 text-sm font-medium sm:px-6"
+                    :class="activeTab === 'booking' ? 'border-indigo-500 text-indigo-400' : 'border-transparent text-gray-400 hover:text-white'"
+                    @click="activeTab = 'booking'"
+                  >{{ t("tickets.booking.title") }}</button>
+                  <button
+                    :aria-pressed="activeTab === 'tickets'"
                     :disabled="orderLocked"
                     @click="
                       activeTab = 'tickets';
                       loadTicketsIfNeeded(event.id);
                     "
                     :class="[
-                      'px-6 py-3 text-sm font-medium transition-colors border-b-2',
+                      'px-3 sm:px-6 py-3 text-sm font-medium transition-colors border-b-2',
                       activeTab === 'tickets'
                         ? 'border-indigo-500 text-indigo-400'
                         : 'border-transparent text-gray-400 hover:text-white',
@@ -1024,6 +1034,13 @@
                     {{ t("tickets.tickets_tab") }}
                   </button>
                 </div>
+
+                <TicketBookingPanel
+                  v-if="activeTab === 'booking' && props.store"
+                  :key="JSON.stringify([props.store.id, event.id])"
+                  :store-id="props.store.id"
+                  :event-id="event.id"
+                />
 
                 <!-- ═══ TAB: Ticket Types ═══ -->
                 <div v-if="activeTab === 'types'" :ref="setOrderPanel" class="p-6 space-y-5">
@@ -1905,6 +1922,7 @@ import { useFlashStore } from "../../store/flash";
 import api from "../../services/api";
 import { getApiErrorMessage } from "../../composables/useApiError";
 import AppShowLayout from "../../components/stores/AppShowLayout.vue";
+import TicketBookingPanel from "../../components/stores/TicketBookingPanel.vue";
 import DatePicker from "../../components/ui/DatePicker.vue";
 import UpgradeModal from "../../components/stores/UpgradeModal.vue";
 import UrlQrModal from "../../components/ui/UrlQrModal.vue";
@@ -2114,7 +2132,7 @@ const pendingImageRemoval = ref(false);
 
 // Expanded event + tabs
 const expandedEventId = ref<string | null>(null);
-const activeTab = ref<"types" | "tickets">("types");
+const activeTab = ref<"types" | "booking" | "tickets">("types");
 const eventTicketTypes = ref<TicketType[]>([]);
 const loadingTicketTypes = ref(false);
 const mutatingTicketType = ref(false);

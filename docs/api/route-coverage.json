@@ -2692,6 +2692,20 @@
             "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
         },
         {
+            "route": "GET api/stores/{store}/tickets/events/{eventId}/booking-policy",
+            "action": "App\\Http\\Controllers\\TicketBookingController@policy",
+            "middleware": [
+                "api",
+                "auth:sanctum",
+                "App\\Http\\Middleware\\RequireVerifiedEmail",
+                "throttle:api-user",
+                "App\\Http\\Middleware\\EnsureStoreOwnership",
+                "guest.restrict"
+            ],
+            "status": "excluded",
+            "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
+        },
+        {
             "route": "GET api/stores/{store}/tickets/events/{eventId}/orders",
             "action": "App\\Http\\Controllers\\TicketController@listOrders",
             "middleware": [
@@ -5516,6 +5530,20 @@
                 "App\\Http\\Middleware\\EnsureStoreOwnership",
                 "guest.restrict",
                 "throttle:10,1"
+            ],
+            "status": "excluded",
+            "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
+        },
+        {
+            "route": "POST api/stores/{store}/tickets/events/{eventId}/booking-quote",
+            "action": "App\\Http\\Controllers\\TicketBookingController@quote",
+            "middleware": [
+                "api",
+                "auth:sanctum",
+                "App\\Http\\Middleware\\RequireVerifiedEmail",
+                "throttle:api-user",
+                "App\\Http\\Middleware\\EnsureStoreOwnership",
+                "guest.restrict"
             ],
             "status": "excluded",
             "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
