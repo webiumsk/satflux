@@ -1796,12 +1796,6 @@ parameters:
 			path: app/Services/Invoicing/BusinessDocumentEmailService.php
 
 		-
-			message: '#^Parameter \#1 \$company of method App\\Services\\Invoicing\\CompanyEmailTemplateRenderer\:\:render\(\) expects App\\Models\\Company, Illuminate\\Database\\Eloquent\\Model given\.$#'
-			identifier: argument.type
-			count: 2
-			path: app/Services/Invoicing/BusinessDocumentEmailService.php
-
-		-
 			message: '#^Result of && is always false\.$#'
 			identifier: booleanAnd.alwaysFalse
 			count: 1
@@ -2543,12 +2537,6 @@ parameters:
 			message: '#^Cannot call method format\(\) on string\.$#'
 			identifier: method.nonObject
 			count: 3
-			path: app/Services/Invoicing/CompanyEmailTemplateRenderer.php
-
-		-
-			message: '#^Parameter \#1 \$stored of static method App\\Support\\Invoicing\\CompanyEmailSettings\:\:from\(\) expects array\<string, mixed\>\|null, string\|null given\.$#'
-			identifier: argument.type
-			count: 1
 			path: app/Services/Invoicing/CompanyEmailTemplateRenderer.php
 
 		-

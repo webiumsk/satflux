@@ -1,0 +1,292 @@
+{
+  "sk": {
+    "invoice": {
+      "subject": "#MY_COMPANY# - Faktúra #NUMBER#",
+      "body": "Dobrý deň,\n\nv prílohe tohto mailu vám posielame faktúru číslo #NUMBER# na sumu #AMOUNT# so splatnosťou dňa #DUE_DATE#.\n\nPlatbu prosím poukážte na číslo účtu #ACCOUNT# a uveďte variabilný symbol VS: #VARIABLE_SYMBOL#\n\nĎakujeme\n\nS pozdravom,"
+    },
+    "settlement_invoice": {
+      "subject": "#MY_COMPANY# - Vyúčtovacia faktúra #NUMBER#",
+      "body": "Dobrý deň,\n\nv prílohe zasielame vyúčtovaciu faktúru číslo #NUMBER# na sumu #AMOUNT#.\n\nS pozdravom,"
+    },
+    "invoice_from_proforma": {
+      "subject": "#MY_COMPANY# - Faktúra #NUMBER#",
+      "body": "Dobrý deň,\n\nv prílohe tohto mailu vám posielame ostrú faktúru číslo #NUMBER# k zálohovej faktúre #PROFORMA_NUMBER#.\n\nĎakujeme\n\nS pozdravom,"
+    },
+    "credit_note": {
+      "subject": "#MY_COMPANY# - Dobropis #NUMBER#",
+      "body": "Dobrý deň,\n\nv prílohe zasielame dobropis číslo #NUMBER#.\n\nS pozdravom,"
+    },
+    "proforma": {
+      "subject": "#MY_COMPANY# - Zálohová faktúra #NUMBER#",
+      "body": "Dobrý deň,\n\nv prílohe zasielame zálohovú faktúru číslo #NUMBER# na sumu #AMOUNT#.\n\nS pozdravom,"
+    },
+    "quote": {
+      "subject": "#MY_COMPANY# - Cenová ponuka #NUMBER#",
+      "body": "Dobrý deň,\n\nv prílohe zasielame cenovú ponuku číslo #NUMBER# platnú do #VALID_UNTIL#.\n\nS pozdravom,"
+    },
+    "delivery_note": {
+      "subject": "#MY_COMPANY# - Dodací list #NUMBER#",
+      "body": "Dobrý deň,\n\nv prílohe zasielame dodací list číslo #NUMBER#.\n\nS pozdravom,"
+    },
+    "order_received": {
+      "subject": "#MY_COMPANY# - Prijatá objednávka #NUMBER#",
+      "body": "Dobrý deň,\n\npotvrdzujeme prijatie objednávky číslo #NUMBER#.\n\nS pozdravom,"
+    },
+    "order_issued": {
+      "subject": "#MY_COMPANY# - Vydaná objednávka #NUMBER#",
+      "body": "Dobrý deň,\n\nv prílohe zasielame objednávku číslo #NUMBER#.\n\nS pozdravom,"
+    },
+    "reminder_sms": {
+      "subject": "",
+      "body": "Pripomienka: faktúra #NUMBER# na sumu #AMOUNT#, splatnosť #DUE_DATE#. #MY_COMPANY#"
+    },
+    "reminder_email": {
+      "subject": "Pripomienka - Faktúra #NUMBER#",
+      "body": "Dobrý deň,\n\npripomíname neuhradenú faktúru číslo #NUMBER# na sumu #AMOUNT# so splatnosťou #DUE_DATE#.\n\nS pozdravom,"
+    },
+    "dunning_sms": {
+      "subject": "",
+      "body": "Upomienka: faktúra #NUMBER# na sumu #AMOUNT#, splatnosť #DUE_DATE#. #MY_COMPANY#"
+    },
+    "dunning_email": {
+      "subject": "Upomienka - Faktúra #NUMBER#",
+      "body": "Dobrý deň,\n\nv našom systéme evidujeme neuhradenú faktúru číslo #NUMBER# na sumu #AMOUNT# so splatnosťou dňa #DUE_DATE#.\n\nPlatbu prosím poukážte na číslo účtu #ACCOUNT# a uveďte variabilný symbol VS: #VARIABLE_SYMBOL#\n\nĎakujeme\n\nS pozdravom,"
+    },
+    "thank_you": {
+      "subject": "Poďakovanie - Faktúra #NUMBER#",
+      "body": "Dobrý deň,\n\nďakujeme za úhradu faktúry číslo #NUMBER#.\n\nS pozdravom,"
+    }
+  },
+  "en": {
+    "invoice": {
+      "subject": "#MY_COMPANY# - Invoice #NUMBER#",
+      "body": "Hello,\n\nPlease find attached invoice #NUMBER# for #AMOUNT#, due on #DUE_DATE#.\n\nPlease send payment to account #ACCOUNT# and use variable symbol VS: #VARIABLE_SYMBOL#\n\nThank you\n\nBest regards,"
+    },
+    "settlement_invoice": {
+      "subject": "#MY_COMPANY# - Settlement invoice #NUMBER#",
+      "body": "Hello,\n\nPlease find attached settlement invoice #NUMBER# for #AMOUNT#.\n\nBest regards,"
+    },
+    "invoice_from_proforma": {
+      "subject": "#MY_COMPANY# - Invoice #NUMBER#",
+      "body": "Hello,\n\nPlease find attached final invoice #NUMBER# related to proforma #PROFORMA_NUMBER#.\n\nThank you\n\nBest regards,"
+    },
+    "credit_note": {
+      "subject": "#MY_COMPANY# - Credit note #NUMBER#",
+      "body": "Hello,\n\nPlease find attached credit note #NUMBER#.\n\nBest regards,"
+    },
+    "proforma": {
+      "subject": "#MY_COMPANY# - Proforma invoice #NUMBER#",
+      "body": "Hello,\n\nPlease find attached proforma invoice #NUMBER# for #AMOUNT#.\n\nBest regards,"
+    },
+    "quote": {
+      "subject": "#MY_COMPANY# - Quote #NUMBER#",
+      "body": "Hello,\n\nPlease find attached quote #NUMBER# valid until #VALID_UNTIL#.\n\nBest regards,"
+    },
+    "delivery_note": {
+      "subject": "#MY_COMPANY# - Delivery note #NUMBER#",
+      "body": "Hello,\n\nPlease find attached delivery note #NUMBER#.\n\nBest regards,"
+    },
+    "order_received": {
+      "subject": "#MY_COMPANY# - Order received #NUMBER#",
+      "body": "Hello,\n\nwe confirm receipt of order #NUMBER#.\n\nBest regards,"
+    },
+    "order_issued": {
+      "subject": "#MY_COMPANY# - Purchase order #NUMBER#",
+      "body": "Hello,\n\nPlease find attached purchase order #NUMBER#.\n\nBest regards,"
+    },
+    "reminder_sms": {
+      "subject": "",
+      "body": "Reminder: invoice #NUMBER# for #AMOUNT#, due #DUE_DATE#. #MY_COMPANY#"
+    },
+    "reminder_email": {
+      "subject": "Reminder - Invoice #NUMBER#",
+      "body": "Hello,\n\nthis is a reminder for unpaid invoice #NUMBER# for #AMOUNT#, due on #DUE_DATE#.\n\nBest regards,"
+    },
+    "dunning_sms": {
+      "subject": "",
+      "body": "Dunning notice: invoice #NUMBER# for #AMOUNT#, due #DUE_DATE#. #MY_COMPANY#"
+    },
+    "dunning_email": {
+      "subject": "Dunning notice - Invoice #NUMBER#",
+      "body": "Hello,\n\nour records show unpaid invoice #NUMBER# for #AMOUNT#, due on #DUE_DATE#.\n\nPlease send payment to account #ACCOUNT# and use variable symbol VS: #VARIABLE_SYMBOL#\n\nThank you\n\nBest regards,"
+    },
+    "thank_you": {
+      "subject": "Thank you - Invoice #NUMBER#",
+      "body": "Hello,\n\nthank you for paying invoice #NUMBER#.\n\nBest regards,"
+    }
+  },
+  "es": {
+    "invoice": {
+      "subject": "#MY_COMPANY# - Factura #NUMBER#",
+      "body": "Hola,\n\nadjuntamos la factura n.º #NUMBER# por importe #AMOUNT# con vencimiento el #DUE_DATE#.\n\nRealice el pago en la cuenta #ACCOUNT# con símbolo variable VS: #VARIABLE_SYMBOL#\n\nGracias\n\nSaludos,"
+    },
+    "settlement_invoice": {
+      "subject": "#MY_COMPANY# - Factura de liquidación #NUMBER#",
+      "body": "Hola,\n\nadjuntamos la factura de liquidación n.º #NUMBER# por importe #AMOUNT#.\n\nSaludos,"
+    },
+    "invoice_from_proforma": {
+      "subject": "#MY_COMPANY# - Factura #NUMBER#",
+      "body": "Hola,\n\nadjuntamos la factura definitiva n.º #NUMBER# correspondiente a la proforma #PROFORMA_NUMBER#.\n\nGracias\n\nSaludos,"
+    },
+    "credit_note": {
+      "subject": "#MY_COMPANY# - Nota de crédito #NUMBER#",
+      "body": "Hola,\n\nadjuntamos la nota de crédito n.º #NUMBER#.\n\nSaludos,"
+    },
+    "proforma": {
+      "subject": "#MY_COMPANY# - Factura proforma #NUMBER#",
+      "body": "Hola,\n\nadjuntamos la factura proforma n.º #NUMBER# por importe #AMOUNT#.\n\nSaludos,"
+    },
+    "quote": {
+      "subject": "#MY_COMPANY# - Presupuesto #NUMBER#",
+      "body": "Hola,\n\nadjuntamos el presupuesto n.º #NUMBER# válido hasta #VALID_UNTIL#.\n\nSaludos,"
+    },
+    "delivery_note": {
+      "subject": "#MY_COMPANY# - Albarán #NUMBER#",
+      "body": "Hola,\n\nadjuntamos el albarán n.º #NUMBER#.\n\nSaludos,"
+    },
+    "order_received": {
+      "subject": "#MY_COMPANY# - Pedido recibido #NUMBER#",
+      "body": "Hola,\n\nconfirmamos la recepción del pedido n.º #NUMBER#.\n\nSaludos,"
+    },
+    "order_issued": {
+      "subject": "#MY_COMPANY# - Pedido emitido #NUMBER#",
+      "body": "Hola,\n\nadjuntamos el pedido n.º #NUMBER#.\n\nSaludos,"
+    },
+    "reminder_sms": {
+      "subject": "",
+      "body": "Recordatorio: factura #NUMBER# por #AMOUNT#, vencimiento #DUE_DATE#. #MY_COMPANY#"
+    },
+    "reminder_email": {
+      "subject": "Recordatorio - Factura #NUMBER#",
+      "body": "Hola,\n\nle recordamos la factura pendiente n.º #NUMBER# por importe #AMOUNT# con vencimiento el #DUE_DATE#.\n\nSaludos,"
+    },
+    "dunning_sms": {
+      "subject": "",
+      "body": "Reclamación: factura #NUMBER# por #AMOUNT#, vencimiento #DUE_DATE#. #MY_COMPANY#"
+    },
+    "dunning_email": {
+      "subject": "Reclamación - Factura #NUMBER#",
+      "body": "Hola,\n\nconsta en nuestro sistema la factura impagada n.º #NUMBER# por importe #AMOUNT# con vencimiento el #DUE_DATE#.\n\nRealice el pago en la cuenta #ACCOUNT# con símbolo variable VS: #VARIABLE_SYMBOL#\n\nGracias\n\nSaludos,"
+    },
+    "thank_you": {
+      "subject": "Agradecimiento - Factura #NUMBER#",
+      "body": "Hola,\n\ngracias por abonar la factura n.º #NUMBER#.\n\nSaludos,"
+    }
+  },
+  "cs": {
+    "invoice": {
+      "subject": "#MY_COMPANY# - Faktura #NUMBER#",
+      "body": "Dobrý den,\n\nv příloze zasíláme fakturu č. #NUMBER# na částku #AMOUNT# se splatností dne #DUE_DATE#.\n\nČástku prosím uhraďte na účet #ACCOUNT# a uveďte variabilní symbol #VARIABLE_SYMBOL#.\n\nDěkujeme.\n\nS pozdravem"
+    },
+    "settlement_invoice": {
+      "subject": "#MY_COMPANY# - Vyúčtovací faktura #NUMBER#",
+      "body": "Dobrý den,\n\nv příloze zasíláme vyúčtovací fakturu č. #NUMBER# na částku #AMOUNT#.\n\nS pozdravem"
+    },
+    "invoice_from_proforma": {
+      "subject": "#MY_COMPANY# - Faktura #NUMBER#",
+      "body": "Dobrý den,\n\nv příloze zasíláme konečnou fakturu č. #NUMBER# k zálohové faktuře č. #PROFORMA_NUMBER#.\n\nS pozdravem"
+    },
+    "credit_note": {
+      "subject": "#MY_COMPANY# - Dobropis #NUMBER#",
+      "body": "Dobrý den,\n\nv příloze zasíláme dobropis č. #NUMBER#.\n\nS pozdravem"
+    },
+    "proforma": {
+      "subject": "#MY_COMPANY# - Zálohová faktura #NUMBER#",
+      "body": "Dobrý den,\n\nv příloze zasíláme zálohovou fakturu č. #NUMBER# na částku #AMOUNT#.\n\nS pozdravem"
+    },
+    "quote": {
+      "subject": "#MY_COMPANY# - Cenová nabídka #NUMBER#",
+      "body": "Dobrý den,\n\nv příloze zasíláme cenovou nabídku č. #NUMBER# s platností do #VALID_UNTIL#.\n\nS pozdravem"
+    },
+    "delivery_note": {
+      "subject": "#MY_COMPANY# - Dodací list #NUMBER#",
+      "body": "Dobrý den,\n\nv příloze zasíláme dodací list č. #NUMBER#.\n\nS pozdravem"
+    },
+    "order_received": {
+      "subject": "#MY_COMPANY# - Potvrzení objednávky #NUMBER#",
+      "body": "Dobrý den,\n\npotvrzujeme přijetí objednávky č. #NUMBER#.\n\nS pozdravem"
+    },
+    "order_issued": {
+      "subject": "#MY_COMPANY# - Objednávka #NUMBER#",
+      "body": "Dobrý den,\n\nv příloze zasíláme objednávku č. #NUMBER#.\n\nS pozdravem"
+    },
+    "reminder_sms": {
+      "subject": "",
+      "body": "Připomínáme splatnost faktury č. #NUMBER# na částku #AMOUNT# dne #DUE_DATE#. #MY_COMPANY#"
+    },
+    "reminder_email": {
+      "subject": "Připomenutí platby - faktura #NUMBER#",
+      "body": "Dobrý den,\n\npřipomínáme, že faktura č. #NUMBER# na částku #AMOUNT# má splatnost dne #DUE_DATE#.\n\nS pozdravem"
+    },
+    "dunning_sms": {
+      "subject": "",
+      "body": "Upomínka: faktura č. #NUMBER# na částku #AMOUNT# se splatností dne #DUE_DATE# dosud nebyla uhrazena. #MY_COMPANY#"
+    },
+    "dunning_email": {
+      "subject": "Upomínka - faktura #NUMBER#",
+      "body": "Dobrý den,\n\ndosud jsme neobdrželi platbu za fakturu č. #NUMBER# na částku #AMOUNT# se splatností dne #DUE_DATE#.\n\nČástku prosím uhraďte na účet #ACCOUNT# a uveďte variabilní symbol #VARIABLE_SYMBOL#.\n\nDěkujeme.\n\nS pozdravem"
+    },
+    "thank_you": {
+      "subject": "Poděkování za úhradu faktury #NUMBER#",
+      "body": "Dobrý den,\n\nděkujeme za úhradu faktury č. #NUMBER#.\n\nS pozdravem"
+    }
+  },
+  "de": {
+    "invoice": {
+      "subject": "#MY_COMPANY# - Rechnung #NUMBER#",
+      "body": "Guten Tag,\n\nanbei erhalten Sie die Rechnung Nr. #NUMBER# über #AMOUNT#. Der Betrag ist am #DUE_DATE# fällig.\n\nBitte überweisen Sie den Betrag auf das Konto #ACCOUNT# und geben Sie als Zahlungsreferenz #VARIABLE_SYMBOL# an.\n\nVielen Dank.\n\nMit freundlichen Grüßen"
+    },
+    "settlement_invoice": {
+      "subject": "#MY_COMPANY# - Schlussrechnung #NUMBER#",
+      "body": "Guten Tag,\n\nanbei erhalten Sie die Schlussrechnung Nr. #NUMBER# über #AMOUNT#.\n\nMit freundlichen Grüßen"
+    },
+    "invoice_from_proforma": {
+      "subject": "#MY_COMPANY# - Rechnung #NUMBER#",
+      "body": "Guten Tag,\n\nanbei erhalten Sie die endgültige Rechnung Nr. #NUMBER# zur Proformarechnung Nr. #PROFORMA_NUMBER#.\n\nMit freundlichen Grüßen"
+    },
+    "credit_note": {
+      "subject": "#MY_COMPANY# - Gutschrift #NUMBER#",
+      "body": "Guten Tag,\n\nanbei erhalten Sie die Gutschrift Nr. #NUMBER#.\n\nMit freundlichen Grüßen"
+    },
+    "proforma": {
+      "subject": "#MY_COMPANY# - Proformarechnung #NUMBER#",
+      "body": "Guten Tag,\n\nanbei erhalten Sie die Proformarechnung Nr. #NUMBER# über #AMOUNT#.\n\nMit freundlichen Grüßen"
+    },
+    "quote": {
+      "subject": "#MY_COMPANY# - Angebot #NUMBER#",
+      "body": "Guten Tag,\n\nanbei erhalten Sie unser Angebot Nr. #NUMBER#. Es ist bis zum #VALID_UNTIL# gültig.\n\nMit freundlichen Grüßen"
+    },
+    "delivery_note": {
+      "subject": "#MY_COMPANY# - Lieferschein #NUMBER#",
+      "body": "Guten Tag,\n\nanbei erhalten Sie den Lieferschein Nr. #NUMBER#.\n\nMit freundlichen Grüßen"
+    },
+    "order_received": {
+      "subject": "#MY_COMPANY# - Bestellbestätigung #NUMBER#",
+      "body": "Guten Tag,\n\nwir bestätigen den Eingang Ihrer Bestellung Nr. #NUMBER#.\n\nMit freundlichen Grüßen"
+    },
+    "order_issued": {
+      "subject": "#MY_COMPANY# - Bestellung #NUMBER#",
+      "body": "Guten Tag,\n\nanbei erhalten Sie unsere Bestellung Nr. #NUMBER#.\n\nMit freundlichen Grüßen"
+    },
+    "reminder_sms": {
+      "subject": "",
+      "body": "Zahlungserinnerung: Rechnung Nr. #NUMBER# über #AMOUNT#, fällig am #DUE_DATE#. #MY_COMPANY#"
+    },
+    "reminder_email": {
+      "subject": "Zahlungserinnerung - Rechnung #NUMBER#",
+      "body": "Guten Tag,\n\nwir möchten Sie an die offene Rechnung Nr. #NUMBER# über #AMOUNT# mit Fälligkeit am #DUE_DATE# erinnern.\n\nMit freundlichen Grüßen"
+    },
+    "dunning_sms": {
+      "subject": "",
+      "body": "Mahnung: Die Rechnung Nr. #NUMBER# über #AMOUNT# mit Fälligkeit am #DUE_DATE# ist noch offen. #MY_COMPANY#"
+    },
+    "dunning_email": {
+      "subject": "Mahnung - Rechnung #NUMBER#",
+      "body": "Guten Tag,\n\nfür die Rechnung Nr. #NUMBER# über #AMOUNT# mit Fälligkeit am #DUE_DATE# haben wir noch keine Zahlung erhalten.\n\nBitte überweisen Sie den Betrag auf das Konto #ACCOUNT# und geben Sie als Zahlungsreferenz #VARIABLE_SYMBOL# an.\n\nVielen Dank.\n\nMit freundlichen Grüßen"
+    },
+    "thank_you": {
+      "subject": "Vielen Dank für Ihre Zahlung - Rechnung #NUMBER#",
+      "body": "Guten Tag,\n\nvielen Dank für Ihre Zahlung zur Rechnung Nr. #NUMBER#.\n\nMit freundlichen Grüßen"
+    }
+  }
+}

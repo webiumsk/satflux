@@ -37,15 +37,22 @@ class EphemeralBusinessDocumentCompanyLessTest extends TestCase
     {
         $user = $this->createProUser();
 
-        $response = $this->actingAs($user)->postJson(
-            '/api/invoicing/ephemeral/email-preview',
-            $this->ephemeralPayload()
-        );
+        $this->actingAs($user);
+        $payload = $this->ephemeralPayload();
 
-        $response->assertOk()
-            ->assertJsonStructure([
-                'data' => ['subject', 'body', 'to', 'attachment_filename'],
-            ]);
+        foreach (['CZ' => 'cs', 'SK' => 'sk', 'México' => 'es', 'AT' => 'de', 'FR' => 'en'] as $country => $locale) {
+            $payload['contact']['country'] = $country;
+            $preview = $this->postJson('/api/invoicing/ephemeral/email-preview', $payload)
+                ->assertOk()
+                ->assertJsonPath('data.locale', $locale)
+                ->assertJsonStructure(['data' => ['to', 'attachment_filename']])
+                ->json('data');
+
+            $this->assertEqualsCanonicalizing(['sk', 'cs', 'de', 'es', 'en'], array_keys($preview['variants']));
+            $this->assertSame($preview['variants'][$locale]['subject'], $preview['subject']);
+            $this->assertSame($preview['variants'][$locale]['body'], $preview['body']);
+            $this->assertStringContainsString('LOCAL-2026-001', $preview['body']);
+        }
     }
 
     #[Test]

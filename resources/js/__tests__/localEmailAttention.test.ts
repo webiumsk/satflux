@@ -1,13 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OwnerId } from '@evolu/common/local-first';
 
-const mocks = vi.hoisted(() => ({ loadQuery: vi.fn(), log: vi.fn() }));
+const mocks = vi.hoisted(() => ({ loadQuery: vi.fn(), log: vi.fn(), markSent: vi.fn() }));
 vi.mock('@/evolu/client', () => ({ evolu: { loadQuery: mocks.loadQuery, appOwner: Promise.resolve({ id: 'private-owner' }) }, allDocumentsQuery: 'documents', allDocumentEventsQuery: 'events' }));
 vi.mock('@/evolu/schema', () => ({ DocumentId: { from: (id: string) => ({ ok: true, value: id }) } }));
 vi.mock('@/evolu/documentEventLog', () => ({ logDocumentEvent: mocks.log }));
 
-import { EMAIL_ATTENTION_TIMEOUT_MS, recordLocalEmailFailure } from '@/evolu/localEmailAttention';
-import { clearCompanyShares, markCompanyShareRegistryReady, setCompanyShare } from '@/evolu/companyShareRegistry';
+vi.mock('@/evolu/documentCrud', () => ({ markLocalDocumentEmailSent: mocks.markSent }));
+
+import { EMAIL_ATTENTION_TIMEOUT_MS, recordLocalEmailFailure, recordLocalEmailSent } from '@/evolu/localEmailAttention';
+import { companyShareRoutingKey, clearCompanyShares, markCompanyShareRegistryReady, setCompanyShare } from '@/evolu/companyShareRegistry';
 
 function shared(status: 'active' | 'revoked') {
     setCompanyShare({ companyId: 'company-a', ownerId: 'owner-a' as OwnerId, role: 'member', status, bridgeCompanyId: null });
@@ -91,5 +93,44 @@ describe('encrypted local email attention evidence', () => {
             : [{ id: 'doc-a', companyId: 'company-a', ownerId: 'private-owner' }]);
         expect(await recordLocalEmailFailure('company-a', 'doc-a', '2026-11-10T12:00:00Z')).toBe(false);
         expect(mocks.log).not.toHaveBeenCalled();
+    });
+});
+
+const delivery = { companyId: 'company-a', documentId: 'doc-a', email_sent_at: '2026-11-10T12:01:00Z' };
+
+describe('local email delivery', () => {
+    it.each(['private-owner', 'owner-a'])('writes the receipt under the exact document owner %s', async (ownerId) => {
+        if (ownerId === 'owner-a') shared('active');
+        mocks.loadQuery.mockResolvedValue([
+            { id: 'doc-a', companyId: 'company-a', ownerId: 'collision' },
+            { id: 'doc-a', companyId: 'company-a', ownerId },
+        ]);
+        mocks.markSent.mockReturnValue({ ok: true });
+        expect(await recordLocalEmailSent(delivery, companyShareRoutingKey('company-a'))).toBe(true);
+        expect(mocks.markSent).toHaveBeenCalledOnce();
+        const [target, id, sentAt] = mocks.markSent.mock.calls[0];
+        expect(target.scopeOwnerId).toBe(ownerId);
+        expect([id, sentAt]).toEqual(['doc-a', delivery.email_sent_at]);
+    });
+
+    it('refuses another company or owner even when the document ID matches', async () => {
+        mocks.loadQuery.mockResolvedValue([
+            { id: 'doc-a', companyId: 'company-b', ownerId: 'private-owner' },
+            { id: 'doc-a', companyId: 'company-a', ownerId: 'another-owner' },
+        ]);
+        expect(await recordLocalEmailSent(delivery, companyShareRoutingKey('company-a'))).toBe(false);
+        expect(mocks.markSent).not.toHaveBeenCalled();
+    });
+
+    it('refuses to write after the owner changed during delivery or the local read', async () => {
+        const previous = companyShareRoutingKey('company-a');
+        shared('active');
+        expect(await recordLocalEmailSent(delivery, previous)).toBe(false);
+        mocks.loadQuery.mockImplementationOnce(async () => {
+            shared('revoked');
+            return [{ id: 'doc-a', companyId: 'company-a', ownerId: 'owner-a' }];
+        });
+        expect(await recordLocalEmailSent(delivery, companyShareRoutingKey('company-a'))).toBe(false);
+        expect(mocks.markSent).not.toHaveBeenCalled();
     });
 });

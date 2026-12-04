@@ -29,6 +29,8 @@ Na faktúre viete zapnúť možnosti platby:
 
 Cez **Poslať e-mailom** doručíte PDF zákazníkovi, alebo si PDF stiahnite a pošlite sami. Kde je to podporované, viete exportovať aj ISDOC/UBL.
 
+Predmet a text e-mailu sa predvyplnia podľa fakturačnej krajiny odberateľa. Ak krajina chýba alebo jej jazyk nie je podporovaný, použije sa angličtina. Ak máte vlastnú firemnú šablónu, otvorí sa ako prvá. Pred odoslaním môžete vybrať iný jazyk a text upraviť. Keď sa v otvorenom okne vrátite k pôvodnému jazyku, nájdete tam svoje úpravy.
+
 ## Sledujte platbu
 
 Faktúry označte ako zaplatené ručne, alebo nechajte [párovanie bankových platieb](/documentation/bank-payment-matching) zosúladiť ich automaticky z bankových výpisov.

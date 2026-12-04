@@ -2,6 +2,8 @@
 
 namespace App\Support\Invoicing;
 
+use Illuminate\Support\Facades\File;
+
 /**
  * Per-company email delivery and document email/SMS templates.
  */
@@ -73,64 +75,21 @@ final class CompanyEmailSettings
      */
     public static function defaultTemplates(): array
     {
-        return [
-            'invoice' => [
-                'subject' => '#MY_COMPANY# - Faktúra #NUMBER#',
-                'body' => "Dobrý deň,\n\nv prílohe tohto mailu vám posielame faktúru číslo #NUMBER# na sumu #AMOUNT# so splatnosťou dňa #DUE_DATE#.\n\nPlatbu prosím poukážte na číslo účtu #ACCOUNT# a uveďte variabilný symbol VS: #VARIABLE_SYMBOL#\n\nĎakujeme\n\nS pozdravom,",
-            ],
-            'settlement_invoice' => [
-                'subject' => '#MY_COMPANY# - Vyúčtovacia faktúra #NUMBER#',
-                'body' => "Dobrý deň,\n\nv prílohe zasielame vyúčtovaciu faktúru číslo #NUMBER# na sumu #AMOUNT#.\n\nS pozdravom,",
-            ],
-            'invoice_from_proforma' => [
-                'subject' => '#MY_COMPANY# - Faktúra #NUMBER#',
-                'body' => "Dobrý deň,\n\nv prílohe tohto mailu vám posielame ostrú faktúru číslo #NUMBER# k zálohovej faktúre #PROFORMA_NUMBER#.\n\nĎakujeme\n\nS pozdravom,",
-            ],
-            'credit_note' => [
-                'subject' => '#MY_COMPANY# - Dobropis #NUMBER#',
-                'body' => "Dobrý deň,\n\nv prílohe zasielame dobropis číslo #NUMBER#.\n\nS pozdravom,",
-            ],
-            'proforma' => [
-                'subject' => '#MY_COMPANY# - Zálohová faktúra #NUMBER#',
-                'body' => "Dobrý deň,\n\nv prílohe zasielame zálohovú faktúru číslo #NUMBER# na sumu #AMOUNT#.\n\nS pozdravom,",
-            ],
-            'quote' => [
-                'subject' => '#MY_COMPANY# - Cenová ponuka #NUMBER#',
-                'body' => "Dobrý deň,\n\nv prílohe zasielame cenovú ponuku číslo #NUMBER# platnú do #VALID_UNTIL#.\n\nS pozdravom,",
-            ],
-            'delivery_note' => [
-                'subject' => '#MY_COMPANY# - Dodací list #NUMBER#',
-                'body' => "Dobrý deň,\n\nv prílohe zasielame dodací list číslo #NUMBER#.\n\nS pozdravom,",
-            ],
-            'order_received' => [
-                'subject' => '#MY_COMPANY# - Prijatá objednávka #NUMBER#',
-                'body' => "Dobrý deň,\n\npotvrdzujeme prijatie objednávky číslo #NUMBER#.\n\nS pozdravom,",
-            ],
-            'order_issued' => [
-                'subject' => '#MY_COMPANY# - Vydaná objednávka #NUMBER#',
-                'body' => "Dobrý deň,\n\nv prílohe zasielame objednávku číslo #NUMBER#.\n\nS pozdravom,",
-            ],
-            'reminder_sms' => [
-                'subject' => '',
-                'body' => 'Pripomienka: faktúra #NUMBER# na sumu #AMOUNT#, splatnosť #DUE_DATE#. #MY_COMPANY#',
-            ],
-            'reminder_email' => [
-                'subject' => 'Pripomienka - Faktúra #NUMBER#',
-                'body' => "Dobrý deň,\n\npripomíname neuhradenú faktúru číslo #NUMBER# na sumu #AMOUNT# so splatnosťou #DUE_DATE#.\n\nS pozdravom,",
-            ],
-            'dunning_sms' => [
-                'subject' => '',
-                'body' => 'Upomienka: faktúra #NUMBER# na sumu #AMOUNT#, splatnosť #DUE_DATE#. #MY_COMPANY#',
-            ],
-            'dunning_email' => [
-                'subject' => 'Upomienka - Faktúra #NUMBER#',
-                'body' => "Dobrý deň,\n\nv našom systéme evidujeme neuhradenú faktúru číslo #NUMBER# na sumu #AMOUNT# so splatnosťou dňa #DUE_DATE#.\n\nPlatbu prosím poukážte na číslo účtu #ACCOUNT# a uveďte variabilný symbol VS: #VARIABLE_SYMBOL#\n\nĎakujeme\n\nS pozdravom,",
-            ],
-            'thank_you' => [
-                'subject' => 'Poďakovanie - Faktúra #NUMBER#',
-                'body' => "Dobrý deň,\n\nďakujeme za úhradu faktúry číslo #NUMBER#.\n\nS pozdravom,",
-            ],
-        ];
+        return self::localizedTemplates()['sk'];
+    }
+
+    /**
+     * @return array<string, array<string, array{subject: string, body: string}>>
+     */
+    public static function localizedTemplates(): array
+    {
+        static $catalog;
+
+        return $catalog ??= json_decode(
+            File::get(resource_path('data/company-email-templates.json')),
+            true,
+            flags: JSON_THROW_ON_ERROR,
+        );
     }
 
     /**

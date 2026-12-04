@@ -24,40 +24,35 @@ class BusinessDocumentEmailService
     ) {}
 
     /**
-     * @return array{subject: string, body: string, body_html: string, to: string|null, template_key: string, attachment_filename: string}
+     * @return array{subject: string, body: string, body_html: string, to: string|null, template_key: string, attachment_filename: string, locale: string, variants: array<string, array{subject: string, body: string}>}
      */
     public function preview(Company $company, BusinessDocument $document, ?User $sender): array
     {
         $this->assertCanEmail($document);
         $document->loadMissing(['contact', 'company']);
 
+        return $this->renderPreview($company, $document, $sender);
+    }
+
+    /**
+     * @return array{subject: string, body: string, body_html: string, to: string|null, template_key: string, attachment_filename: string, locale: string, variants: array<string, array{subject: string, body: string}>}
+     */
+    public function previewEphemeral(Company $company, BusinessDocument $document, ?User $sender): array
+    {
+        $templateCompany = $document->relationLoaded('company') && $document->company instanceof Company
+            ? $document->company
+            : $company;
+
+        return $this->renderPreview($templateCompany, $document, $sender);
+    }
+
+    private function renderPreview(Company $company, BusinessDocument $document, ?User $sender): array
+    {
         $templateKey = $this->templateKeyFor($document);
         $rendered = $this->templateRenderer->render($company, $templateKey, $document, $sender);
 
         return [
-            'subject' => $rendered['subject'],
-            'body' => $rendered['body'],
-            'body_html' => $this->bodyToHtml($rendered['body']),
-            'to' => $document->resolvedBuyer()?->email,
-            'template_key' => $templateKey,
-            'attachment_filename' => $this->pdfFilenameBuilder->build($document),
-        ];
-    }
-
-    /**
-     * @return array{subject: string, body: string, body_html: string, to: string|null, template_key: string, attachment_filename: string}
-     */
-    public function previewEphemeral(Company $company, BusinessDocument $document, ?User $sender): array
-    {
-        $templateCompany = $document->relationLoaded('company') && $document->company
-            ? $document->company
-            : $company;
-        $templateKey = $this->templateKeyFor($document);
-        $rendered = $this->templateRenderer->render($templateCompany, $templateKey, $document, $sender);
-
-        return [
-            'subject' => $rendered['subject'],
-            'body' => $rendered['body'],
+            ...$rendered,
             'body_html' => $this->bodyToHtml($rendered['body']),
             'to' => $document->resolvedBuyer()?->email,
             'template_key' => $templateKey,
@@ -160,7 +155,7 @@ class BusinessDocumentEmailService
         ?string $subjectOverride = null,
         ?string $bodyOverride = null,
     ): array {
-        $templateCompany = $document->relationLoaded('company') && $document->company
+        $templateCompany = $document->relationLoaded('company') && $document->company instanceof Company
             ? $document->company
             : $company;
 

@@ -1782,6 +1782,7 @@
     "send_email_to_placeholder": "kunde{'@'}beispiel.de oder mehrere durch Komma getrennte Adressen",
     "send_email_cc": "CC",
     "send_email_bcc": "BCC",
+    "send_email_company_template": "Unternehmensvorlage",
     "send_email_subject": "Betreff",
     "send_email_body": "E-Mail-Text",
     "send_email_attachment": "Anhang",
