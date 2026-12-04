@@ -625,7 +625,7 @@
             </h2>
             <button
               v-if="!loadingEvents"
-              @click="allowBookingNavigation() && loadEvents()"
+              @click="loadEvents()"
               :disabled="orderLocked"
               class="text-sm text-gray-400 hover:text-white transition-colors"
             >
@@ -2434,7 +2434,7 @@ function openTicketTypeForm(eventId: string) {
 // ── Data Loading ────────────────────────────────
 
 async function loadEvents() {
-  if (!props.store || orderLocked.value) return;
+  if (!props.store || orderLocked.value || !allowBookingNavigation()) return;
   loadingEvents.value = true;
   clearMessages();
   try {
@@ -2718,11 +2718,16 @@ async function handleDeleteEvent(event: TicketEvent) {
     showError(t("tickets.cannot_delete_event_with_sold_tickets"));
     return;
   }
-  if (!allowBookingNavigation() || !confirm(t("tickets.delete_confirm", { title: event.title }))) return;
+  if (bookingSaving.value || (expandedEventId.value === event.id && !allowBookingNavigation())) return;
+  if (!confirm(t("tickets.delete_confirm", { title: event.title }))) return;
   clearMessages();
   try {
     await ticketsStore.deleteEvent(requireStoreId(), event.id);
-    if (expandedEventId.value === event.id) expandedEventId.value = null;
+    events.value = events.value.filter(item => item.id !== event.id);
+    if (expandedEventId.value === event.id) {
+      expandedEventId.value = null;
+      await nextTick();
+    }
     await loadEvents();
     showSuccess(t("tickets.event_deleted"));
   } catch (rawError) {

@@ -21,7 +21,7 @@ Pri podujatí s pobytom vytvorte ponuku pre každý termín. Uveďte izby, poče
 
 ## Zoradenie typov lístkov
 
-Rozbaľte podujatie a otvorte **Typy lístkov**. Zvoľte **Upraviť poradie**, presuňte typ alebo použite šípky hore/dole a **Uložiť poradie**. **Zrušiť** zahodí rozpracované poradie. Zoraďujete aj neaktívne typy; verejná ponuka ich vynechá a zachová vzájomné poradie ostatných. Nové typy pribúdajú na koniec. Ceny a vydané lístky sa nemenia.
+Rozbaľte podujatie a otvorte **Typy vstupeniek**. Zvoľte **Upraviť poradie**, presuňte typ alebo použite šípky hore/dole a **Uložiť poradie**. **Zrušiť** zahodí rozpracované poradie. Zoraďujete aj neaktívne typy; verejná ponuka ich vynechá a zachová vzájomné poradie ostatných. Nové typy pribúdajú na koniec. Ceny a vydané lístky sa nemenia.
 
 Zoraďovanie vyžaduje kompatibilný plugin **Satflux Tickets 2.1.0**. Ak podujatie medzitým zmenil iný správca, pred ďalším uložením načítajte aktuálne poradie.
 

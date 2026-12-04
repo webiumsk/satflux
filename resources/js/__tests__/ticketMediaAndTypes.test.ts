@@ -5,12 +5,12 @@ import TicketsShow from '../pages/stores/TicketsShow.vue';
 const mocks = vi.hoisted(() => ({
     fetchTimeZones: vi.fn(), fetchEvents: vi.fn(), createEvent: vi.fn(), updateEvent: vi.fn(),
     fetchTicketTypes: vi.fn(), toggleTicketType: vi.fn(), deleteTicketType: vi.fn(),
-    post: vi.fn(), remove: vi.fn(), success: vi.fn(), error: vi.fn(), clear: vi.fn(),
+    get: vi.fn(), post: vi.fn(), remove: vi.fn(), success: vi.fn(), error: vi.fn(), clear: vi.fn(),
 }));
 vi.mock('../store/tickets', () => ({ useTicketsStore: () => mocks }));
 vi.mock('../store/raffles', () => ({ useRafflesStore: () => ({ raffles: [], fetchAvailability: async () => false }) }));
 vi.mock('../store/flash', () => ({ useFlashStore: () => mocks }));
-vi.mock('../services/api', () => ({ default: { post: mocks.post, delete: mocks.remove } }));
+vi.mock('../services/api', () => ({ default: { get: mocks.get, post: mocks.post, delete: mocks.remove } }));
 vi.mock('../components/stores/AppShowLayout.vue', () => ({ default: { template: '<main><slot name="toolbar" :app="$attrs.app" :store="$attrs.store"/><slot/></main>' } }));
 vi.mock('../components/stores/UpgradeModal.vue', () => ({ default: { template: '<div />' } }));
 vi.mock('../components/admin/RichTextEditor.vue', () => ({ default: { template: '<div />' } }));
@@ -162,6 +162,31 @@ describe('ticket event media', () => {
         await wrapper.get('form').trigger('submit'); await flushPromises();
         expect(mocks.error).toHaveBeenCalledWith('tickets.event_saved_image_failed');
         expect(wrapper.find('form').exists()).toBe(true); wrapper.unmount();
+    });
+});
+describe('event form and booking rules', () => {
+    it.each([false, true])('refreshes after saving event details only with consent to discard edited rules (discard: %s)', async discard => {
+        mocks.fetchEvents.mockResolvedValue([event]);
+        const editor = { enabled: true, revision: '0'.repeat(64), currency: 'EUR', ticketTypes: [], offers: [], pools: [],
+            groups: [{ id: 'group', name: 'Saved offer', arrival: null, departure: null, freeChildren: 0, perAdult: false, includeLodging: false }] };
+        mocks.get.mockImplementation(async () => ({ data: { data: structuredClone(editor) } }));
+        const wrapper = await open();
+        await wrapper.get('button[title="common.edit"]').trigger('click');
+        await wrapper.get('.cursor-pointer').trigger('click');
+        await button(wrapper, 'tickets.booking.title').trigger('click');
+        await flushPromises();
+        const offerInput = () => wrapper.get('input[maxlength="128"]');
+        await offerInput().setValue('Unsaved family offer');
+        vi.mocked(window.confirm).mockReturnValue(discard);
+
+        await wrapper.get('form').trigger('submit');
+        await flushPromises();
+
+        expect(mocks.updateEvent).toHaveBeenCalledTimes(1);
+        expect(window.confirm).toHaveBeenCalledExactlyOnceWith('tickets.booking.editor.leave');
+        expect(mocks.fetchEvents).toHaveBeenCalledTimes(discard ? 2 : 1);
+        expect(offerInput().element).toHaveProperty('value', discard ? 'Saved offer' : 'Unsaved family offer');
+        wrapper.unmount();
     });
 });
 describe('ticket type lifecycle', () => {
