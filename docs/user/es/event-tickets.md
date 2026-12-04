@@ -11,11 +11,11 @@ Crea y edita eventos en la aplicación Tickets existente. El título, la descrip
 
 ## Entradas familiares y alojamiento
 
-Despliegue el evento en Tickets y abra la sección de entradas familiares y alojamiento. Compruebe la oferta asignada a cada tipo de entrada activo. Para cambiar las reglas, abra **Satflux Tickets** en BTCPay, seleccione el evento y abra **Entradas familiares y alojamiento** desde la lista de tipos de entrada.
+Despliegue el evento en Satflux y abra **Entradas familiares y alojamiento**. Con Satflux Tickets 2.4.0 instalado en BTCPay, puede configurar aquí las ofertas, la edad máxima, las fechas, las habitaciones y las camas. El precio base se configura en **Tipos de entrada**. Si solo aparecen las reglas guardadas y un pedido de ejemplo, compruebe la versión del plugin en el servidor BTCPay conectado.
 
 Para un **encuentro o concierto**, configure el aforo y los precios. Para incluir a un menor gratis, asigne las entradas de adulto y de menor a la misma oferta. Seleccione las categorías **Adulto** y **Niño**, indique la edad máxima y permita una entrada infantil gratis por reserva con un adulto de pago. El límite de 12 años incluye a quienes tienen 12 años el primer día del evento.
 
-Después de guardar las reglas, pruebe un pedido en Satflux mientras la venta esté abierta. A 85 € por adulto y 60 € por menor, un adulto con dos menores paga **145 €** (85 + 0 + 60). Dos adultos con un menor pagan **170 €**. El cálculo comprueba la disponibilidad actual sin reservar plazas.
+Introduzca las cantidades para probar el borrador antes de guardarlo. A 85 € por adulto y 60 € por menor, un adulto con dos menores paga **145 €** (85 + 0 + 60). Dos adultos con un menor pagan **170 €**. La prueba utiliza las reglas del borrador y la capacidad del recinto vacío. Puede hacerla antes de abrir la venta. Cuando el precio sea correcto, guarde las reglas para aplicarlas a los nuevos pedidos, incluidos los de WooCommerce.
 
 Para un evento con alojamiento, cree una oferta por estancia. Indique las habitaciones, el número de camas y los tipos de entrada que incluyen alojamiento. Cada menor con entrada gratuita ocupa una plaza y, si su entrada incluye alojamiento, una cama. Para una conferencia con alojamiento opcional, ofrezca también una entrada de solo acceso.
 

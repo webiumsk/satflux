@@ -2692,6 +2692,20 @@
             "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
         },
         {
+            "route": "GET api/stores/{store}/tickets/events/{eventId}/booking-editor",
+            "action": "App\\Http\\Controllers\\TicketBookingController@editor",
+            "middleware": [
+                "api",
+                "auth:sanctum",
+                "App\\Http\\Middleware\\RequireVerifiedEmail",
+                "throttle:api-user",
+                "App\\Http\\Middleware\\EnsureStoreOwnership",
+                "guest.restrict"
+            ],
+            "status": "excluded",
+            "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
+        },
+        {
             "route": "GET api/stores/{store}/tickets/events/{eventId}/booking-policy",
             "action": "App\\Http\\Controllers\\TicketBookingController@policy",
             "middleware": [
@@ -5535,6 +5549,20 @@
             "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
         },
         {
+            "route": "POST api/stores/{store}/tickets/events/{eventId}/booking-editor/preview",
+            "action": "App\\Http\\Controllers\\TicketBookingController@previewEditor",
+            "middleware": [
+                "api",
+                "auth:sanctum",
+                "App\\Http\\Middleware\\RequireVerifiedEmail",
+                "throttle:api-user",
+                "App\\Http\\Middleware\\EnsureStoreOwnership",
+                "guest.restrict"
+            ],
+            "status": "excluded",
+            "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
+        },
+        {
             "route": "POST api/stores/{store}/tickets/events/{eventId}/booking-quote",
             "action": "App\\Http\\Controllers\\TicketBookingController@quote",
             "middleware": [
@@ -6152,6 +6180,20 @@
         {
             "route": "PUT api/stores/{store}/tickets/events/{eventId}",
             "action": "App\\Http\\Controllers\\TicketController@updateEvent",
+            "middleware": [
+                "api",
+                "auth:sanctum",
+                "App\\Http\\Middleware\\RequireVerifiedEmail",
+                "throttle:api-user",
+                "App\\Http\\Middleware\\EnsureStoreOwnership",
+                "guest.restrict"
+            ],
+            "status": "excluded",
+            "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
+        },
+        {
+            "route": "PUT api/stores/{store}/tickets/events/{eventId}/booking-editor",
+            "action": "App\\Http\\Controllers\\TicketBookingController@saveEditor",
             "middleware": [
                 "api",
                 "auth:sanctum",

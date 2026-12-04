@@ -7,14 +7,15 @@ use App\Models\User;
 use App\Services\BtcPay\BtcPayClient;
 use App\Services\BtcPay\Exceptions\BtcPayException;
 use Illuminate\Support\Arr;
+use UnexpectedValueException;
 
-class TicketBookingPreviewService
+class TicketBookingService
 {
     public function __construct(private BtcPayClient $client) {}
 
     public function policy(Store $store, string $eventId): array
     {
-        $response = $this->request($store, $eventId);
+        $response = $this->request($store, $eventId, 'booking-policy');
         if (! is_bool($response['enabled'] ?? null) || ! is_array($response['typeSummaries'] ?? null)) {
             throw $this->invalidResponse();
         }
@@ -58,7 +59,33 @@ class TicketBookingPreviewService
     public function quote(Store $store, string $eventId, array $tickets): array
     {
         $tickets = array_map(fn ($ticket) => ['ticketTypeId' => $ticket['ticketTypeId'], 'quantity' => (int) $ticket['quantity']], $tickets);
-        $response = $this->request($store, $eventId, $tickets);
+        $response = $this->request($store, $eventId, 'booking-quote', ['tickets' => $tickets]);
+
+        return $this->quoteResult($response, $tickets);
+    }
+
+    public function editor(Store $store, string $eventId, ?array $draft = null): array
+    {
+        /** @var User $owner */
+        $owner = $store->user;
+        $endpoint = $this->eventPath($store, $eventId).'/booking-editor';
+        $response = $this->client->withUserKey($owner->getBtcPayApiKeyOrFail(), fn () => $this->client->jsonDocument($endpoint, $draft));
+        try {
+            return TicketBookingEditorDocument::readResponse($response);
+        } catch (UnexpectedValueException) {
+            throw $this->invalidResponse();
+        }
+    }
+
+    public function previewDraft(Store $store, string $eventId, array $draft): array
+    {
+        $response = $this->request($store, $eventId, 'booking-editor/preview', $draft);
+
+        return $this->quoteResult($response, $draft['tickets']);
+    }
+
+    private function quoteResult(array $response, array $tickets): array
+    {
         $expected = array_column($tickets, 'quantity', 'ticketTypeId');
         if (! $this->isAmount($response['total'] ?? null) || ! is_string($response['totalText'] ?? null)
             || ! is_numeric($response['totalText']) || (float) $response['totalText'] !== (float) $response['total']
@@ -81,21 +108,25 @@ class TicketBookingPreviewService
         return Arr::only($response, ['currency', 'total', 'totalText']) + ['lines' => $lines];
     }
 
-    /** Fetch the saved policy or request a read-only quote using the store owner's credentials. */
-    private function request(Store $store, string $eventId, ?array $tickets = null): array
+    private function request(Store $store, string $eventId, string $resource, ?array $data = null): array
     {
         /** @var User $owner */
         $owner = $store->user;
         $key = $owner->getBtcPayApiKeyOrFail();
-        $path = '/api/v1/stores/'.rawurlencode($store->btcpay_store_id).'/satflux-tickets/events/'.rawurlencode($eventId);
-        $response = $this->client->withUserKey($key, fn () => $tickets === null
-            ? $this->client->get($path.'/booking-policy')
-            : $this->client->post($path.'/booking-quote', ['tickets' => $tickets], false));
+        $endpoint = $this->eventPath($store, $eventId).'/'.$resource;
+        $response = $this->client->withUserKey($key, fn () => $data === null
+            ? $this->client->get($endpoint)
+            : $this->client->post($endpoint, $data, false));
         if (($response['version'] ?? null) !== 1 || ! is_string($response['currency'] ?? null) || trim($response['currency']) === '') {
             throw $this->invalidResponse();
         }
 
         return $response;
+    }
+
+    private function eventPath(Store $store, string $eventId): string
+    {
+        return '/api/v1/stores/'.rawurlencode($store->btcpay_store_id).'/satflux-tickets/events/'.rawurlencode($eventId);
     }
 
     private function isCivilDate(string $value): bool

@@ -625,7 +625,7 @@
             </h2>
             <button
               v-if="!loadingEvents"
-              @click="loadEvents"
+              @click="allowBookingNavigation() && loadEvents()"
               :disabled="orderLocked"
               class="text-sm text-gray-400 hover:text-white transition-colors"
             >
@@ -998,7 +998,7 @@
                 <div class="flex flex-wrap border-b border-gray-700">
                   <button
                     :aria-pressed="activeTab === 'types'"
-                    @click="activeTab = 'types'"
+                    @click="selectTab('types', event.id)"
                     :disabled="orderLocked"
                     :class="[
                       'px-3 sm:px-6 py-3 text-sm font-medium transition-colors border-b-2',
@@ -1015,15 +1015,12 @@
                     :aria-pressed="activeTab === 'booking'"
                     class="border-b-2 px-3 py-3 text-sm font-medium sm:px-6"
                     :class="activeTab === 'booking' ? 'border-indigo-500 text-indigo-400' : 'border-transparent text-gray-400 hover:text-white'"
-                    @click="activeTab = 'booking'"
+                    @click="selectTab('booking', event.id)"
                   >{{ t("tickets.booking.title") }}</button>
                   <button
                     :aria-pressed="activeTab === 'tickets'"
                     :disabled="orderLocked"
-                    @click="
-                      activeTab = 'tickets';
-                      loadTicketsIfNeeded(event.id);
-                    "
+                    @click="selectTab('tickets', event.id)"
                     :class="[
                       'px-3 sm:px-6 py-3 text-sm font-medium transition-colors border-b-2',
                       activeTab === 'tickets'
@@ -1035,11 +1032,12 @@
                   </button>
                 </div>
 
-                <TicketBookingPanel
+                <TicketBookingEditor
                   v-if="activeTab === 'booking' && props.store"
                   :key="JSON.stringify([props.store.id, event.id])"
                   :store-id="props.store.id"
                   :event-id="event.id"
+                  @state="updateBookingState"
                 />
 
                 <!-- ═══ TAB: Ticket Types ═══ -->
@@ -1922,7 +1920,7 @@ import { useFlashStore } from "../../store/flash";
 import api from "../../services/api";
 import { getApiErrorMessage } from "../../composables/useApiError";
 import AppShowLayout from "../../components/stores/AppShowLayout.vue";
-import TicketBookingPanel from "../../components/stores/TicketBookingPanel.vue";
+import TicketBookingEditor from "../../components/stores/TicketBookingEditor.vue";
 import DatePicker from "../../components/ui/DatePicker.vue";
 import UpgradeModal from "../../components/stores/UpgradeModal.vue";
 import UrlQrModal from "../../components/ui/UrlQrModal.vue";
@@ -2214,7 +2212,24 @@ async function cancelTypeOrder() {
   orderPanel.value?.querySelector<HTMLButtonElement>("[data-edit-order]")?.focus();
 }
 
+const bookingDirty = ref(false);
+const bookingSaving = ref(false);
+
+function updateBookingState(dirty: boolean, saving: boolean) {
+  bookingDirty.value = dirty;
+  bookingSaving.value = saving;
+}
+function allowBookingNavigation() {
+  return !bookingSaving.value && (!bookingDirty.value || window.confirm(t("tickets.booking.editor.leave")));
+}
+function selectTab(tab: typeof activeTab.value, eventId: string) {
+  if (tab === activeTab.value || !allowBookingNavigation()) return;
+  activeTab.value = tab;
+  if (tab === "tickets") loadTicketsIfNeeded(eventId);
+}
+
 function allowOrderNavigation() {
+  if (!allowBookingNavigation()) return false;
   if (loadingOrder.value || savingOrder.value) return false;
   const allowed = !orderingTypes.value || !orderDirty.value || window.confirm(t("tickets.order_discard_confirm"));
   if (allowed) typeOrdering.cancel();
@@ -2225,7 +2240,7 @@ if (inject(routerKey, null)) {
   onBeforeRouteUpdate(() => allowOrderNavigation());
 }
 function protectOrderDraft(event: BeforeUnloadEvent) {
-  if (orderDirty.value || loadingOrder.value || savingOrder.value) {
+  if (bookingDirty.value || bookingSaving.value || orderDirty.value || loadingOrder.value || savingOrder.value) {
     event.preventDefault();
     event.returnValue = "";
   }
@@ -2340,6 +2355,7 @@ function onCreateEventClick() {
     showUpgradeModal.value = true;
     return;
   }
+  if (!allowBookingNavigation()) return;
   const opening = !showCreateForm.value;
   if (opening) resetForm();
   showCreateForm.value = !showCreateForm.value;
@@ -2453,6 +2469,7 @@ async function loadTicketTypes(eventId: string) {
 // ── Expand / Collapse ───────────────────────────
 
 function toggleExpandEvent(event: TicketEvent) {
+  if (!allowBookingNavigation()) return;
   if (orderLocked.value) { showError(t("tickets.order_finish_first")); return; }
   typeOrdering.cancel();
   if (expandedEventId.value === event.id) {
@@ -2617,6 +2634,7 @@ async function handleSubmitEvent() {
 }
 
 function handleEditEvent(event: TicketEvent) {
+  if (!allowBookingNavigation()) return;
   if (orderLocked.value) { showError(t("tickets.order_finish_first")); return; }
   eventFormStoreId = requireStoreId();
   storeTimeZoneCandidate = null;
@@ -2700,7 +2718,7 @@ async function handleDeleteEvent(event: TicketEvent) {
     showError(t("tickets.cannot_delete_event_with_sold_tickets"));
     return;
   }
-  if (!confirm(t("tickets.delete_confirm", { title: event.title }))) return;
+  if (!allowBookingNavigation() || !confirm(t("tickets.delete_confirm", { title: event.title }))) return;
   clearMessages();
   try {
     await ticketsStore.deleteEvent(requireStoreId(), event.id);

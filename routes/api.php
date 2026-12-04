@@ -1081,6 +1081,11 @@ Route::middleware(['auth:sanctum', RequireVerifiedEmail::class, 'throttle:api-us
         Route::put('/events/{eventId}', [TicketController::class, 'updateEvent']);
         Route::delete('/events/{eventId}', [TicketController::class, 'deleteEvent']);
         Route::put('/events/{eventId}/toggle', [TicketController::class, 'toggleEvent']);
+        Route::prefix('/events/{eventId}/booking-editor')->where(['eventId' => '[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}'])->group(function () {
+            Route::get('/', [TicketBookingController::class, 'editor']);
+            Route::put('/', [TicketBookingController::class, 'saveEditor']);
+            Route::post('/preview', [TicketBookingController::class, 'previewEditor']);
+        });
         Route::get('/events/{eventId}/booking-policy', [TicketBookingController::class, 'policy'])->where('eventId', '[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}');
         Route::post('/events/{eventId}/booking-quote', [TicketBookingController::class, 'quote'])->where('eventId', '[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}');
         Route::get('/events/{eventId}/ticket-types', [TicketController::class, 'listTicketTypes']);

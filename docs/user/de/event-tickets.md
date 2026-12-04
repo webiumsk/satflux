@@ -11,11 +11,11 @@ Veranstaltungen erstellen und bearbeiten Sie weiterhin in der Tickets-App. Titel
 
 ## Familientickets und Unterkunft
 
-Klappen Sie in Tickets die Veranstaltung auf und öffnen Sie den Bereich für Familientickets und Unterkunft. Dort sehen Sie, welchem Angebot jede aktive Ticketart zugeordnet ist. Zum Ändern der Regeln öffnen Sie **Satflux Tickets** in BTCPay, wählen die Veranstaltung und öffnen in der Liste der Ticketarten **Familientickets und Unterkunft**.
+Öffnen Sie in Satflux die Veranstaltung und wählen Sie **Familientickets und Unterkunft**. Mit Satflux Tickets 2.4.0 auf Ihrem BTCPay-Server können Sie hier Angebote, Altersgrenzen, Reisedaten, Zimmer und Betten bearbeiten. Den Grundpreis legen Sie unter **Ticketarten** fest. Sehen Sie nur gespeicherte Regeln und eine Beispielbuchung, prüfen Sie die Plugin-Version auf dem verbundenen BTCPay-Server.
 
 Für ein **Meetup/Konzert** legen Sie die Kapazität und die Ticketpreise fest. Soll ein Kind kostenlos teilnehmen, ordnen Sie das Erwachsenen- und das Kinderticket demselben Angebot zu. Wählen Sie die Rollen **Erwachsener** und **Kind**, geben Sie das Höchstalter an und erlauben Sie ein kostenloses Kinderticket je Buchung mit einem zahlenden Erwachsenen. Bei einem Höchstalter von 12 Jahren sind Kinder eingeschlossen, die am ersten Veranstaltungstag 12 Jahre alt sind.
 
-Nach dem Speichern der Regeln können Sie bei geöffnetem Verkauf eine Buchung in Satflux ausprobieren. Bei 85 € je Erwachsenem und 60 € je Kind zahlt ein Erwachsener mit zwei Kindern **145 €** (85 + 0 + 60). Zwei Erwachsene mit einem Kind zahlen **170 €**. Die Berechnung prüft die aktuelle Verfügbarkeit, ohne Plätze zu reservieren.
+Geben Sie die Ticketanzahl ein und testen Sie den Entwurf vor dem Speichern. Bei 85 € je Erwachsenem und 60 € je Kind zahlt ein Erwachsener mit zwei Kindern **145 €** (85 + 0 + 60). Zwei Erwachsene mit einem Kind zahlen **170 €**. Die Vorschau verwendet die Regeln des Entwurfs und die Kapazität bei vollständig freien Plätzen. Sie funktioniert auch vor dem Verkaufsstart. Speichern Sie die Regeln, wenn der Preis stimmt. Sie gelten dann für neue Bestellungen, auch über WooCommerce.
 
 Erstellen Sie für eine Veranstaltung mit Übernachtung ein Angebot je Aufenthaltszeitraum. Geben Sie die Zimmer, deren Bettenzahl und die Ticketarten mit Übernachtung an. Auch ein Kind mit Freikarte belegt einen Platz und bei gebuchter Übernachtung ein Bett. Bieten Sie für eine Konferenz mit optionaler Unterkunft zusätzlich ein reines Eintrittsticket an.
 

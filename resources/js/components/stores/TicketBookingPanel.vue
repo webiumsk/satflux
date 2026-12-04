@@ -68,22 +68,7 @@
           :disabled="calculating || !selectionCount || selectionCount > 100">{{ t(calculating ? 'common.loading' : 'tickets.booking.calculate') }}</button>
       </form>
       <p v-if="quoteError" role="alert" class="text-sm text-amber-200">{{ t('tickets.booking.' + quoteError) }}</p>
-      <div v-if="quote" aria-live="polite" class="space-y-3 rounded-xl border border-gray-600 bg-gray-900 p-4">
-        <h4 class="font-semibold text-white">{{ t('tickets.booking.result') }}</h4>
-        <div v-for="line in quote.lines" :key="line.ticketTypeId" class="flex flex-wrap justify-between gap-2 text-sm text-gray-200">
-          <div class="min-w-0 break-words">
-            <p>{{ line.quantity }} × {{ names.get(line.ticketTypeId) }}</p>
-            <p v-if="line.discountedQuantity > 0" class="text-green-300">
-              {{ t('tickets.booking.discount', { count: line.discountedQuantity, amount: money(line.discount, quote.currency) }) }}
-              <template v-if="line.freeQuantity > 0"> · {{ t('tickets.booking.free', { count: line.freeQuantity }) }}</template>
-            </p>
-          </div>
-          <span>{{ money(line.total, quote.currency) }}</span>
-        </div>
-        <p class="flex flex-wrap justify-between gap-2 border-t border-gray-700 pt-3 font-semibold text-white">
-          <span>{{ t('tickets.booking.total') }}</span><span>{{ quote.totalText }} {{ quote.currency }}</span>
-        </p>
-      </div>
+      <TicketBookingQuote v-if="quote" :quote="quote" :names="names" />
     </template>
   </section>
 </template>
@@ -93,6 +78,8 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import api, { type ApiEnvelope } from '../../services/api';
 import type { TicketType } from '../../store/tickets';
+import TicketBookingQuote from './TicketBookingQuote.vue';
+import type { BookingQuote } from './ticketBookingEditor';
 import { asApiError } from '../../utils/apiError';
 
 interface Summary {
@@ -114,11 +101,6 @@ interface Policy {
   currency: string;
   enabled: boolean;
   typeSummaries: Record<string, Summary>;
-}
-interface Quote {
-  currency: string;
-  totalText: string;
-  lines: { ticketTypeId: string; quantity: number; total: number; discount: number; discountedQuantity: number; freeQuantity: number }[];
 }
 const props = defineProps<{ storeId: string; eventId: string }>();
 const { t, locale } = useI18n();
@@ -150,7 +132,7 @@ const loading = ref(false);
 const calculating = ref(false);
 const loadError = ref('');
 const quoteError = ref('');
-const quote = ref<Quote>();
+const quote = ref<BookingQuote>();
 let loadGeneration = 0;
 let quoteGeneration = 0;
 const config = { skipErrorFlash: true };
@@ -211,7 +193,7 @@ async function calculate() {
   const generation = quoteGeneration;
   calculating.value = true;
   try {
-    const response = await api.post<ApiEnvelope<Quote>>(path.value + '/booking-quote', { tickets: selection.value }, config);
+    const response = await api.post<ApiEnvelope<BookingQuote>>(path.value + '/booking-quote', { tickets: selection.value }, config);
     if (generation === quoteGeneration) quote.value = response.data.data;
   } catch (cause) {
     if (generation === quoteGeneration) quoteError.value = errorKey(cause);
