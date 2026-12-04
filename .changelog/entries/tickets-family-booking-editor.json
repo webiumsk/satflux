@@ -1,0 +1,7 @@
+{
+  "id": "tickets-family-booking-editor",
+  "source": "https://github.com/webiumsk/satflux/pull/463",
+  "title": "Set up family tickets and accommodation in Satflux",
+  "body": "With Satflux Tickets 2.4.0 installed on BTCPay, organizers can assign adult and child tickets, set free child allowances and age limits, and manage shared beds and private rooms from the event in Satflux. A sample order shows the price of a draft before it is saved or sales open.",
+  "labels": ["tickets"]
+}
