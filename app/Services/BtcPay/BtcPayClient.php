@@ -268,13 +268,13 @@ class BtcPayClient
                 // or 200 OK with empty/null body
                 $data = $response->json();
 
-                if ($data !== null && ! is_array($data)) {
-                    throw new BtcPayException('BTCPay returned an invalid JSON response.', $response->status());
-                }
-
                 if (($options['expect_list'] ?? false)
                     && (! is_array($data) || ! array_is_list($data) || ! str_starts_with(ltrim($response->body()), '['))) {
                     throw new BtcPayException('BTCPay returned an invalid JSON list.', $response->status());
+                }
+
+                if ($data !== null && ! is_array($data)) {
+                    throw new BtcPayException('BTCPay returned an invalid JSON response.', $response->status());
                 }
                 $this->logRequest($method, $endpoint, $options, $response, $data);
 
