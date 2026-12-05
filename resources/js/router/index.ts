@@ -1,4 +1,4 @@
-import { createRouter, createWebHistory } from 'vue-router';
+import { createRouter, createWebHistory, START_LOCATION } from 'vue-router';
 import { invoicingRoutes } from './invoicingRoutes';
 import { useAuthStore } from '../store/auth';
 import { useStoresStore } from '../store/stores';
@@ -439,6 +439,13 @@ const router = createRouter({
 
 // Navigation guards
 router.beforeEach(async (to, from, next) => {
+    // The camera policy comes from the document response, so crossing this route needs a new document.
+    const checkInRoute = 'stores-ticket-check-in';
+    if (from !== START_LOCATION && (to.name === checkInRoute) !== (from.name === checkInRoute)) {
+        window.location.assign(window.location.origin + router.resolve(to).href);
+        return next(false);
+    }
+
     const authStore = useAuthStore();
 
     if (to.meta.public) {
