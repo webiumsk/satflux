@@ -56,6 +56,8 @@ class BusinessExpensePdfTextImportService
 
     private const MONEY_START = '[+\-\d\p{Sc}]|(?-i:(?!(?:AMOUNT|DUE|TAX|VAT|GST|DPH|IVA|TVA)\b)[A-Z]{3})\h*(?:[+\-\d\p{Sc}]|(?-i:[A-Z]{3})\h*[+\-\d])';
 
+    private const PRINTED_TOTAL_LABEL = 'total(?=\h*+(?::\h*+)?(?:\n\h*+)?(?:'.self::MONEY_START.'))';
+
     // A row or cell labelled "Total amount" can supply the gross amount.
     private const GROSS_LABEL = 'total[ ]+amount(?=\h*+(?::|\n|$|'.self::MONEY_START.'))';
 
@@ -220,7 +222,6 @@ class BusinessExpensePdfTextImportService
         $amountCurrencies = [];
         if ($amount !== null) {
             // Compare the balance only with printed totals on identified invoice pages.
-            $printedLabel = 'total(?=\h*+(?::\h*+)?(?:\n\h*+)?(?:'.self::MONEY_START.'))';
             $printedTotals = [];
             $invalidTotal = false;
             $comparisonPages = $summary['comparisonPages'] ?? [$summary['payment']];
@@ -228,7 +229,7 @@ class BusinessExpensePdfTextImportService
             $allGross = array_merge(...$grossByPage);
             $markedGross = (bool) preg_match('/'.self::CURRENCIES.'|€/u', implode("\n", $allGross));
             foreach ($comparisonPages as $index => $page) {
-                $pageTotals = array_merge($grossByPage[$index], $this->values($page, $printedLabel, true));
+                $pageTotals = array_merge($grossByPage[$index], $this->values($page, self::PRINTED_TOTAL_LABEL, true));
                 if ($allGross !== []) {
                     // A gross total must agree with the balance on every identified invoice page.
                     array_push($pageTotals, ...$this->values($page, self::TOTAL_LABELS));
@@ -450,9 +451,28 @@ class BusinessExpensePdfTextImportService
         $payablePages = [];
         $grossPages = [];
         $comparisonPages = [$header];
+        $partialTotals = [];
+        $partialCurrencies = [];
         foreach ($pages as $index => $page) {
             $totals = $this->values($page, self::TOTAL_LABELS);
             $gross = $this->values($page, self::GROSS_LABEL, true);
+            if ($partial && ($totals !== [] || $gross !== [])) {
+                $pageTotals = array_merge($totals, $gross);
+                $partialTotals[] = $pageTotals;
+                if ($page === $header) {
+                    array_push($pageTotals, ...$this->values($header, self::PRINTED_TOTAL_LABEL, true));
+                }
+                $pageCurrencies = $this->values($page, self::CURRENCY_LABELS, true);
+                preg_match_all('/'.self::CURRENCIES.'|€/u', implode("\n", $pageTotals), $markers);
+                array_push($partialCurrencies, ...$pageCurrencies, ...$markers[0]);
+                if ($page === $header && $pageCurrencies === [] && $markers[0] === []) {
+                    // Include the currency that the header alone would supply for its unmarked amount.
+                    $headerCurrency = $this->unique($this->currencyTokens($header), $this->currency(...));
+                    if ($headerCurrency !== null) {
+                        $partialCurrencies[] = $headerCurrency;
+                    }
+                }
+            }
             if ($page !== $header) {
                 $pageSellers = $this->sellerKeys($page);
                 $pageAccounts = $this->accountKeys($page);
@@ -478,10 +498,13 @@ class BusinessExpensePdfTextImportService
         }
 
         if ($partial) {
-            // A partial header cannot resolve conflicting totals elsewhere in the document.
-            $total = $this->unique(array_merge($this->values($text, self::TOTAL_LABELS), $this->values($text, self::GROSS_LABEL, true)), fn (string $value) => $this->amount($value));
+            // Other pages can contradict a partial header, but only the header can supply payment fields.
+            $hasHeaderTotal = in_array($header, $payablePages, true) || in_array($header, $grossPages, true);
+            $total = $this->unique(array_merge(...$partialTotals), $this->amount(...));
+            $currencyConflict = count($partialTotals) > 1 && $partialCurrencies !== []
+                && $this->unique($partialCurrencies, $this->currency(...)) === null;
 
-            return ['header' => $header, 'fields' => $header, 'payment' => $total === null ? '' : $header];
+            return ['header' => $header, 'fields' => $header, 'payment' => $hasHeaderTotal && $total !== null && ! $currencyConflict ? $header : ''];
         }
 
         // An unreadable total outside a marked annex still requires manual review.
