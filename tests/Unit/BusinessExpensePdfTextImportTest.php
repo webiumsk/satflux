@@ -147,6 +147,7 @@ class BusinessExpensePdfTextImportTest extends TestCase
             'role word inside a postal name' => ["Synthetic Supplier Ltd.\nCustomer: Synthetic Shop Ltd.", null],
             'signer is not the seller label' => ["Digitally signed by\nSynthetic Signatory Ltd.\nBuyer: Synthetic Shop Ltd.", null],
             'explicit supplier after buyer' => ["Odběratel: Synthetic Shop s.r.o.\nDodavatel:\nSynthetic Carrier s.r.o.", 'Synthetic Carrier s.r.o.'],
+            'total and number in supplier name' => ["Bill to: Synthetic Shop Ltd.\nSupplier: Total 24 Ltd.", 'Total 24 Ltd.'],
             'same seller and buyer candidate' => ["Seller: Synthetic Shop s.r.o.\nBill to: SYNTHETIC SHOP s. r. o.", null],
             'space-separated buyer matches seller' => ["Seller: Synthetic Shop s.r.o.\nBuyer SYNTHETIC SHOP s. r. o.", null],
             'competing explicit sellers' => ["Supplier: Synthetic Carrier Ltd.\nVendor: Synthetic Other Ltd.", null],
@@ -294,6 +295,11 @@ class BusinessExpensePdfTextImportTest extends TestCase
                 ['issue_date' => null, 'due_date' => null, 'total' => null]],
             'same seller has differently formatted accounts' => [$dated."\nIBAN: SK68 0720 0002 8919 8742 6353",
                 $invoice."\nIBAN: SK6807200002891987426353", ['supplier_name' => 'Carrier Ltd.', 'supplier_iban' => 'SK6807200002891987426353']],
+            'continuation disagrees with balance' => [$dated."\nAmount due 28 EUR", $invoice."\nTotal 48 EUR", ['total' => null]],
+            'continuation agrees with balance' => [$dated."\nAmount due 48 EUR", $invoice."\nTotal 48 EUR", ['total' => 48.0]],
+            'continuation total has a different currency' => [$dated."\nAmount due 48 EUR", $invoice."\nTotal USD 48", ['total' => null]],
+            'annex printed total is excluded' => [$dated."\nAmount due 28 EUR", "Annex\n".$invoice."\nTotal 48 EUR", ['total' => 28.0]],
+            'unnumbered printed total is excluded' => [$dated."\nAmount due 28 EUR", "Item details\nTotal 48 EUR", ['total' => 28.0]],
             'unsupported account still conflicts' => [$dated."\nIBAN: SK6807200002891987426353",
                 $invoice."\nIBAN: unsupported", ['supplier_name' => null, 'supplier_iban' => null]],
         ];
@@ -462,6 +468,65 @@ class BusinessExpensePdfTextImportTest extends TestCase
 
         $draft = $mapper->extractFromText("Invoice no.: INV-008\nSubtotal\t€40.00\nAmount due\t€48.00");
         $this->assertSame(48.0, $draft['total']);
+    }
+
+    #[Test]
+    public function equivalent_currency_amounts_with_a_single_marker_agree(): void
+    {
+        $mapper = new BusinessExpensePdfTextImportService;
+        foreach (["Total EUR 48.00\nAmount due 48.00 EUR", "Total 48.00 EUR\nAmount due EUR 48.00"] as $summary) {
+            $draft = $mapper->extractFromText("Invoice no.: INV-008\n".$summary);
+            $this->assertSame(48.0, $draft['total'] ?? null);
+            $this->assertSame('EUR', $draft['currency']);
+        }
+        foreach (['EUR 48.00 EUR', 'EUR €48.00', 'XYZ 48.00'] as $invalid) {
+            $draft = $mapper->extractFromText("Invoice no.: INV-008\nAmount due ".$invalid);
+            $this->assertArrayNotHasKey('total', $draft);
+        }
+        $draft = $mapper->extractFromText("Invoice no.: INV-008\nAmount due USD 48.00\nInvoice total 48.00 EUR");
+        $this->assertArrayNotHasKey('total', $draft);
+        $this->assertArrayNotHasKey('currency', $draft);
+    }
+
+    #[Test]
+    public function a_printed_total_on_a_continuation_cannot_override_the_invoice_currency(): void
+    {
+        $identity = "Invoice no.: INV-008\nSupplier: Example Ltd.";
+        $pages = [
+            $identity."\nInvoice date: 2028-03-01\nDue date: 2028-03-10\nCurrency: EUR",
+            $identity."\nAmount due 48.00",
+            $identity."\nTotal USD 48.00",
+        ];
+        $draft = (new BusinessExpensePdfTextImportService)->extractFromText(implode("\f", $pages));
+        $this->assertArrayNotHasKey('total', $draft);
+        $this->assertArrayNotHasKey('currency', $draft);
+    }
+
+    #[Test]
+    public function upper_case_total_due_is_a_single_payable_label(): void
+    {
+        $draft = (new BusinessExpensePdfTextImportService)->extractFromText("Invoice no.: INV-008\nTOTAL DUE 48.00 EUR");
+        $this->assertSame(48.0, $draft['total'] ?? null);
+    }
+
+    #[Test]
+    public function a_total_conflict_alone_produces_a_reviewable_draft(): void
+    {
+        $mapper = new BusinessExpensePdfTextImportService;
+        $text = "Invoice\nTotal 48.00 EUR\nAmount due 28.00 EUR";
+        $this->assertTrue($mapper->hasExtractableFields($text));
+        $draft = $mapper->extractFromText($text);
+        $this->assertTrue($draft['payment_review_required']);
+        $this->assertSame('EUR', $draft['currency']);
+        $this->assertArrayNotHasKey('total', $draft);
+        $withoutCurrency = "Invoice\nTotal 48.00\nAmount due 28.00";
+        $this->assertTrue($mapper->hasExtractableFields($withoutCurrency));
+        $draft = $mapper->extractFromText($withoutCurrency);
+        $this->assertTrue($draft['payment_review_required']);
+        $this->assertArrayNotHasKey('total', $draft);
+        $this->assertArrayNotHasKey('currency', $draft);
+        $this->assertFalse($mapper->hasExtractableFields("Invoice\nCurrency: EUR"));
+        $this->assertFalse($mapper->hasExtractableFields("Invoice\nTotal €48.xx\nAmount due 28.00 EUR"));
     }
 
     /** @return array<string, array{string, float}> */
