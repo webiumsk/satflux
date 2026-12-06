@@ -1,5 +1,9 @@
 # Project state
 
+## English text-PDF expense fields - 2026-12-06
+
+The expense import service detects the reported English PDF as readable invoice text. Its extracted invoice number, issue date, due date, total and currency match an independent local reading of the document. No invoice values are retained in the tests. Synthetic HTTP fixtures cover both storage modes, including the review step and extraction allowance. Independent review identified a remaining-balance conflict, which the final mapper now leaves for manual entry. Production deployment is pending.
+
 ## Invoice email language selection - 2026-12-03
 
 Invoice email previews now use the billing country captured on the document to select Slovak, Czech, German, Spanish or English. A missing or unmapped country selects English. Both stored and local-first documents support editing and switching language drafts in the send dialog. Local verification passed 17 frontend tests, 17 repository PHP tests and 2 independent PHP API tests, as well as locale parity, lint, typecheck, frontend build, scoped Pint and PHPStan. Integration with master `e867e8d5` retains local delivery failure tracking for the original invoice. All 27 focused frontend tests passed on the feature branch `feat/invoice-email-language`.

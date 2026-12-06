@@ -77,7 +77,7 @@ class BusinessExpensePdfTextImportTest extends TestCase
     {
         $pages = is_array($text) ? count($text) : $pages;
         $objects = [1 => '<< /Type /Catalog /Pages 2 0 R >>', 2 => '',
-            3 => '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+            3 => '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'];
         $kids = [];
         for ($i = 0; $i < $pages; $i++) {
             $page = count($objects) + 1;
@@ -86,6 +86,7 @@ class BusinessExpensePdfTextImportTest extends TestCase
             $objects[$page] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents {$content} 0 R >>";
             $stream = "BT /F1 10 Tf 40 790 Td\n";
             foreach (explode("\n", is_array($text) ? $text[$i] : $text) as $line) {
+                $line = mb_convert_encoding($line, 'Windows-1252', 'UTF-8');
                 $line = str_replace(['\\', '(', ')'], ['\\\\', '\\(', '\\)'], $line);
                 $stream .= "({$line}) Tj 0 -15 Td\n";
             }
@@ -151,6 +152,23 @@ class BusinessExpensePdfTextImportTest extends TestCase
         $this->assertSame($this->user->id, $audit->user_id);
         $this->assertNull($audit->target_id);
         $this->assertSame($ephemeral ? ['billing' => 'free'] : ['company_id' => $this->company->id, 'billing' => 'free'], $audit->metadata);
+        $this->assertNoExpenseStored();
+    }
+
+    #[Test]
+    #[DataProvider('storageModes')]
+    public function english_pdf_with_joined_invoice_number_offers_and_prefills_an_expense_draft(bool $ephemeral): void
+    {
+        $text = "Invoice\nInvoice number7F00ABCD-00000042\nDate of issue February 29, 2028\nDate due March 5, 2028\nBill to: Synthetic buyer\nSubtotal\t€40.00\nTotal\t€48.00\nAmount due\t€48.00";
+        $this->actingAs($this->user)->postJson($this->root($ephemeral).'detect-isdoc', ['file' => $this->pdf($text)])
+            ->assertOk()->assertJsonPath('data.extraction_source', 'pdf_text')->assertJsonPath('data.quota.used', 0);
+        $this->postJson($this->root($ephemeral).'extract', ['file' => $this->pdf($text)])
+            ->assertOk()->assertJsonPath('data.source', 'pdf_text')
+            ->assertJsonPath('data.external_number', '7F00ABCD-00000042')
+            ->assertJsonPath('data.issue_date', '2028-02-29')->assertJsonPath('data.due_date', '2028-03-05')
+            ->assertJsonPath('data.total', 48)->assertJsonPath('data.currency', 'EUR')
+            ->assertJsonPath('data.payment_review_required', true)->assertJsonMissingPath('data.supplier_name')
+            ->assertJsonPath('quota.used', 1);
         $this->assertNoExpenseStored();
     }
 
