@@ -37,9 +37,11 @@ class BusinessExpensePdfTextImportService
 
     private const ISSUE_DATE_LABELS = 'd[áa]tum\h+(?:vystavenia|vyhotovenia)|datum\h+vystaven[íi]|invoice\h+date|issue\h+date|date\h+of\h+issue';
 
-    private const DUE_DATE_LABELS = 'd[áa]tum\h+splatnosti|datum\h+splatnosti|due\h+date|payment\h+due\h+date';
+    private const DUE_DATE_LABELS = 'd[áa]tum\h+splatnosti|datum\h+splatnosti|due\h+date|payment\h+due\h+date|date\h+due';
 
     private const DELIVERY_DATE_LABELS = 'd[áa]tum\h+dodania(?:\h+slu[žz]by)?|datum\h+(?:dod[áa]n[íi]|zdaniteln[ée]ho\h+pln[ěe]n[íi])|delivery\h+date|tax\h+point\h+date';
+
+    private const ENGLISH_MONTH = '(?i:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)';
 
     private const SYMBOL_LABELS = 'variabiln[ýyíi]\h+symbol|variable\h+symbol|VS';
 
@@ -161,6 +163,8 @@ class BusinessExpensePdfTextImportService
         }
         $text = str_replace(["\r\n", "\r", "\xc2\xa0", "\xe2\x80\xaf"], ["\n", "\n", ' ', ' '], $text);
         $text = preg_replace('/\n?\f\n?/u', "\n\f\n", $text);
+        // Text extraction can join this label and its adjacent identifier into a single cell.
+        $text = preg_replace('/(^|[\n\t])([ ]*invoice[ ]+number)(?=(?-i:[A-F0-9]{8}-[0-9]{8})(?:[ \t\n]|$))/iu', '$1$2 ', $text);
         // Annex numbers, dates and payees are references, even when the invoice itself is unnumbered.
         $pages = array_values(array_filter(explode("\f", $text), static fn (string $page): bool => trim($page) !== ''
             && ! preg_match('/^\s*(?:service\h+details?|annex|appendix|príloha|příloha)(?:\h+\d+)?\h*:?\h*(?=\n|$)/iu', $page)));
@@ -194,6 +198,18 @@ class BusinessExpensePdfTextImportService
         }
 
         $amount = $this->unique($this->values($summary['payment'], self::TOTAL_LABELS), fn (string $value) => $this->amount($value));
+        if ($amount !== null) {
+            $amountScope = $summary['payment'];
+            if ($invoicePage !== null && $invoicePage !== $amountScope) {
+                $amountScope .= "\n".$invoicePage;
+            }
+            // After a payment, the balance due can differ from the original invoice total.
+            $moneyStart = '[+\-\d\p{Sc}]|(?-i:[A-Z]{3})\h*[+\-\d]';
+            $printedTotals = $this->values($amountScope, 'total(?=\h*+(?::\h*+)?(?:\n\h*+)?(?:'.$moneyStart.'))', true);
+            if ($printedTotals !== [] && $this->unique($printedTotals, fn (string $value) => $this->amount($value)) !== $amount) {
+                $amount = null;
+            }
+        }
         if ($amount !== null && (float) $amount > 0) {
             $amount = match ($this->documentType($summary['fields'])) {
                 'invoice' => $amount,
@@ -460,7 +476,7 @@ class BusinessExpensePdfTextImportService
 
     private function date(string $value): ?string
     {
-        if (! preg_match('/^(?:\d{4}-\d{2}-\d{2}|\d{1,2}\.\d{1,2}\.\d{4}|\d{1,2}\/\d{1,2}\/\d{4})$/D', trim($value))) {
+        if (! preg_match('/^(?:\d{4}-\d{2}-\d{2}|\d{1,2}\.\d{1,2}\.\d{4}|\d{1,2}\/\d{1,2}\/\d{4}|'.self::ENGLISH_MONTH.' [0-9]{1,2},? (?!0000)[0-9]{4})$/D', trim($value))) {
             return null;
         }
         if (preg_match('/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/D', trim($value), $parts)) {
@@ -473,7 +489,7 @@ class BusinessExpensePdfTextImportService
 
             return count($dates) === 1 ? (string) array_key_first($dates) : null;
         }
-        foreach (['Y-m-d', 'd.m.Y', 'j.n.Y'] as $format) {
+        foreach (['Y-m-d', 'd.m.Y', 'j.n.Y', 'F j, Y', 'F j Y'] as $format) {
             $date = DateTimeImmutable::createFromFormat('!'.$format, trim($value));
             $errors = DateTimeImmutable::getLastErrors();
             if ($date !== false && ($errors === false || ($errors['warning_count'] === 0 && $errors['error_count'] === 0))) {
@@ -486,7 +502,8 @@ class BusinessExpensePdfTextImportService
 
     private function amount(string $value): ?string
     {
-        $value = trim(preg_replace('/\h*(?:'.self::CURRENCIES.'|€)$/u', '', trim($value)));
+        // Remove one currency marker. A second marker must still invalidate the amount.
+        $value = trim(preg_replace('/^([+-]?)\h*€\h*|\h*(?:'.self::CURRENCIES.'|€)$/u', '$1', trim($value), 1));
         if (! preg_match('/^[+-]?\h*\d[\d .,\x{00a0}\x{202f}]*$/uD', $value)) {
             return null;
         }
@@ -528,15 +545,16 @@ class BusinessExpensePdfTextImportService
 
         $headings = self::BUYER_LABELS.'|'.self::SELLER_LABELS.'|invoice|fakt[úu]ra|credit\h+note|dobropis';
         $metadata = self::NUMBER_LABELS.'|'.self::ISSUE_DATE_LABELS.'|'.self::DUE_DATE_LABELS.'|'.self::DELIVERY_DATE_LABELS
-            .'|'.self::TOTAL_LABELS.'|'.self::SYMBOL_LABELS.'|IBAN|BIC(?:/SWIFT)?|SWIFT|currency|mena|měna|bank\h+details|bankov[ée]\h+spojenie';
+            .'|'.self::TOTAL_LABELS.'|total|subtotal|'.self::SYMBOL_LABELS.'|IBAN|BIC(?:/SWIFT)?|SWIFT|currency|mena|měna|bank\h+details|bankov[ée]\h+spojenie';
 
         $structured = 'strana\h+\d+/\d+|(?:'.self::NUMBER_LABELS.')\h+[\p{L}\p{N}][\p{L}\p{N}/._-]{0,63}(?:\h+strana\b.*)?'
+            .'|(?:'.self::ISSUE_DATE_LABELS.'|'.self::DUE_DATE_LABELS.'|'.self::DELIVERY_DATE_LABELS.')\h+'.self::ENGLISH_MONTH.'\h+\d.*'
             .'|(?:currency|mena|měna)\h+(?:'.self::CURRENCIES.'|€)'
             .'|IBAN\h+[A-Z]{2}[0-9]{2}[A-Z0-9 ]+|(?:BIC(?:/SWIFT)?|SWIFT)\h+(?-i:[A-Z]{6}[A-Z0-9]{2}(?:[A-Z0-9]{3})?)';
         $names = array_map('trim', $matches[1]);
 
         return array_values(array_filter($names, static fn (string $name): bool => ! preg_match(
-            '~^(?:'.$headings.'|'.$metadata.')\h*:?$|^(?:'.$metadata.')(?:\h*:|\h+[+\-\d])|^(?:'.$structured.')$~iuD', $name
+            '~^(?:'.$headings.'|'.$metadata.')\h*:?$|^(?:'.$metadata.')(?:\h*:|\h+[+\-\d€])|^(?:'.$structured.')$~iuD', $name
         )));
     }
 

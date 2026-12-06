@@ -1,5 +1,9 @@
 # Development decision log
 
+## English text-PDF expense fields - 2026-12-06
+
+Recognize joined invoice identifiers only for the observed fixed identifier format and an explicit invoice-number label. Month-first dates must have a recognized English month and a valid calendar day. When a printed invoice total contradicts the outstanding balance, leave the draft amount for manual entry. Supplier identity still requires an explicit seller label.
+
 ## Invoice email language selection - 2026-12-03
 
 Select the default email text from the issued buyer snapshot, with the live billing contact as fallback for documents without a snapshot. Preserve customized company fields in the initial draft and offer each stock language separately. Keep manual edits for each draft until the composer closes. Treat exact saved copies of stock text as defaults so older company settings also follow the recipient country.

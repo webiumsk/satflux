@@ -1,5 +1,9 @@
 # Development roadmap
 
+## English text-PDF expense fields - 2026-12-06
+
+After deployment, verify the expense creation flow with a readable English invoice. Review the invoice number, issue date, due date, amount and currency before saving. The change ships with the Satflux backend.
+
 ## Invoice email language selection - 2026-12-03
 
 The invoice email language selector and English fallback are implemented and tested locally for both document storage modes. The feature branch is ready for integration review.

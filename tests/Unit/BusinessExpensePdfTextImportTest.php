@@ -37,6 +37,39 @@ class BusinessExpensePdfTextImportTest extends TestCase
     }
 
     #[Test]
+    public function a_joined_invoice_number_can_start_with_a_hex_letter(): void
+    {
+        $draft = (new BusinessExpensePdfTextImportService)->extractFromText("Invoice\nSupplier:\nInvoice numberCAFE1234-00000007");
+        $this->assertSame('CAFE1234-00000007', $draft['external_number']);
+        $this->assertArrayNotHasKey('supplier_name', $draft);
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function unsupportedEnglishFields(): array
+    {
+        return [
+            'unlabelled number in prose' => ['Reminder for CAFE1234-00000007', 'external_number'],
+            'ordinary word after label' => ['Invoice numbering is provisional', 'external_number'],
+            'prose glued after number' => ['Invoice numberCAFE1234-00000007pending', 'external_number'],
+            'invalid leap day' => ['Date due February 29, 2027', 'due_date'],
+            'invalid month' => ['Date due Octember 10, 2028', 'due_date'],
+            'Roman numeral month' => ['Date due VIII 2, 2028', 'due_date'],
+            'date with trailing content' => ['Date due March 5, 2028 pending', 'due_date'],
+            'conflicting currency symbols' => ['Amount due: €48.00 USD', 'total'],
+            'two leading symbols' => ['Amount due: €€48.00', 'total'],
+            'excess decimal places' => ['Amount due: €48.005', 'total'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('unsupportedEnglishFields')]
+    public function malformed_english_fields_remain_absent(string $line, string $field): void
+    {
+        $draft = (new BusinessExpensePdfTextImportService)->extractFromText("Invoice\nInvoice date: 2028-02-01\n".$line);
+        $this->assertArrayNotHasKey($field, $draft);
+    }
+
+    #[Test]
     public function supports_slovak_and_czech_invoice_labels(): void
     {
         $draft = (new BusinessExpensePdfTextImportService)->extractFromText("Synthetic carrier s.r.o.\nIBAN\tSK6807200002891987426353\nOdberateľ:\nSynthetic customer s.r.o.\nFaktúra č. : 00000042\nDátum vystavenia: 1.11.2026\nDátum dodania služby: 2.11.2026\nDatum splatnosti: 15.11.2026\nVariabilní symbol: 00000042\nCelkom k úhrade\t42,50\nMena: EUR");
@@ -61,6 +94,7 @@ class BusinessExpensePdfTextImportTest extends TestCase
     {
         return [
             'number' => ['Invoice no.: OTHER-002', 'external_number'],
+            'conflicting joined number' => ['Invoice numberCAFE1234-00000007', 'external_number'],
             'different number in footer' => ['FAKTÚRA č.: OTHER-002    strana 1/1', 'external_number'],
             'prose in footer' => ['FAKTÚRA č.: INV-001    strana 1/1 continued', 'external_number'],
             'malformed number in footer' => ['FAKTÚRA č.: INV 001    strana 1/1', 'external_number'],
@@ -307,7 +341,7 @@ class BusinessExpensePdfTextImportTest extends TestCase
     public function an_empty_seller_label_does_not_name_the_invoice_heading_or_metadata_as_the_supplier(): void
     {
         $service = new BusinessExpensePdfTextImportService;
-        foreach (['Invoice', 'Faktúra', 'Credit note', 'Invoice date', 'Variabilný symbol', 'Total due', 'Invoice no. I-01', 'FAKTÚRA č. I-01 strana 1/1', 'strana 1/2', 'Currency EUR', 'IBAN DE89370400440532013000'] as $heading) {
+        foreach (['Invoice', 'Faktúra', 'Credit note', 'Invoice date', 'Variabilný symbol', 'Total due', 'Date due March 5, 2028', 'Date due March 5, 2028 (provisional)', 'Subtotal €40.00', 'Total €48.00', 'Amount due €48.00', 'Invoice no. I-01', 'FAKTÚRA č. I-01 strana 1/1', 'strana 1/2', 'Currency EUR', 'IBAN DE89370400440532013000'] as $heading) {
             $draft = $service->extractFromText("Supplier:\n{$heading}\nInvoice no.: I-01");
             $this->assertArrayNotHasKey('supplier_name', $draft, $heading);
             $this->assertArrayNotHasKey('title', $draft);
@@ -409,6 +443,25 @@ class BusinessExpensePdfTextImportTest extends TestCase
         } else {
             $this->assertSame($expected, $draft['due_date']);
         }
+    }
+
+    #[Test]
+    public function a_remaining_balance_cannot_replace_the_printed_invoice_total(): void
+    {
+        $mapper = new BusinessExpensePdfTextImportService;
+        foreach (['28.00', '0.00'] as $balance) {
+            $draft = $mapper->extractFromText("Invoice no.: INV-008\nTotal\t€48.00\nAmount due\t€{$balance}");
+            $this->assertArrayNotHasKey('total', $draft);
+            $this->assertTrue($draft['payment_review_required']);
+        }
+
+        foreach (["Total: EUR 48.00\nAmount due €28.00", "Total\t€48.00\tAmount due\t€28.00"] as $summary) {
+            $draft = $mapper->extractFromText("Invoice no.: INV-008\n".$summary);
+            $this->assertArrayNotHasKey('total', $draft);
+        }
+
+        $draft = $mapper->extractFromText("Invoice no.: INV-008\nSubtotal\t€40.00\nAmount due\t€48.00");
+        $this->assertSame(48.0, $draft['total']);
     }
 
     /** @return array<string, array{string, float}> */
