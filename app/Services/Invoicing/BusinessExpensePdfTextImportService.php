@@ -508,7 +508,8 @@ class BusinessExpensePdfTextImportService
         }
 
         // An unreadable total outside a marked annex still requires manual review.
-        foreach ($this->values($text, self::TOTAL_LABELS) as $value) {
+        $allTotals = array_merge($this->values($text, self::TOTAL_LABELS), $this->values($text, self::GROSS_LABEL, true));
+        foreach ($allTotals as $value) {
             if ($this->amount($value) === null) {
                 return ['header' => $header, 'fields' => $header, 'payment' => ''];
             }
