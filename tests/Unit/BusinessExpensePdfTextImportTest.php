@@ -148,6 +148,11 @@ class BusinessExpensePdfTextImportTest extends TestCase
             'signer is not the seller label' => ["Digitally signed by\nSynthetic Signatory Ltd.\nBuyer: Synthetic Shop Ltd.", null],
             'explicit supplier after buyer' => ["Odběratel: Synthetic Shop s.r.o.\nDodavatel:\nSynthetic Carrier s.r.o.", 'Synthetic Carrier s.r.o.'],
             'total and number in supplier name' => ["Bill to: Synthetic Shop Ltd.\nSupplier: Total 24 Ltd.", 'Total 24 Ltd.'],
+            'currency letters inside a supplier name' => ["Bill to: Synthetic Shop Ltd.\nSupplier: Total 24 ENTREPRENEUR", 'Total 24 ENTREPRENEUR'],
+            'payable label with malformed digits' => ["Supplier:\nAmount due 48.xx", null],
+            'payable label with malformed currency amount' => ["Supplier:\nAmount due 48.xx EUR", null],
+            'total with malformed symbol-prefixed amount' => ["Supplier:\nTotal €48.xx", null],
+            'total with malformed code-suffixed amount' => ["Supplier:\nTotal 48.xx EUR", null],
             'same seller and buyer candidate' => ["Seller: Synthetic Shop s.r.o.\nBill to: SYNTHETIC SHOP s. r. o.", null],
             'space-separated buyer matches seller' => ["Seller: Synthetic Shop s.r.o.\nBuyer SYNTHETIC SHOP s. r. o.", null],
             'competing explicit sellers' => ["Supplier: Synthetic Carrier Ltd.\nVendor: Synthetic Other Ltd.", null],
@@ -507,6 +512,32 @@ class BusinessExpensePdfTextImportTest extends TestCase
     {
         $draft = (new BusinessExpensePdfTextImportService)->extractFromText("Invoice no.: INV-008\nTOTAL DUE 48.00 EUR");
         $this->assertSame(48.0, $draft['total'] ?? null);
+    }
+
+    #[Test]
+    public function tax_totals_do_not_override_the_payable_amount(): void
+    {
+        $mapper = new BusinessExpensePdfTextImportService;
+        foreach (['TOTAL VAT', 'TOTAL TAX', 'TOTAL GST', 'TOTAL DPH', 'TOTAL IVA', 'TOTAL TVA'] as $label) {
+            $draft = $mapper->extractFromText("Invoice no.: INV-008\n{$label} 8.00 EUR\nTotal EUR 48.00\nAmount due 48.00 EUR");
+            $this->assertSame(48.0, $draft['total'] ?? null, $label);
+        }
+    }
+
+    #[Test]
+    public function explicitly_declared_and_payable_currencies_must_agree(): void
+    {
+        $mapper = new BusinessExpensePdfTextImportService;
+        foreach (['', "\nTotal USD 48.00"] as $printedTotal) {
+            $draft = $mapper->extractFromText("Invoice no.: INV-008\nCurrency: EUR\nAmount due USD 48.00".$printedTotal);
+            $this->assertArrayNotHasKey('total', $draft);
+            $this->assertArrayNotHasKey('currency', $draft);
+        }
+        $draft = $mapper->extractFromText("Invoice no.: INV-008\nCurrency: USD\nCurrency: EUR\nAmount due 48.00 EUR");
+        $this->assertArrayNotHasKey('total', $draft);
+        $draft = $mapper->extractFromText("Invoice no.: INV-008\nCurrency: EUR\nTotal EUR 48.00\nAmount due 48.00 EUR");
+        $this->assertSame(48.0, $draft['total'] ?? null);
+        $this->assertSame('EUR', $draft['currency']);
     }
 
     #[Test]

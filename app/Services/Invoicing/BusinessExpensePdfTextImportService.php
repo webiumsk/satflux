@@ -199,7 +199,8 @@ class BusinessExpensePdfTextImportService
 
         $payableValues = $this->values($summary['payment'], self::TOTAL_LABELS);
         $amount = $this->unique($payableValues, $this->amount(...));
-        $currencies = array_merge($this->values($summary['payment'], self::CURRENCY_LABELS, true), $this->currencyTokens($summary['payment']));
+        $declared = $this->values($summary['payment'], self::CURRENCY_LABELS, true);
+        $currencies = array_merge($declared, $this->currencyTokens($summary['payment']));
         if ($currencies === [] && $amount !== null && $invoicePage !== null && $invoicePage !== $summary['payment']) {
             $declared = $this->values($invoicePage, self::CURRENCY_LABELS, true);
             if ($declared !== []) {
@@ -209,7 +210,7 @@ class BusinessExpensePdfTextImportService
         $amountCurrencies = [];
         if ($amount !== null) {
             // Compare the balance only with printed totals on identified invoice pages.
-            $moneyStart = '[+\-\d\p{Sc}]|(?-i:(?!DUE\b)[A-Z]{3})\h*(?:[+\-\d\p{Sc}]|(?-i:[A-Z]{3})\h*[+\-\d])';
+            $moneyStart = '[+\-\d\p{Sc}]|(?-i:(?!(?:DUE|TAX|VAT|GST|DPH|IVA|TVA)\b)[A-Z]{3})\h*(?:[+\-\d\p{Sc}]|(?-i:[A-Z]{3})\h*[+\-\d])';
             $printedTotals = $this->values($summary['printedTotalsScope'] ?? $summary['payment'], 'total(?=\h*+(?::\h*+)?(?:\n\h*+)?(?:'.$moneyStart.'))', true);
             $invalidTotal = false;
             $conflict = false;
@@ -227,10 +228,9 @@ class BusinessExpensePdfTextImportService
                     $amountCurrencies[] = $marker[0] === '€' ? 'EUR' : $marker[0];
                 }
             }
-            $conflict = $conflict || count(array_unique($amountCurrencies)) > 1;
-            if ($printedTotals !== [] && $amountCurrencies !== []) {
-                $declaredCurrency = $this->unique($currencies, $this->currency(...));
-                $conflict = $conflict || ($declaredCurrency !== null && ! in_array($declaredCurrency, $amountCurrencies, true));
+            if ($amountCurrencies !== []) {
+                $declaredCurrencies = array_filter(array_map($this->currency(...), $declared));
+                $conflict = $conflict || count(array_unique(array_merge($amountCurrencies, $declaredCurrencies))) > 1;
             }
             if ($printedTotals !== [] && $conflict && $this->documentType($summary['fields']) !== null) {
                 $fields['payment_review_required'] = true;
@@ -577,7 +577,7 @@ class BusinessExpensePdfTextImportService
         $totalLabels = self::TOTAL_LABELS.'|total|subtotal';
         $headings = $totalLabels.'|'.self::BUYER_LABELS.'|'.self::SELLER_LABELS.'|invoice|fakt[úu]ra|credit\h+note|dobropis';
         $metadata = self::NUMBER_LABELS.'|'.self::ISSUE_DATE_LABELS.'|'.self::DUE_DATE_LABELS.'|'.self::DELIVERY_DATE_LABELS
-            .'|'.self::SYMBOL_LABELS.'|IBAN|BIC(?:/SWIFT)?|SWIFT|currency|mena|měna|bank\h+details|bankov[ée]\h+spojenie';
+            .'|'.self::TOTAL_LABELS.'|'.self::SYMBOL_LABELS.'|IBAN|BIC(?:/SWIFT)?|SWIFT|currency|mena|měna|bank\h+details|bankov[ée]\h+spojenie';
 
         $structured = 'strana\h+\d+/\d+|(?:'.self::NUMBER_LABELS.')\h+[\p{L}\p{N}][\p{L}\p{N}/._-]{0,63}(?:\h+strana\b.*)?'
             .'|(?:'.self::ISSUE_DATE_LABELS.'|'.self::DUE_DATE_LABELS.'|'.self::DELIVERY_DATE_LABELS.')\h+'.self::ENGLISH_MONTH.'\h+\d.*'
@@ -591,8 +591,13 @@ class BusinessExpensePdfTextImportService
             }
 
             // A company name may start with "Total" and a number.
-            return ! preg_match('~^(?:'.$totalLabels.')(?:\h*:\h*|\h+)(.+)$~iuD', $name, $match)
-                || $this->amount((string) preg_replace('/\p{Sc}/u', '€', $match[1])) === null;
+            if (! preg_match('~^(?:'.$totalLabels.')(?:\h*:\h*|\h+)(.+)$~iuD', $name, $match)) {
+                return true;
+            }
+            $marker = '(?:\p{Sc}|(?<!\p{L})(?:'.self::CURRENCIES.'))';
+            $markedAmount = '/^[+-]?\h*(?:'.$marker.'\h*)+[+-]?\h*\d|^[+-]?\h*\d.*'.$marker.'$/uD';
+
+            return ! preg_match($markedAmount, $match[1]) && $this->amount($match[1]) === null;
         }));
     }
 
