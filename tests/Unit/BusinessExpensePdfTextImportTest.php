@@ -302,6 +302,14 @@ class BusinessExpensePdfTextImportTest extends TestCase
                 $invoice."\nIBAN: SK6807200002891987426353", ['supplier_name' => 'Carrier Ltd.', 'supplier_iban' => 'SK6807200002891987426353']],
             'continuation disagrees with balance' => [$dated."\nAmount due 28 EUR", $invoice."\nTotal 48 EUR", ['total' => null]],
             'continuation agrees with balance' => [$dated."\nAmount due 48 EUR", $invoice."\nTotal 48 EUR", ['total' => 48.0]],
+            'continuation gross total differs from balance' => [$dated."\nAmount due 28 EUR", $invoice."\nTOTAL AMOUNT\tEUR 48",
+                ['total' => null]],
+            'continuation gross total agrees with balance' => [$dated."\nAmount due 48", $invoice."\nTOTAL AMOUNT\tEUR 48",
+                ['total' => 48.0, 'currency' => 'EUR']],
+            'continuation gross currency differs from balance' => [$dated."\nAmount due 48 USD", $invoice."\nTOTAL AMOUNT\tEUR 48",
+                ['total' => null, 'currency' => null]],
+            'continuation payable contradicts both header totals' => [$dated."\nTOTAL AMOUNT EUR 48\nAmount due EUR 48",
+                $invoice."\nAmount due EUR 28", ['total' => null]],
             'unmarked continuation total contradicts the marked payable currency' => [$dated."\nAmount due 48 EUR", $invoice."\nCurrency: USD\nTotal 48",
                 ['total' => null, 'currency' => null]],
             'unknown currency on a compared total' => [$dated."\nAmount due 48 EUR", $invoice."\nCurrency: CAD\nTotal 48",
@@ -541,6 +549,64 @@ class BusinessExpensePdfTextImportTest extends TestCase
     }
 
     #[Test]
+    public function vat_invoice_totals_respect_currency_declarations_and_conflicting_balances(): void
+    {
+        $mapper = new BusinessExpensePdfTextImportService;
+        $text = "VAT Invoice Number: VAT-0042\nSynthetic service\tUSD 50.00\nTOTAL AMOUNT\tEUR 48.00";
+        $draft = $mapper->extractFromText($text."\nCurrency: EUR\nAmount due 48.00 EUR");
+        $this->assertSame(48.0, $draft['total'] ?? null);
+        $this->assertSame('EUR', $draft['currency'] ?? null);
+
+        $draft = $mapper->extractFromText($text."\nCurrency: USD");
+        $this->assertArrayNotHasKey('total', $draft);
+        $this->assertArrayNotHasKey('currency', $draft);
+        $draft = $mapper->extractFromText($text."\nAmount due 28.00 EUR");
+        $this->assertArrayNotHasKey('total', $draft);
+        $this->assertTrue($draft['payment_review_required']);
+        $draft = $mapper->extractFromText($text."\nAmount due 48.00 USD");
+        $this->assertArrayNotHasKey('total', $draft);
+        $this->assertArrayNotHasKey('currency', $draft);
+    }
+
+    #[Test]
+    public function qualified_total_amount_labels_preserve_the_payable_amount(): void
+    {
+        $mapper = new BusinessExpensePdfTextImportService;
+        foreach (['TOTAL AMOUNT 12.00 EUR', 'TOTAL AMOUNT DUE EUR 12.00', "TOTAL AMOUNT VAT 2.00 EUR\nAmount due EUR 12.00"] as $summary) {
+            $draft = $mapper->extractFromText("VAT Invoice Number: VAT-0042\n".$summary);
+            $this->assertSame(12.0, $draft['total'] ?? null, $summary);
+            $this->assertSame('EUR', $draft['currency'] ?? null, $summary);
+        }
+    }
+
+    #[Test]
+    public function an_unmarked_total_with_mixed_item_currencies_has_no_currency(): void
+    {
+        $draft = (new BusinessExpensePdfTextImportService)->extractFromText(
+            "VAT Invoice Number: VAT-0042\nSynthetic goods\tUSD 25.00\nSynthetic service\tEUR 20.00\nTOTAL AMOUNT\t48.00"
+        );
+        $this->assertArrayNotHasKey('currency', $draft);
+    }
+
+    #[Test]
+    public function item_and_tax_amounts_are_not_invoice_totals(): void
+    {
+        $draft = (new BusinessExpensePdfTextImportService)->extractFromText(
+            "VAT Invoice\nVAT Invoice Number: VAT-0042\nItem total amount EUR 8.00\nTOTAL VAT\tEUR 8.00"
+        );
+        $this->assertSame('VAT-0042', $draft['external_number']);
+        $this->assertArrayNotHasKey('total', $draft);
+    }
+
+    #[Test]
+    public function a_credit_note_keeps_a_negative_total_amount(): void
+    {
+        $draft = (new BusinessExpensePdfTextImportService)->extractFromText("Credit note no.: CR-0042\nTOTAL AMOUNT\tEUR 48.00");
+        $this->assertSame(-48.0, $draft['total'] ?? null);
+        $this->assertTrue($draft['payment_review_required']);
+    }
+
+    #[Test]
     public function explicitly_declared_and_payable_currencies_must_agree(): void
     {
         $mapper = new BusinessExpensePdfTextImportService;
@@ -635,6 +701,7 @@ class BusinessExpensePdfTextImportTest extends TestCase
             'conflicting bare headers' => ["Invoice\nCredit note", null],
             'no document header' => ['Invoice date: 2026-11-01', null],
             'standalone English credit header' => ['Credit note', -12.5],
+            'standalone VAT invoice header' => ['VAT Invoice', 12.5],
             'standalone Slovak credit header' => ['Dobropis č.: CR-001', -12.5],
             'standalone Czech invoice header' => ['Číslo faktury: INV-001', 12.5],
         ];

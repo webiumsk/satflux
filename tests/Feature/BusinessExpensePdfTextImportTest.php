@@ -73,7 +73,7 @@ class BusinessExpensePdfTextImportTest extends TestCase
     }
 
     /** Create an actual small PDF with only synthetic contents and optional attachment. */
-    private function pdf(string|array $text, ?string $embedded = null, int $pages = 1, bool $embeddedType = true, bool $inlineFileSpec = false): UploadedFile
+    private function pdf(string|array $text, ?string $embedded = null, int $pages = 1, bool $embeddedType = true, bool $inlineFileSpec = false, ?string $flateStream = null): UploadedFile
     {
         $pages = is_array($text) ? count($text) : $pages;
         $objects = [1 => '<< /Type /Catalog /Pages 2 0 R >>', 2 => '',
@@ -83,7 +83,11 @@ class BusinessExpensePdfTextImportTest extends TestCase
             $page = count($objects) + 1;
             $content = $page + 1;
             $kids[] = "{$page} 0 R";
-            $objects[$page] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents {$content} 0 R >>";
+            $contents = "{$content} 0 R";
+            if ($flateStream !== null) {
+                $contents = '['.$contents.' '.($content + 1).' 0 R]';
+            }
+            $objects[$page] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents {$contents} >>";
             $stream = "BT /F1 10 Tf 40 790 Td\n";
             foreach (explode("\n", is_array($text) ? $text[$i] : $text) as $line) {
                 $line = mb_convert_encoding($line, 'Windows-1252', 'UTF-8');
@@ -92,6 +96,9 @@ class BusinessExpensePdfTextImportTest extends TestCase
             }
             $stream .= 'ET';
             $objects[$content] = '<< /Length '.strlen($stream)." >>\nstream\n{$stream}\nendstream";
+            if ($flateStream !== null) {
+                $objects[$content + 1] = '<< /Filter /FlateDecode /Length '.strlen($flateStream)." >>\nstream\n{$flateStream}\nendstream";
+            }
         }
         $objects[2] = '<< /Type /Pages /Count '.$pages.' /Kids ['.implode(' ', $kids).'] >>';
         if ($embedded !== null) {
@@ -169,6 +176,38 @@ class BusinessExpensePdfTextImportTest extends TestCase
             ->assertJsonPath('data.total', 48)->assertJsonPath('data.currency', 'EUR')
             ->assertJsonPath('data.payment_review_required', true)->assertJsonMissingPath('data.supplier_name')
             ->assertJsonPath('quota.used', 1);
+        $this->assertNoExpenseStored();
+    }
+
+    #[Test]
+    #[DataProvider('storageModes')]
+    public function vat_invoice_with_an_empty_compressed_stream_returns_the_gross_total(bool $ephemeral): void
+    {
+        $text = "VAT Invoice\nVAT Invoice Number: VAT-0042\nVAT Invoice Date: 2028-03-04\nSynthetic service\tUSD 50.00\nExchange rate: 1 USD = 0.80 EUR\nTOTAL AMOUNT\tEUR 48.00\nTOTAL VAT\tEUR 8.00";
+        $stream = gzcompress('');
+        $this->assertIsString($stream);
+        $file = $this->pdf($text, flateStream: $stream);
+        $this->actingAs($this->user)->postJson($this->root($ephemeral).'detect-isdoc', ['file' => $file])
+            ->assertOk()->assertJsonPath('data.extraction_source', 'pdf_text')->assertJsonPath('data.quota.used', 0);
+        $this->postJson($this->root($ephemeral).'extract', ['file' => $file])
+            ->assertOk()->assertJsonPath('data.external_number', 'VAT-0042')->assertJsonPath('data.issue_date', '2028-03-04')
+            ->assertJsonPath('data.total', 48)->assertJsonPath('data.currency', 'EUR')
+            ->assertJsonPath('data.payment_review_required', true)->assertJsonMissingPath('data.supplier_name')
+            ->assertJsonPath('quota.used', 1);
+        $this->assertNoExpenseStored();
+    }
+
+    #[Test]
+    #[DataProvider('storageModes')]
+    public function invalid_compressed_streams_reject_an_otherwise_readable_invoice(bool $ephemeral): void
+    {
+        $file = $this->pdf($this->invoice(), flateStream: 'invalid compressed data');
+        $this->actingAs($this->user);
+        foreach (['detect-isdoc', 'extract'] as $action) {
+            $this->postJson($this->root($ephemeral).$action, ['file' => $file])
+                ->assertUnprocessable()->assertJsonValidationErrors('file');
+        }
+        $this->assertDatabaseCount('audit_logs', 0);
         $this->assertNoExpenseStored();
     }
 

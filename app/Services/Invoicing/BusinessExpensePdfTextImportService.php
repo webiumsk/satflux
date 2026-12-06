@@ -2,13 +2,13 @@
 
 namespace App\Services\Invoicing;
 
+use App\Support\Invoicing\Pdf\ExpensePdfParser;
 use App\Support\Invoicing\SupplierPaymentIban;
 use DateTimeImmutable;
 use Illuminate\Validation\ValidationException;
 use Smalot\PdfParser\Config;
 use Smalot\PdfParser\Element\ElementArray;
 use Smalot\PdfParser\Header;
-use Smalot\PdfParser\Parser;
 use Throwable;
 
 class BusinessExpensePdfTextImportService
@@ -25,7 +25,9 @@ class BusinessExpensePdfTextImportService
 
     private const DOCUMENT_MARKER = '/\b(?:fakt[úu]ra|faktury|invoice|credit\h+note|dobropis)\b/iu';
 
-    private const INVOICE_NUMBER_LABELS = '[čc][íi]slo\h+fakt[úu]ry|fakt[úu]ra\h+[čc](?:[íi]slo)?\.?|invoice\h+(?:number|no\.?|#)';
+    private const INVOICE_HEADING = 'fakt[úu]ra|(?:vat\h+)?invoice';
+
+    private const INVOICE_NUMBER_LABELS = '[čc][íi]slo\h+fakt[úu]ry|fakt[úu]ra\h+[čc](?:[íi]slo)?\.?|(?:vat\h+)?invoice\h+(?:number|no\.?|#)';
 
     private const CREDIT_NUMBER_LABELS = 'dobropis\h+[čc](?:[íi]slo)?\.?|credit\h+note\h+(?:number|no\.?|#)';
 
@@ -35,7 +37,7 @@ class BusinessExpensePdfTextImportService
 
     private const NUMBER_LABELS = self::INVOICE_NUMBER_LABELS.'|'.self::CREDIT_NUMBER_LABELS;
 
-    private const ISSUE_DATE_LABELS = 'd[áa]tum\h+(?:vystavenia|vyhotovenia)|datum\h+vystaven[íi]|invoice\h+date|issue\h+date|date\h+of\h+issue';
+    private const ISSUE_DATE_LABELS = 'd[áa]tum\h+(?:vystavenia|vyhotovenia)|datum\h+vystaven[íi]|(?:vat\h+)?invoice\h+date|issue\h+date|date\h+of\h+issue';
 
     private const DUE_DATE_LABELS = 'd[áa]tum\h+splatnosti|datum\h+splatnosti|due\h+date|payment\h+due\h+date|date\h+due';
 
@@ -51,6 +53,11 @@ class BusinessExpensePdfTextImportService
     private const CURRENCIES = 'EUR|USD|GBP|CZK|CHF|PLN|HUF|SEK|NOK|DKK';
 
     private const TOTAL_LABELS = 'celkom\h+k\h+[úu]hrade|celkem\h+k\h+[úu]hrad[ěe]|celkov[áa]\h+suma|amount\h+due|total\h+due|grand\h+total|invoice\h+total';
+
+    private const MONEY_START = '[+\-\d\p{Sc}]|(?-i:(?!(?:AMOUNT|DUE|TAX|VAT|GST|DPH|IVA|TVA)\b)[A-Z]{3})\h*(?:[+\-\d\p{Sc}]|(?-i:[A-Z]{3})\h*[+\-\d])';
+
+    // A row or cell labelled "Total amount" can supply the gross amount.
+    private const GROSS_LABEL = 'total[ ]+amount(?=\h*+(?::|\n|$|'.self::MONEY_START.'))';
 
     /**
      * Internal inspection only. The orchestration service never exposes raw text.
@@ -68,7 +75,7 @@ class BusinessExpensePdfTextImportService
             $config = new Config;
             $config->setDecodeMemoryLimit(self::DECODE_BYTES);
             $config->setRetainImageContent(false);
-            $parser = new Parser(['ignore_filter_decoding_errors' => false], $config);
+            $parser = new ExpensePdfParser($config);
             $pdf = $parser->parseFile($path);
             if (count($pdf->getObjects()) > self::MAX_OBJECTS) {
                 $this->invalidPdf();
@@ -198,24 +205,34 @@ class BusinessExpensePdfTextImportService
         }
 
         $payableValues = $this->values($summary['payment'], self::TOTAL_LABELS);
-        $amount = $this->unique($payableValues, $this->amount(...));
+        $grossValues = $this->values($summary['payment'], self::GROSS_LABEL, true);
+        $amount = $this->unique($payableValues ?: $grossValues, $this->amount(...));
         $declared = $this->values($summary['payment'], self::CURRENCY_LABELS, true);
-        $currencies = array_merge($declared, $this->currencyTokens($summary['payment']));
-        if ($currencies === [] && $amount !== null && $invoicePage !== null && $invoicePage !== $summary['payment']) {
+        $contextCurrencies = $this->currencyTokens($summary['payment']);
+        if ($declared === [] && $contextCurrencies === [] && $amount !== null && $invoicePage !== null && $invoicePage !== $summary['payment']) {
             $declared = $this->values($invoicePage, self::CURRENCY_LABELS, true);
             if ($declared !== []) {
-                $currencies = array_merge($declared, $this->currencyTokens($invoicePage));
+                $contextCurrencies = $this->currencyTokens($invoicePage);
             }
         }
+        $currencies = $declared;
+        $markedGross = false;
         $amountCurrencies = [];
         if ($amount !== null) {
             // Compare the balance only with printed totals on identified invoice pages.
-            $moneyStart = '[+\-\d\p{Sc}]|(?-i:(?!(?:DUE|TAX|VAT|GST|DPH|IVA|TVA)\b)[A-Z]{3})\h*(?:[+\-\d\p{Sc}]|(?-i:[A-Z]{3})\h*[+\-\d])';
-            $printedLabel = 'total(?=\h*+(?::\h*+)?(?:\n\h*+)?(?:'.$moneyStart.'))';
+            $printedLabel = 'total(?=\h*+(?::\h*+)?(?:\n\h*+)?(?:'.self::MONEY_START.'))';
             $printedTotals = [];
             $invalidTotal = false;
-            foreach ($summary['comparisonPages'] ?? [$summary['payment']] as $page) {
-                $pageTotals = $this->values($page, $printedLabel, true);
+            $comparisonPages = $summary['comparisonPages'] ?? [$summary['payment']];
+            $grossByPage = array_map(fn (string $page) => $this->values($page, self::GROSS_LABEL, true), $comparisonPages);
+            $allGross = array_merge(...$grossByPage);
+            $markedGross = (bool) preg_match('/'.self::CURRENCIES.'|€/u', implode("\n", $allGross));
+            foreach ($comparisonPages as $index => $page) {
+                $pageTotals = array_merge($grossByPage[$index], $this->values($page, $printedLabel, true));
+                if ($allGross !== []) {
+                    // A gross total must agree with the balance on every identified invoice page.
+                    array_push($pageTotals, ...$this->values($page, self::TOTAL_LABELS));
+                }
                 if ($pageTotals === []) {
                     continue;
                 }
@@ -265,6 +282,10 @@ class BusinessExpensePdfTextImportService
         }
         if ($amount !== null) {
             $fields['total'] = (float) $amount;
+        }
+        // A marked gross total identifies the invoice currency even when item prices show an exchange rate.
+        if (! $markedGross || $amount === null) {
+            array_push($currencies, ...$contextCurrencies);
         }
         $currency = $this->unique(array_merge($currencies, $amountCurrencies), $this->currency(...));
         if ($currency !== null) {
@@ -329,7 +350,7 @@ class BusinessExpensePdfTextImportService
     {
         $types = [];
         foreach ([
-            'invoice' => [self::INVOICE_NUMBER_LABELS, 'fakt[úu]ra|invoice'],
+            'invoice' => [self::INVOICE_NUMBER_LABELS, self::INVOICE_HEADING],
             'credit_note' => [self::CREDIT_NUMBER_LABELS, 'dobropis|credit\h+note'],
         ] as $type => [$numberLabels, $heading]) {
             if ($this->values($text, $numberLabels, true) !== []
@@ -427,9 +448,11 @@ class BusinessExpensePdfTextImportService
         $sellers = $this->sellerKeys($header);
         $accounts = $this->accountKeys($header);
         $payablePages = [];
+        $grossPages = [];
         $comparisonPages = [$header];
         foreach ($pages as $index => $page) {
             $totals = $this->values($page, self::TOTAL_LABELS);
+            $gross = $this->values($page, self::GROSS_LABEL, true);
             if ($page !== $header) {
                 $pageSellers = $this->sellerKeys($page);
                 $pageAccounts = $this->accountKeys($page);
@@ -440,7 +463,7 @@ class BusinessExpensePdfTextImportService
                     // An unnumbered page can contradict the payee but cannot supply a continuation total.
                     continue;
                 }
-                if ($pageSellers === [] && ($pageAccounts !== [] || $totals !== [])) {
+                if ($pageSellers === [] && ($pageAccounts !== [] || $totals !== [] || $gross !== [])) {
                     return $unresolved;
                 }
                 if ($pageSellers !== []) {
@@ -449,12 +472,14 @@ class BusinessExpensePdfTextImportService
             }
             if ($totals !== []) {
                 $payablePages[] = $page;
+            } elseif ($gross !== []) {
+                $grossPages[] = $page;
             }
         }
 
         if ($partial) {
             // A partial header cannot resolve conflicting totals elsewhere in the document.
-            $total = $this->unique($this->values($text, self::TOTAL_LABELS), fn (string $value) => $this->amount($value));
+            $total = $this->unique(array_merge($this->values($text, self::TOTAL_LABELS), $this->values($text, self::GROSS_LABEL, true)), fn (string $value) => $this->amount($value));
 
             return ['header' => $header, 'fields' => $header, 'payment' => $total === null ? '' : $header];
         }
@@ -465,6 +490,7 @@ class BusinessExpensePdfTextImportService
                 return ['header' => $header, 'fields' => $header, 'payment' => ''];
             }
         }
+        $payablePages = $payablePages ?: $grossPages;
         $payment = $payablePages === [] || in_array($header, $payablePages, true) ? $header : implode("\n\f\n", $payablePages);
 
         return ['header' => $header, 'fields' => $header, 'payment' => $payment, 'comparisonPages' => $comparisonPages];
@@ -591,8 +617,8 @@ class BusinessExpensePdfTextImportService
         $separator = $labels === self::BUYER_LABELS ? '|[ ]+' : '';
         preg_match_all('/(?:^|[\n\t])[ ]*(?:'.$labels.')[ ]*(?::[ \t]*(?:\n[ \t]*)?|\t+[ ]*|\n[ \t]*'.$separator.')([^\n\r\t\f]+)/iu', $text, $matches);
 
-        $totalLabels = self::TOTAL_LABELS.'|total|subtotal';
-        $headings = $totalLabels.'|'.self::BUYER_LABELS.'|'.self::SELLER_LABELS.'|invoice|fakt[úu]ra|credit\h+note|dobropis';
+        $totalLabels = self::TOTAL_LABELS.'|total[ ]+amount|total|subtotal';
+        $headings = $totalLabels.'|'.self::BUYER_LABELS.'|'.self::SELLER_LABELS.'|'.self::INVOICE_HEADING.'|credit\h+note|dobropis';
         $metadata = self::NUMBER_LABELS.'|'.self::ISSUE_DATE_LABELS.'|'.self::DUE_DATE_LABELS.'|'.self::DELIVERY_DATE_LABELS
             .'|'.self::TOTAL_LABELS.'|'.self::SYMBOL_LABELS.'|IBAN|BIC(?:/SWIFT)?|SWIFT|currency|mena|měna|bank\h+details|bankov[ée]\h+spojenie';
 
