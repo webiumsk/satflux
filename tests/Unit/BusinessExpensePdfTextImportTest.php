@@ -302,6 +302,22 @@ class BusinessExpensePdfTextImportTest extends TestCase
                 $invoice."\nIBAN: SK6807200002891987426353", ['supplier_name' => 'Carrier Ltd.', 'supplier_iban' => 'SK6807200002891987426353']],
             'continuation disagrees with balance' => [$dated."\nAmount due 28 EUR", $invoice."\nTotal 48 EUR", ['total' => null]],
             'continuation agrees with balance' => [$dated."\nAmount due 48 EUR", $invoice."\nTotal 48 EUR", ['total' => 48.0]],
+            'unmarked continuation total contradicts the marked payable currency' => [$dated."\nAmount due 48 EUR", $invoice."\nCurrency: USD\nTotal 48",
+                ['total' => null, 'currency' => null]],
+            'unknown currency on a compared total' => [$dated."\nAmount due 48 EUR", $invoice."\nCurrency: CAD\nTotal 48",
+                ['total' => null, 'currency' => null]],
+            'only the printed total supplies a currency' => [$dated."\nAmount due 48", $invoice."\nCurrency: EUR\nTotal 48",
+                ['total' => 48.0, 'currency' => 'EUR']],
+            'unmarked totals have distinct page currencies' => [$dated."\nCurrency: EUR\nAmount due 48", $invoice."\nCurrency: USD\nTotal 48",
+                ['total' => null, 'currency' => null]],
+            'unmarked totals have agreeing page currencies' => [$dated."\nCurrency: EUR\nAmount due 48", $invoice."\nCurrency: EUR\nTotal 48",
+                ['total' => 48.0, 'currency' => 'EUR']],
+            'a printed total contradicts its own page currency' => [$dated."\nAmount due 48 EUR", $invoice."\nCurrency: USD\nTotal 48 EUR",
+                ['total' => null, 'currency' => null]],
+            'payment override conflicts with an unmarked header total' => [$dated."\nCurrency: USD\nTotal 48", $invoice."\nCurrency: EUR\nAmount due 48",
+                ['total' => null, 'currency' => null]],
+            'payment override with both totals on the continuation' => [$dated."\nCurrency: USD", $invoice."\nCurrency: EUR\nTotal 48\nAmount due 48",
+                ['total' => 48.0, 'currency' => 'EUR']],
             'continuation total has a different currency' => [$dated."\nAmount due 48 EUR", $invoice."\nTotal USD 48", ['total' => null]],
             'annex printed total is excluded' => [$dated."\nAmount due 28 EUR", "Annex\n".$invoice."\nTotal 48 EUR", ['total' => 28.0]],
             'unnumbered printed total is excluded' => [$dated."\nAmount due 28 EUR", "Item details\nTotal 48 EUR", ['total' => 28.0]],
@@ -538,6 +554,16 @@ class BusinessExpensePdfTextImportTest extends TestCase
         $draft = $mapper->extractFromText("Invoice no.: INV-008\nCurrency: EUR\nTotal EUR 48.00\nAmount due 48.00 EUR");
         $this->assertSame(48.0, $draft['total'] ?? null);
         $this->assertSame('EUR', $draft['currency']);
+    }
+
+    #[Test]
+    public function a_numberless_invoice_with_only_a_currency_conflict_is_rejected(): void
+    {
+        $mapper = new BusinessExpensePdfTextImportService;
+        $text = "Invoice\nCurrency: EUR\nAmount due 48.00 USD";
+        $this->assertFalse($mapper->hasExtractableFields($text));
+        $this->expectException(ValidationException::class);
+        $mapper->extractFromText($text);
     }
 
     #[Test]

@@ -211,8 +211,25 @@ class BusinessExpensePdfTextImportService
         if ($amount !== null) {
             // Compare the balance only with printed totals on identified invoice pages.
             $moneyStart = '[+\-\d\p{Sc}]|(?-i:(?!(?:DUE|TAX|VAT|GST|DPH|IVA|TVA)\b)[A-Z]{3})\h*(?:[+\-\d\p{Sc}]|(?-i:[A-Z]{3})\h*[+\-\d])';
-            $printedTotals = $this->values($summary['printedTotalsScope'] ?? $summary['payment'], 'total(?=\h*+(?::\h*+)?(?:\n\h*+)?(?:'.$moneyStart.'))', true);
+            $printedLabel = 'total(?=\h*+(?::\h*+)?(?:\n\h*+)?(?:'.$moneyStart.'))';
+            $printedTotals = [];
             $invalidTotal = false;
+            foreach ($summary['comparisonPages'] ?? [$summary['payment']] as $page) {
+                $pageTotals = $this->values($page, $printedLabel, true);
+                if ($pageTotals === []) {
+                    continue;
+                }
+                array_push($printedTotals, ...$pageTotals);
+                foreach ($this->values($page, self::CURRENCY_LABELS, true) as $pageDeclaration) {
+                    $currencies[] = $pageDeclaration;
+                    $pageCurrency = $this->currency($pageDeclaration);
+                    if ($pageCurrency === null) {
+                        $invalidTotal = true;
+                    } else {
+                        $amountCurrencies[] = $pageCurrency;
+                    }
+                }
+            }
             $conflict = false;
             foreach (array_merge($payableValues, $printedTotals) as $value) {
                 $normalized = $this->amount($value);
@@ -254,7 +271,7 @@ class BusinessExpensePdfTextImportService
             $fields['currency'] = $currency;
         }
 
-        // A currency or payment account alone does not establish an invoice draft.
+        // A disputed payable currency alone cannot establish a draft without another invoice field.
         if (! array_intersect_key($fields, array_flip(['external_number', 'issue_date', 'delivery_date', 'due_date', 'total', 'payment_review_required']))) {
             return [];
         }
@@ -349,7 +366,7 @@ class BusinessExpensePdfTextImportService
 
     /**
      * @param  list<string>  $pages  Non-empty invoice pages excluding marked annexes.
-     * @return array{header: ?string, fields: string, payment: string, printedTotalsScope?: string}
+     * @return array{header: ?string, fields: string, payment: string, comparisonPages?: list<string>}
      */
     private function invoiceSummary(array $pages, ?string $number): array
     {
@@ -450,7 +467,7 @@ class BusinessExpensePdfTextImportService
         }
         $payment = $payablePages === [] || in_array($header, $payablePages, true) ? $header : implode("\n\f\n", $payablePages);
 
-        return ['header' => $header, 'fields' => $header, 'payment' => $payment, 'printedTotalsScope' => implode("\n\f\n", $comparisonPages)];
+        return ['header' => $header, 'fields' => $header, 'payment' => $payment, 'comparisonPages' => $comparisonPages];
     }
 
     /** @return list<string> */
