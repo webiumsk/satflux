@@ -329,8 +329,8 @@ class BusinessExpensePdfTextImportService
     private function hasUnreadableTotal(string $text): bool
     {
         $totals = array_merge(
-            $this->values($text, self::TOTAL_LABELS),
-            $this->values($text, self::TOTAL_LABELS.'|'.self::GROSS_LABEL, lineOnly: true, includeEmpty: true),
+            $this->values($text, self::TOTAL_LABELS, includeEmpty: true),
+            $this->values($text, self::GROSS_LABEL, lineOnly: true, includeEmpty: true),
         );
         foreach ($totals as $value) {
             if ($this->amount($value) === null) {

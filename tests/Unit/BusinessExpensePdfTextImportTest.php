@@ -285,6 +285,8 @@ class BusinessExpensePdfTextImportTest extends TestCase
                 ['supplier_name' => null, 'title' => null]],
             'numberless gross fallback with a missing total on another page' => ["Invoice\nInvoice date: 2026-11-01\nTOTAL AMOUNT EUR 48",
                 "Summary\nTOTAL AMOUNT", ['external_number' => null, 'issue_date' => '2026-11-01', 'total' => null, 'currency' => null]],
+            'empty qualified payable label on another page' => [$dated."\nTOTAL AMOUNT EUR 48", "Summary\nTOTAL AMOUNT DUE",
+                ['issue_date' => '2026-11-01', 'total' => null, 'currency' => null]],
             'missing payable value on another page' => [$dated."\nTOTAL AMOUNT EUR 48", "Summary\nAmount due",
                 ['issue_date' => '2026-11-01', 'total' => null, 'currency' => null]],
             'split total value with neutral text on another page' => [$dated."\nTOTAL AMOUNT\nEUR 48", 'Terms and conditions',
