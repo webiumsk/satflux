@@ -328,7 +328,10 @@ class BusinessExpensePdfTextImportService
 
     private function hasUnreadableTotal(string $text): bool
     {
-        $totals = array_merge($this->values($text, self::TOTAL_LABELS), $this->values($text, self::GROSS_LABEL, true));
+        $totals = array_merge(
+            $this->values($text, self::TOTAL_LABELS),
+            $this->values($text, self::TOTAL_LABELS.'|'.self::GROSS_LABEL, lineOnly: true, includeEmpty: true),
+        );
         foreach ($totals as $value) {
             if ($this->amount($value) === null) {
                 return true;
@@ -549,13 +552,15 @@ class BusinessExpensePdfTextImportService
     }
 
     /** @return list<string> */
-    private function values(string $text, string $labels, bool $lineOnly = false): array
+    private function values(string $text, string $labels, bool $lineOnly = false, bool $includeEmpty = false): array
     {
         $prefix = $lineOnly ? '(?:^|\n|\t)\h*' : '(?<![\p{L}\p{N}])';
         // Only the printed page counter may extend an invoice identifier into the next cell.
-        $value = $labels === self::NUMBER_LABELS
-            ? '([^\n\r\t]+?(?:\h+strana\b\h*[^\n\r\t]*)?)(?=[\n\r\t]|$)'
-            : '([^\n\r\t]+)';
+        $value = match (true) {
+            $labels === self::NUMBER_LABELS => '([^\n\r\t]+?(?:\h+strana\b\h*[^\n\r\t]*)?)(?=[\n\r\t]|$)',
+            $includeEmpty => '([^\n\r\t]*)',
+            default => '([^\n\r\t]+)',
+        };
         preg_match_all('/'.$prefix.'(?:'.$labels.')(?![\p{L}\p{N}])\h*:?[ \t]*(?:\n[ \t]*)?'.$value.'/iu', $text, $matches);
 
         return array_map('trim', $matches[1]);
