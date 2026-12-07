@@ -6532,16 +6532,16 @@
         },
         {
             "name": "spatie/laravel-pdf",
-            "version": "2.12.0",
+            "version": "2.14.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/spatie/laravel-pdf.git",
-                "reference": "9656389f566fc4e7435d1902b35c9c220e932b2c"
+                "reference": "9581e64f96092cc3a0857b76d9ee180d6abdce78"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/spatie/laravel-pdf/zipball/9656389f566fc4e7435d1902b35c9c220e932b2c",
-                "reference": "9656389f566fc4e7435d1902b35c9c220e932b2c",
+                "url": "https://api.github.com/repos/spatie/laravel-pdf/zipball/9581e64f96092cc3a0857b76d9ee180d6abdce78",
+                "reference": "9581e64f96092cc3a0857b76d9ee180d6abdce78",
                 "shasum": ""
             },
             "require": {
@@ -6621,9 +6621,9 @@
             ],
             "support": {
                 "issues": "https://github.com/spatie/laravel-pdf/issues",
-                "source": "https://github.com/spatie/laravel-pdf/tree/2.12.0"
+                "source": "https://github.com/spatie/laravel-pdf/tree/2.14.0"
             },
-            "time": "2026-06-11T08:47:03+00:00"
+            "time": "2026-10-05T08:48:41+00:00"
         },
         {
             "name": "spatie/temporary-directory",
