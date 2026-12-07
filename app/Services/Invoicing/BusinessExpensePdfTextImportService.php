@@ -59,7 +59,7 @@ class BusinessExpensePdfTextImportService
     private const PRINTED_TOTAL_LABEL = 'total(?=\h*+(?::\h*+)?(?:\n\h*+)?(?:'.self::MONEY_START.'))';
 
     // A row or cell labelled "Total amount" can supply the gross amount.
-    private const GROSS_LABEL = 'total[ ]+amount(?=\h*+(?::|\n|$|'.self::MONEY_START.'))';
+    private const GROSS_LABEL = 'total[ ]+amount(?=\h*+(?::|\n|$|(?-i:'.self::CURRENCIES.')\b|'.self::MONEY_START.'))';
 
     /**
      * Internal inspection only. The orchestration service never exposes raw text.
@@ -188,6 +188,10 @@ class BusinessExpensePdfTextImportService
             $fields['external_number'] = $number;
         }
         $summary = $this->invoiceSummary($pages, $number);
+        // Validate every selected payment summary against all non-annex pages.
+        if ($summary['payment'] !== '' && $this->hasUnreadableTotal($text)) {
+            $summary['payment'] = '';
+        }
         $invoicePage = $summary['header'];
         $symbol = $this->unique($this->values($summary['fields'], self::SYMBOL_LABELS),
             fn (string $value) => preg_match('/^\d{1,10}$/D', $value) ? $value : null);
@@ -320,6 +324,18 @@ class BusinessExpensePdfTextImportService
         }
 
         return $fields;
+    }
+
+    private function hasUnreadableTotal(string $text): bool
+    {
+        $totals = array_merge($this->values($text, self::TOTAL_LABELS), $this->values($text, self::GROSS_LABEL, true));
+        foreach ($totals as $value) {
+            if ($this->amount($value) === null) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function currency(string $value): ?string
@@ -507,13 +523,6 @@ class BusinessExpensePdfTextImportService
             return ['header' => $header, 'fields' => $header, 'payment' => $hasHeaderTotal && $total !== null && ! $currencyConflict ? $header : ''];
         }
 
-        // An unreadable total outside a marked annex still requires manual review.
-        $allTotals = array_merge($this->values($text, self::TOTAL_LABELS), $this->values($text, self::GROSS_LABEL, true));
-        foreach ($allTotals as $value) {
-            if ($this->amount($value) === null) {
-                return ['header' => $header, 'fields' => $header, 'payment' => ''];
-            }
-        }
         $payablePages = $payablePages ?: $grossPages;
         $payment = $payablePages === [] || in_array($header, $payablePages, true) ? $header : implode("\n\f\n", $payablePages);
 

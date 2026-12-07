@@ -283,6 +283,14 @@ class BusinessExpensePdfTextImportTest extends TestCase
                 ['supplier_name' => null, 'title' => null]],
             'unnumbered dated page with a different seller' => [$dated, "Supplier: Other Ltd.\nInvoice date: 2026-11-02\nDue date: 2026-11-30",
                 ['supplier_name' => null, 'title' => null]],
+            'numberless gross fallback with an unreadable total on another page' => ["Invoice\nInvoice date: 2026-11-01\nTOTAL AMOUNT EUR 48",
+                'TOTAL AMOUNT: EUR 48.xx', ['external_number' => null, 'issue_date' => '2026-11-01', 'total' => null, 'currency' => null]],
+            'numberless gross fallback with neutral terms' => ["Invoice\nInvoice date: 2026-11-01\nTOTAL AMOUNT EUR 48",
+                'Total amount is specified on the invoice.', ['external_number' => null, 'issue_date' => '2026-11-01', 'total' => 48.0, 'currency' => 'EUR']],
+            'supported gross currency followed by unreadable text' => [$dated."\nAmount due 48 EUR\nTOTAL AMOUNT EUR unreadable",
+                'Terms', ['issue_date' => '2026-11-01', 'supplier_name' => 'Carrier Ltd.', 'total' => null, 'currency' => null]],
+            'tax qualifying a gross label is separate from the payable total' => [$dated."\nAmount due 48 EUR\nTOTAL AMOUNT VAT EUR unreadable",
+                'Terms', ['total' => 48.0, 'currency' => 'EUR']],
             'unreadable gross on an unnumbered page requires review' => [$dated."\nAmount due 48 EUR", "Summary\nTOTAL AMOUNT: EUR 48.xx",
                 ['total' => null, 'currency' => null]],
             'gross mentioned in neutral terms preserves the payable total' => [$dated."\nAmount due 48 EUR", "Terms\nCheck the total amount: see invoice.",
@@ -473,6 +481,18 @@ class BusinessExpensePdfTextImportTest extends TestCase
             $draft = (new BusinessExpensePdfTextImportService)->extractFromText($text);
             $this->assertArrayNotHasKey('total', $draft);
         }
+    }
+
+    #[Test]
+    public function a_single_page_with_an_unreadable_total_only_supplies_header_fields(): void
+    {
+        $draft = (new BusinessExpensePdfTextImportService)->extractFromText(
+            "Invoice no.: I-01\nInvoice date: 2026-11-01\nTOTAL AMOUNT EUR 48\nTOTAL AMOUNT: EUR 48.xx"
+        );
+        $this->assertSame('I-01', $draft['external_number']);
+        $this->assertSame('2026-11-01', $draft['issue_date']);
+        $this->assertArrayNotHasKey('total', $draft);
+        $this->assertArrayNotHasKey('currency', $draft);
     }
 
     /** @return array<string, array{string, ?string}> */
