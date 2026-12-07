@@ -626,10 +626,21 @@ class BusinessExpensePdfTextImportTest extends TestCase
     }
 
     #[Test]
+    public function an_empty_inline_payable_field_with_a_colon_withholds_payment_fields(): void
+    {
+        $draft = (new BusinessExpensePdfTextImportService)->extractFromText(
+            "Invoice no.: I-01\nTotal amount EUR 48\nSummary: Amount due:"
+        );
+        $this->assertSame('I-01', $draft['external_number']);
+        $this->assertArrayNotHasKey('total', $draft);
+        $this->assertArrayNotHasKey('currency', $draft);
+    }
+
+    #[Test]
     public function qualified_total_amount_labels_preserve_the_payable_amount(): void
     {
         $mapper = new BusinessExpensePdfTextImportService;
-        foreach (['TOTAL AMOUNT 12.00 EUR', 'TOTAL AMOUNT DUE EUR 12.00', 'Summary: Amount due EUR 12.00', "TOTAL AMOUNT VAT 2.00 EUR\nAmount due EUR 12.00"] as $summary) {
+        foreach (['TOTAL AMOUNT 12.00 EUR', 'TOTAL AMOUNT DUE EUR 12.00', 'Summary: Amount due EUR 12.00', "Summary: Amount due:\nEUR 12.00", "TOTAL AMOUNT VAT 2.00 EUR\nAmount due EUR 12.00"] as $summary) {
             $draft = $mapper->extractFromText("VAT Invoice Number: VAT-0042\n".$summary);
             $this->assertSame(12.0, $draft['total'] ?? null, $summary);
             $this->assertSame('EUR', $draft['currency'] ?? null, $summary);
