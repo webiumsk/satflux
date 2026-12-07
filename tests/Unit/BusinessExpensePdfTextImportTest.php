@@ -615,10 +615,21 @@ class BusinessExpensePdfTextImportTest extends TestCase
     }
 
     #[Test]
+    public function terms_referring_to_the_amount_due_preserve_the_payable_amount(): void
+    {
+        $mapper = new BusinessExpensePdfTextImportService;
+        foreach (['Terms: see amount due', "Terms: see amount due\nPayment by transfer."] as $terms) {
+            $draft = $mapper->extractFromText("Invoice no.: I-01\nAmount due: EUR 48\n".$terms);
+            $this->assertSame(48.0, $draft['total'] ?? null);
+            $this->assertSame('EUR', $draft['currency'] ?? null);
+        }
+    }
+
+    #[Test]
     public function qualified_total_amount_labels_preserve_the_payable_amount(): void
     {
         $mapper = new BusinessExpensePdfTextImportService;
-        foreach (['TOTAL AMOUNT 12.00 EUR', 'TOTAL AMOUNT DUE EUR 12.00', "TOTAL AMOUNT VAT 2.00 EUR\nAmount due EUR 12.00"] as $summary) {
+        foreach (['TOTAL AMOUNT 12.00 EUR', 'TOTAL AMOUNT DUE EUR 12.00', 'Summary: Amount due EUR 12.00', "TOTAL AMOUNT VAT 2.00 EUR\nAmount due EUR 12.00"] as $summary) {
             $draft = $mapper->extractFromText("VAT Invoice Number: VAT-0042\n".$summary);
             $this->assertSame(12.0, $draft['total'] ?? null, $summary);
             $this->assertSame('EUR', $draft['currency'] ?? null, $summary);

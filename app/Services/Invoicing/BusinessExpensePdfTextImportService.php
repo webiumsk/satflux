@@ -52,9 +52,13 @@ class BusinessExpensePdfTextImportService
 
     private const CURRENCIES = 'EUR|USD|GBP|CZK|CHF|PLN|HUF|SEK|NOK|DKK';
 
-    private const TOTAL_LABELS = 'celkom\h+k\h+[úu]hrade|celkem\h+k\h+[úu]hrad[ěe]|celkov[áa]\h+suma|amount\h+due|total\h+due|grand\h+total|invoice\h+total';
+    private const TOTAL_LABELS = 'celkom\h+k\h+[úu]hrade|celkem\h+k\h+[úu]hrad[ěe]|celkov[áa]\h+suma|(?:total\h+)?amount\h+due|total\h+due|grand\h+total|invoice\h+total';
 
     private const MONEY_START = '[+\-\d\p{Sc}]|(?-i:(?!(?:AMOUNT|DUE|TAX|VAT|GST|DPH|IVA|TVA)\b)[A-Z]{3})\h*(?:[+\-\d\p{Sc}]|(?-i:[A-Z]{3})\h*[+\-\d])';
+
+    // A payable label starts a row or cell. Inside a row, require an explicit value.
+    private const PAYABLE_FIELD = '(?:(?m:^|(?<=\t))[ ]*(?:'.self::TOTAL_LABELS.')'
+        .'|(?:'.self::TOTAL_LABELS.')(?=\h*(?::\h*\S|(?-i:'.self::CURRENCIES.')\b|'.self::MONEY_START.')))';
 
     private const PRINTED_TOTAL_LABEL = 'total(?=\h*+(?::\h*+)?(?:\n\h*+)?(?:'.self::MONEY_START.'))';
 
@@ -210,7 +214,7 @@ class BusinessExpensePdfTextImportService
             }
         }
 
-        $payableValues = $this->values($summary['payment'], self::TOTAL_LABELS);
+        $payableValues = $this->values($summary['payment'], self::PAYABLE_FIELD);
         $grossValues = $this->values($summary['payment'], self::GROSS_LABEL, true);
         $amount = $this->unique($payableValues ?: $grossValues, $this->amount(...));
         $declared = $this->values($summary['payment'], self::CURRENCY_LABELS, true);
@@ -236,7 +240,7 @@ class BusinessExpensePdfTextImportService
                 $pageTotals = array_merge($grossByPage[$index], $this->values($page, self::PRINTED_TOTAL_LABEL, true));
                 if ($allGross !== []) {
                     // A gross total must agree with the balance on every identified invoice page.
-                    array_push($pageTotals, ...$this->values($page, self::TOTAL_LABELS));
+                    array_push($pageTotals, ...$this->values($page, self::PAYABLE_FIELD));
                 }
                 if ($pageTotals === []) {
                     continue;
@@ -329,7 +333,7 @@ class BusinessExpensePdfTextImportService
     private function hasUnreadableTotal(string $text): bool
     {
         $totals = array_merge(
-            $this->values($text, self::TOTAL_LABELS, includeEmpty: true),
+            $this->values($text, self::PAYABLE_FIELD, includeEmpty: true),
             $this->values($text, self::GROSS_LABEL, lineOnly: true, includeEmpty: true),
         );
         foreach ($totals as $value) {
@@ -420,7 +424,7 @@ class BusinessExpensePdfTextImportService
         if ($number === null) {
             if ($numbered === []) {
                 $invoicePages = array_filter($pages, fn (string $page): bool => $this->documentType($page) !== null
-                    || $this->values($page, self::TOTAL_LABELS.'|'.self::ISSUE_DATE_LABELS.'|'.self::DUE_DATE_LABELS.'|'.self::DELIVERY_DATE_LABELS) !== []
+                    || $this->values($page, self::PAYABLE_FIELD.'|'.self::ISSUE_DATE_LABELS.'|'.self::DUE_DATE_LABELS.'|'.self::DELIVERY_DATE_LABELS) !== []
                     || $this->sellerKeys($page) !== [] || $this->accountKeys($page) !== []);
                 if (count($invoicePages) === 1) {
                     $page = reset($invoicePages);
@@ -473,7 +477,7 @@ class BusinessExpensePdfTextImportService
         $partialTotals = [];
         $partialCurrencies = [];
         foreach ($pages as $index => $page) {
-            $totals = $this->values($page, self::TOTAL_LABELS);
+            $totals = $this->values($page, self::PAYABLE_FIELD);
             $gross = $this->values($page, self::GROSS_LABEL, true);
             if ($partial && ($totals !== [] || $gross !== [])) {
                 $pageTotals = array_merge($totals, $gross);
