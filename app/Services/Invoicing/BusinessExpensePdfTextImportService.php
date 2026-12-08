@@ -242,7 +242,9 @@ class BusinessExpensePdfTextImportService
                     // A gross total must agree with the balance on every identified invoice page.
                     array_push($pageTotals, ...$this->values($page, self::PAYABLE_FIELD));
                 }
-                if ($pageTotals === []) {
+                // The header is first. Compare its gross total with declarations on identified continuations.
+                $comparesHeaderGross = $index > 0 && $grossByPage[0] !== [];
+                if ($pageTotals === [] && ! $comparesHeaderGross) {
                     continue;
                 }
                 array_push($printedTotals, ...$pageTotals);
