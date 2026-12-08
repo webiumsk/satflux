@@ -1,5 +1,9 @@
 # Development decision log
 
+## Manual expense matching by exact amount - 2026-12-08
+
+The owner reported that a card payment could not be assigned to its existing expense: card movements carry no variable symbol or document reference, so the 2026-11-05 strong-reference requirement left the manual dialog empty. Explicit manual confirmation now accepts any unpaid, unlinked expense with the exact full amount and currency. Reference-backed candidates rank first and amount-only ones are labelled as weaker evidence. Automatic bank-email matching keeps requiring a strong reference, and movement eligibility, ownership, revalidation and claim snapshots are unchanged. Local-first devices running an older bundle show such a link as a conflict until they reload.
+
 ## VAT invoice expense import - 2026-12-06
 
 Accept a compressed empty PDF stream only when bounded zlib decoding verifies it for the expense importer. A currency printed on the gross total can resolve mixed currencies in item or exchange-rate rows. Validate the gross total against explicit declarations and payable amounts on identified invoice pages before prefilling it.

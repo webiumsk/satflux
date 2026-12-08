@@ -16,8 +16,11 @@ is preserved. Only the owned Satflux repository is modified.
 
 - Preserve the existing automatic bank-email reconciliation and origin safety gates.
 - Suggest existing expenses only for eligible outgoing transactions with an exact
-  positive full amount, explicit equal currency and a strong variable-symbol or
-  document-reference match. An unverified email direction remains ineligible.
+  positive full amount and explicit equal currency. A strong variable-symbol or
+  document-reference match ranks first; since 2026-12-08 the remaining exact-amount
+  candidates are offered with the weaker `amount` reason for explicit confirmation
+  only (card payments carry no symbol). Automatic matching still requires a strong
+  reference. An unverified email direction remains ineligible.
 - Require explicit confirmation. Revalidate current transaction, expense, company,
   owner and links before writes. Reject conflicting or stale links; retrying the
   same successful association is idempotent.
@@ -47,7 +50,9 @@ API contracts, under `/api/invoicing/companies/{company}`:
 
 Expense candidate fields: `id`, `internal_number`, `external_number`, `title`,
 `total`, `currency`, `issue_date`, `status`; payment candidates also expose
-`variable_symbol`. Payment reasons: `variable_symbol`, `payment_reference`.
+`variable_symbol` and `supplier_name`. Payment reasons: `variable_symbol`,
+`payment_reference`, `amount` (manual confirmation only), ordered by reason
+strength, then issue-date distance from the booking date.
 Duplicate reasons: `external_number`, `title_date_amount`. Bound and deterministically
 order candidate results. Existing unmatch endpoint retains link-only semantics.
 

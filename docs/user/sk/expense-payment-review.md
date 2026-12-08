@@ -2,7 +2,7 @@
 title: Kontrola úhrad a duplicitných nákladov
 category: invoicing
 order: 13
-updated: 2026-11-05
+updated: 2026-12-08
 ---
 
 # Kontrola úhrad a duplicitných nákladov
@@ -10,11 +10,16 @@ updated: 2026-11-05
 ## Priradenie platby k existujúcemu nákladu
 
 V **Platbách** vašej firmy zvoľte párovanie nákladu pri nespárovanom odchádzajúcom
-pohybe. Skontrolujte navrhnutý náklad a potvrďte priradenie. Musí sa zhodovať celá
-kladná suma, mena a variabilný symbol alebo jednoznačná referencia dokladu.
-Čiastočné úhrady, preplatky a e-mailové pohyby s neovereným smerom platby nie sú
-vhodné na toto párovanie. Ak vyhovuje viac nákladov, po kontrole dokladov vyberte
-správny záznam.
+pohybe. Skontrolujte navrhnutý náklad a potvrďte priradenie. Ponúkajú sa neuhradené
+náklady s rovnakou celou kladnou sumou a menou. Náklady, pri ktorých sa zhoduje aj
+variabilný symbol alebo referencia dokladu, sú uvedené ako prvé. Ostatné sú
+označené ako zhoda len podľa sumy a zoradené od dátumu najbližšieho k platbe - takto
+sa priraďuje platba kartou bez variabilného symbolu. Pred potvrdením takého návrhu
+skontrolujte dodávateľa a dátum. Čiastočné úhrady, preplatky a e-mailové pohyby
+s neovereným smerom platby nie sú vhodné na toto párovanie.
+
+Prejdením myšou, zameraním z klávesnice alebo ťuknutím na text protistrany pri pohybe
+zobrazíte celý popis platby, účet protistrany a variabilný symbol.
 
 Potvrdenie označí existujúci náklad ako uhradený s dátumom bankového pohybu; nový
 náklad nevytvorí. Zastarané alebo konfliktné priradenie sa odmietne. Pred ďalším

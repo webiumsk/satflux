@@ -2,7 +2,7 @@
 title: Review expense payments and duplicates
 category: invoicing
 order: 13
-updated: 2026-11-05
+updated: 2026-12-08
 ---
 
 # Review expense payments and duplicates
@@ -11,10 +11,15 @@ updated: 2026-11-05
 
 In your company's **Payments**, choose the expense matching action on an unmatched
 outgoing movement. Review the suggested expense and confirm the association.
-Candidates must match the full positive amount, currency and a strong variable
-symbol or document reference. Partial payments, overpayments and unverified email
-payment directions are not eligible. If several expenses match, choose the correct
-one after checking the documents.
+Candidates are unpaid expenses with the same full positive amount and currency.
+Those that also share the variable symbol or document reference are listed first.
+The rest are marked as matching by amount only, nearest to the payment date first -
+this is how a card payment without a variable symbol is matched. Check the supplier
+and date before confirming such a candidate. Partial payments, overpayments and
+unverified email payment directions are not eligible.
+
+Hover over, focus or tap the counterparty text of a movement to read its full
+payment description, counterparty account and variable symbol.
 
 Confirmation marks the existing expense paid using the bank booking date; it does
 not create another expense. A stale or conflicting association is rejected. Refresh

@@ -9,9 +9,17 @@ import type { ExpenseReconciliationScope } from "./expenseReconciliation";
 import type { InvoicingLocalSchema } from "./schema";
 
 export type BankExpenseMatchSuggestion = {
-    expense: ExpenseCandidate;
-    reason: "variable_symbol" | "payment_reference";
+    expense: ExpenseCandidate & { supplier_name?: string | null };
+    /** `amount` is the weakest evidence: exact cents and currency only, valid solely for explicit confirmation. */
+    reason: "variable_symbol" | "payment_reference" | "amount";
 };
+
+/** Whole days between an expense issue date and the bank booking date; unknown dates sort last. */
+function issueDateDistance(issueDate: string | null, bookedAt: string | null): number {
+    const issued = Date.parse(`${issueDate?.slice(0, 10)}T00:00:00Z`);
+    const booked = Date.parse(`${bankPaymentBookingDate(bookedAt)}T00:00:00Z`);
+    return Number.isNaN(issued) || Number.isNaN(booked) ? Number.MAX_SAFE_INTEGER : Math.abs(issued - booked) / 86_400_000;
+}
 
 /** A user confirmation cannot promote unverified direction or an account balance into payment evidence. */
 function eligibleMovement(transaction: EvoluBankTransactionRow, ctx: BankPaymentContext): boolean {
@@ -24,7 +32,10 @@ function eligibleMovement(transaction: EvoluBankTransactionRow, ctx: BankPayment
             && bankPaymentBookingDate(transaction.bookedAt));
 }
 
-/** Candidate reads are advisory; the same checks run again under the origin writer gate on confirmation. */
+/**
+ * Candidate reads are advisory; the same checks run again under the origin writer gate on confirmation.
+ * Reference-backed candidates come first, then amount-only ones nearest to the booking date.
+ */
 export function bankExpenseMatchSuggestions(
     transaction: EvoluBankTransactionRow, ctx: BankPaymentContext, ownerId: string, limit = 20,
 ): BankExpenseMatchSuggestion[] {
@@ -36,11 +47,13 @@ export function bankExpenseMatchSuggestions(
         && !ctx.transactions.some((row) => row.businessExpenseId === expense.id)
         && positiveBankAmount(expense.total) === positiveBankAmount(transaction.amount)
         && bankPaymentCurrency(expense.currency) === bankPaymentCurrency(transaction.currency))
-        .flatMap((expense) => {
-            const reason = bankExpenseClaimReason(transaction, expense);
-            return reason ? [{ expense: expenseCandidate(expense), reason }] : [];
-        })
-        .sort((a, b) => a.expense.internal_number.localeCompare(b.expense.internal_number)
+        .map((expense): BankExpenseMatchSuggestion => ({
+            expense: { ...expenseCandidate(expense), supplier_name: expense.supplierName ?? null },
+            reason: bankExpenseClaimReason(transaction, expense) ?? "amount",
+        }))
+        .sort((a, b) => Number(a.reason === "amount") - Number(b.reason === "amount")
+            || issueDateDistance(a.expense.issue_date, transaction.bookedAt) - issueDateDistance(b.expense.issue_date, transaction.bookedAt)
+            || a.expense.internal_number.localeCompare(b.expense.internal_number)
             || a.expense.id.localeCompare(b.expense.id))
         .slice(0, limit);
 }
@@ -75,7 +88,9 @@ export async function matchBankExpenseInReconciliation(
         }
         return;
     }
-    if (!bankExpenseMatchSuggestions(transaction, scope.context, ownerId, Number.MAX_SAFE_INTEGER).some((row) => row.expense.id === expense.id)) {
+    // Amount-only candidates exist for explicit confirmation; the automatic path keeps requiring a reference hint.
+    if (!bankExpenseMatchSuggestions(transaction, scope.context, ownerId, Number.MAX_SAFE_INTEGER)
+        .some((row) => row.expense.id === expense.id && (mode === "manual" || row.reason !== "amount"))) {
         throw new Error("bank_expense_match_ineligible");
     }
     const claimJson = createBankExpenseClaim(transaction, expense, mode);

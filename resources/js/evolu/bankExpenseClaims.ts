@@ -109,7 +109,11 @@ export function bankExpenseClaimReason(transaction: EvoluBankTransactionRow, exp
     return reference && expense.externalNumber?.trim() === reference ? "payment_reference" : null;
 }
 
-/** A new payment association needs verified outgoing movement, exact cents/currency and full hints. */
+/**
+ * A new payment association needs verified outgoing movement and exact cents/currency.
+ * Automatic matching also needs a strong reference hint; an explicit manual confirmation does not,
+ * because card payments carry no variable symbol or document reference to compare.
+ */
 export function bankExpenseEvidenceMatches(transaction: EvoluBankTransactionRow, expense: EvoluExpenseRow, mode: BankExpenseClaim["mode"] = "manual"): boolean {
     const owner = Reflect.get(transaction, "ownerId");
     const amount = positiveBankAmount(transaction.amount);
@@ -126,7 +130,7 @@ export function bankExpenseEvidenceMatches(transaction: EvoluBankTransactionRow,
         && ![transaction.reference, transaction.counterpartyName].some((text) => text && /stav na (?:ucte|účte)/i.test(text))
         && Boolean(amount && currency && amount === positiveBankAmount(expense.total)
             && currency === bankPaymentCurrency(expense.currency) && bankPaymentBookingDate(transaction.bookedAt)
-            && bankExpenseClaimReason(transaction, expense))
+            && (mode === "manual" || bankExpenseClaimReason(transaction, expense)))
         && ["recorded", "paid"].includes(expense.status) && !expense.cancelledAt;
 }
 

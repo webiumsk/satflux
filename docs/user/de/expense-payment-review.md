@@ -2,7 +2,7 @@
 title: Ausgabenzahlungen und mögliche Duplikate prüfen
 category: invoicing
 order: 13
-updated: 2026-11-05
+updated: 2026-12-08
 ---
 
 # Ausgabenzahlungen und mögliche Duplikate prüfen
@@ -11,11 +11,18 @@ updated: 2026-11-05
 
 Wählen Sie unter **Zahlungen** Ihres Unternehmens bei einer noch nicht zugeordneten
 ausgehenden Bewegung den Ausgabenabgleich. Prüfen Sie die vorgeschlagene Ausgabe
-und bestätigen Sie die Zuordnung. Der vollständige positive Betrag, die Währung
-und ein variables Symbol oder eine eindeutige Belegreferenz müssen übereinstimmen.
-Teilzahlungen, Überzahlungen und E-Mails ohne verifizierte Zahlungsrichtung sind
-nicht geeignet. Prüfen Sie bei mehreren Treffern die Belege und wählen Sie den
-richtigen Eintrag.
+und bestätigen Sie die Zuordnung. Angeboten werden unbezahlte Ausgaben mit
+demselben vollständigen positiven Betrag und derselben Währung. Ausgaben, bei denen
+auch das variable Symbol oder die Belegreferenz übereinstimmt, stehen zuerst. Die
+übrigen sind als Übereinstimmung nur nach Betrag gekennzeichnet und nach der Nähe
+zum Zahlungsdatum sortiert - so wird eine Kartenzahlung ohne variables Symbol
+zugeordnet. Prüfen Sie bei einem solchen Vorschlag vor der Bestätigung Lieferant
+und Datum. Teilzahlungen, Überzahlungen und E-Mails ohne verifizierte
+Zahlungsrichtung sind nicht geeignet.
+
+Fahren Sie mit der Maus über den Text der Gegenpartei einer Bewegung, fokussieren
+Sie ihn per Tastatur oder tippen Sie darauf, um die vollständige
+Zahlungsbeschreibung, das Konto der Gegenpartei und das variable Symbol zu sehen.
 
 Die Bestätigung markiert die bestehende Ausgabe mit dem Bankbuchungsdatum als
 bezahlt; sie erstellt keine neue Ausgabe. Veraltete oder widersprüchliche

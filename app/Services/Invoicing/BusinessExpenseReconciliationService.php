@@ -31,21 +31,42 @@ class BusinessExpenseReconciliationService
             return [];
         }
 
+        // Reference-backed candidates come first; amount-only ones need the user's explicit confirmation.
+        $booked = $this->dayNumber($transaction->getRawOriginal('booked_at'));
         $suggestions = [];
+        $counts = [0, 0];
         foreach ($this->candidateQuery($transaction, $amount, $currency)->cursor() as $expense) {
-            $reason = $this->matchReason($transaction, $expense);
-            if ($reason !== null) {
-                $suggestions[] = ['expense' => $this->expensePayload($expense), 'reason' => $reason];
-                if (count($suggestions) === 20) {
+            $reason = $this->matchReason($transaction, $expense) ?? 'amount';
+            $rank = $reason === 'amount' ? 1 : 0;
+            // Retain a bounded amount-only pool without ever dropping a reference-backed candidate.
+            if (++$counts[$rank] > ($rank === 1 ? 200 : 20)) {
+                if ($rank === 0) {
                     break;
                 }
-            }
-        }
 
-        return $suggestions;
+                continue;
+            }
+            $issued = $this->dayNumber($expense->getRawOriginal('issue_date'));
+            $suggestions[] = [
+                'expense' => $this->expensePayload($expense) + ['supplier_name' => $expense->supplier_name],
+                'reason' => $reason,
+                'rank' => $rank,
+                'distance' => $booked === null || $issued === null ? PHP_INT_MAX : abs($issued - $booked),
+            ];
+        }
+        usort($suggestions, fn (array $a, array $b): int => [$a['rank'], $a['distance'], $a['expense']['internal_number'], $a['expense']['id']]
+            <=> [$b['rank'], $b['distance'], $b['expense']['internal_number'], $b['expense']['id']]);
+
+        return array_map(
+            fn (array $row): array => ['expense' => $row['expense'], 'reason' => $row['reason']],
+            array_slice($suggestions, 0, 20),
+        );
     }
 
-    /** Confirm one still-valid suggestion after reloading both records under locks. */
+    /**
+     * Confirm one still-valid suggestion after reloading both records under locks.
+     * The user's explicit choice replaces the reference hint; exact amount, currency and movement evidence stay required.
+     */
     public function match(Company $company, BankTransaction $transaction, string $expenseId, ?int $userId): BusinessExpense
     {
         $this->assertServerCompany($company);
@@ -67,7 +88,6 @@ class BusinessExpenseReconciliationService
                 || $amount === null || $currency === null
                 || $this->positiveCents($expense->getRawOriginal('total')) !== $amount
                 || $this->currency($expense->getRawOriginal('currency')) !== $currency
-                || $this->matchReason($locked, $expense) === null
                 || $expense->getRawOriginal('status') === BusinessExpenseStatus::Cancelled->value
                 || $expense->getRawOriginal('cancelled_at') !== null
                 || BankTransaction::on($connectionName)->where('business_expense_id', $expense->id)
@@ -108,6 +128,7 @@ class BusinessExpenseReconciliationService
                     'company_id' => $company->id,
                     'business_expense_id' => $expense->id,
                     'match_type' => 'manual',
+                    'match_reason' => $this->matchReason($locked, $expense) ?? 'amount',
                 ],
             ]);
             AuditLog::on($connectionName)->create([
@@ -336,6 +357,17 @@ class BusinessExpenseReconciliationService
         return checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])
             && (! isset($parts[4]) || ((int) $parts[4] <= 23 && (int) $parts[5] <= 59 && (int) $parts[6] <= 59))
             && (! isset($parts[8]) || ((int) $parts[8] <= 23 && (int) $parts[9] <= 59));
+    }
+
+    /** Calendar day index of a persisted date or timestamp; null when it is not a real date. */
+    private function dayNumber(mixed $value): ?int
+    {
+        if (! is_string($value) || ! preg_match('/\A(\d{4})-(\d{2})-(\d{2})/', $value, $parts)
+            || ! checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])) {
+            return null;
+        }
+
+        return intdiv(gmmktime(0, 0, 0, (int) $parts[2], (int) $parts[3], (int) $parts[1]), 86400);
     }
 
     /** Match the existing bank-email matcher's strict VS precedence and complete-reference fallback. */

@@ -12,6 +12,7 @@ vi.mock('@/evolu/ownerScope', () => ({ resolveMutationOwner: () => undefined }))
 import ExpenseDuplicateWarning from '@/components/invoicing/ExpenseDuplicateWarning.vue';
 import BankExpenseMatchModal from '@/components/invoicing/BankExpenseMatchModal.vue';
 import ExpenseShowSidebar from '@/components/invoicing/ExpenseShowSidebar.vue';
+import BankTransactionDetails from '@/components/invoicing/BankTransactionDetails.vue';
 
 const draft = { external_number: 'INV-001', title: 'Hosting', issue_date: '2026-11-05', total: '19.00', currency: 'EUR' };
 const expense = { id: 'expense-a', companyId: 'company-a', ownerId: 'owner-a', internalNumber: 'EXP001', externalNumber: 'INV-001',
@@ -91,5 +92,52 @@ describe('expense review components', () => {
     await wrapper.find('[role="dialog"]').trigger('keydown', { key: 'Escape' });
     expect(wrapper.emitted('close')).toBeUndefined();
     expect(wrapper.findAll('button').every((button) => button.attributes('disabled') !== undefined)).toBe(true);
+  });
+  it('labels an amount-only card-payment candidate as weaker evidence and shows what identifies it', async () => {
+    const reference = 'Card transaction of 19.00 EUR issued by Synthetic Cloud example.test';
+    wrapper = mount(BankExpenseMatchModal, { props: {
+      transaction: { id: 'tx-a', amount: '19.00', currency: 'EUR', booked_at: '2026-11-05T12:00:00Z', reference } as BankTxApiRow,
+      suggestions: [{ expense: { ...suggestion.expense, supplier_name: 'Synthetic Cloud' }, reason: 'amount' } as never],
+      loading: false, saving: false, error: '',
+    }, global: global(), attachTo: document.body });
+    await flushPromises();
+    expect(wrapper.text()).toContain(reference);
+    expect(wrapper.text()).toContain('Synthetic Cloud');
+    expect(wrapper.text()).toContain(en.invoicing.bank_expense_reason_amount);
+    expect(wrapper.text()).not.toContain(en.invoicing.bank_no_expense_suggestions);
+    await wrapper.find('button').trigger('click');
+    expect(wrapper.emitted('confirm')).toEqual([['expense-a']]);
+  });
+  it('reveals the full bank movement text on hover or focus and hides it again', async () => {
+    const reference = 'Card transaction of 180.00 EUR issued by Synthetic Cloud example.test';
+    wrapper = mount(BankTransactionDetails, { props: {
+      transaction: { id: 'tx-a', amount: '180.00', currency: 'EUR', reference, counterparty_iban: 'SK0000000000000000000000' } as BankTxApiRow,
+      label: 'Card transaction of 180.00 EUR issued by ...', summary: '-180.00 EUR · 06.12.2026',
+    }, global: global(), attachTo: document.body });
+    const tooltip = () => document.body.querySelector('[role="tooltip"]');
+    expect(tooltip()).toBeNull();
+    await wrapper.trigger('mouseenter');
+    expect(tooltip()?.textContent).toContain(reference);
+    expect(tooltip()?.textContent).toContain('SK0000000000000000000000');
+    expect(tooltip()?.textContent).toContain('-180.00 EUR · 06.12.2026');
+    expect(wrapper.find('button').attributes('aria-describedby')).toBe(tooltip()?.id);
+    await wrapper.trigger('mouseleave');
+    await vi.advanceTimersByTimeAsync(200);
+    expect(tooltip()).toBeNull();
+    await wrapper.find('button').trigger('focus');
+    expect(tooltip()).not.toBeNull();
+    await wrapper.find('button').trigger('keydown', { key: 'Escape' });
+    expect(tooltip()).toBeNull();
+    await wrapper.find('button').trigger('click');
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await flushPromises();
+    expect(tooltip()).toBeNull();
+  });
+  it('renders plain text when a movement has nothing more to show', () => {
+    wrapper = mount(BankTransactionDetails, { props: {
+      transaction: { id: 'tx-a', amount: '100.00', currency: 'EUR' } as BankTxApiRow, label: '-', summary: '-100.00 EUR',
+    }, global: global() });
+    expect(wrapper.find('button').exists()).toBe(false);
+    expect(wrapper.text()).toBe('-');
   });
 });

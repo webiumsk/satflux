@@ -1,4 +1,4 @@
-import { effectiveExpensePayment } from '@/evolu/bankExpenseClaims';
+import { createBankExpenseClaim, effectiveExpensePayment } from '@/evolu/bankExpenseClaims';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Evolu } from '@evolu/common/local-first';
 import type { BankPaymentContext } from '@/evolu/bankCrud';
@@ -65,7 +65,7 @@ describe('confirmed outgoing payment matching to an existing expense', () => {
   it.each([
     { amount: '18.99' }, { amount: '19oops' }, { amount: '1.9e1' }, { amount: '19.001' },
     { currency: null }, { currency: 'USD' }, { direction: 'credit' }, { direction: 'unknown' },
-    { variableSymbol: '123' }, { variableSymbol: 'invalid' }, { reference: 'Stav na účte' },
+    { reference: 'Stav na účte' },
     { matchStatus: 'ignored' }, { ownerId: 'other-owner' },
     { source: 'inbound_email', recordedDirectionEvidence: 'unverified' },
   ])('declines unsafe candidate %j and performs no financial mutation', async (patch) => {
@@ -86,7 +86,31 @@ describe('confirmed outgoing payment matching to an existing expense', () => {
     transaction.variableSymbol = '';
     expect(bankExpenseMatchSuggestions(ctx.transactions[0]!, ctx, 'app-owner')[0]?.reason).toBe('payment_reference');
     transaction.variableSymbol = '999';
-    expect(bankExpenseMatchSuggestions(ctx.transactions[0]!, ctx, 'app-owner')).toEqual([]);
+    expect(bankExpenseMatchSuggestions(ctx.transactions[0]!, ctx, 'app-owner').map((row) => row.reason)).toEqual(['amount']);
+  });
+  it.each([
+    { variableSymbol: '', reference: 'Card transaction of 19.00 EUR issued by Synthetic Cloud' },
+    { variableSymbol: '123' }, { variableSymbol: 'invalid' },
+  ])('offers an exact-amount expense without a reference hint %j for explicit confirmation only', async (patch) => {
+    const { transaction, expense, ctx, evolu } = fixture();
+    Object.assign(transaction, patch);
+    expect(bankExpenseMatchSuggestions(ctx.transactions[0]!, ctx, 'app-owner')).toMatchObject([
+      { reason: 'amount', expense: { id: 'expense-a', supplier_name: null } },
+    ]);
+    expect(() => createBankExpenseClaim(ctx.transactions[0]!, ctx.expenses[0]!, 'auto')).toThrow('bank_expense_match_ineligible');
+    await matchLocalBankTransactionToExpense(evolu, 'company-a', 'tx-a', 'expense-a');
+    expect(transaction).toMatchObject({ businessExpenseId: 'expense-a', matchStatus: 'matched' });
+    expect(expense).toMatchObject({ status: 'recorded', paidAt: null });
+    expect(effectiveExpensePayment(ctx.expenses[0]!, ctx.transactions)).toMatchObject({ status: 'paid', paidAt: '2026-11-05', bankMatchConflict: 0 });
+  });
+  it('lists reference-backed candidates first, then amount-only ones nearest to the booking date', () => {
+    const { ctx, expense } = fixture();
+    const other = (id: string, issueDate: string | null) => ({ ...expense, id, internalNumber: id, externalNumber: `OTHER-${id}`,
+      variableSymbol: null, issueDate, supplierName: 'Synthetic Cloud' }) as unknown as BankPaymentContext['expenses'][number];
+    ctx.expenses.unshift(other('far', '2026-09-01'), other('undated', null), other('near', '2026-11-03'));
+    expect(bankExpenseMatchSuggestions(ctx.transactions[0]!, ctx, 'app-owner').map((row) => [row.expense.id, row.reason])).toEqual([
+      ['expense-a', 'variable_symbol'], ['near', 'amount'], ['far', 'amount'], ['undated', 'amount'],
+    ]);
   });
   it('revalidates a changed expense after displaying suggestions', async () => {
     const { expense, ctx, evolu } = fixture();

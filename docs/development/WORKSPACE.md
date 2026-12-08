@@ -1,5 +1,12 @@
 # Local workspace
 
+## Manual expense matching and movement details - 2026-12-08
+
+The scoped worktree `storage/app/private/worktrees/bank-expense-match-details`
+holds `fix/bank-expense-match-details` over master `27348cf9`. It contains the
+exact-amount manual expense matching and the bank-movement detail popover.
+Changes and test evidence are local; the primary checkout has separate existing work.
+
 ## Invoice export and draft confirmation - 2026-11-30
 
 The scoped worktree `storage/app/private/worktrees/invoice-export-privacy`
