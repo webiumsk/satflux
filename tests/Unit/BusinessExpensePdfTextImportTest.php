@@ -615,6 +615,20 @@ class BusinessExpensePdfTextImportTest extends TestCase
     }
 
     #[Test]
+    public function a_dash_separated_payable_field_is_compared_with_the_gross_total(): void
+    {
+        $mapper = new BusinessExpensePdfTextImportService;
+        $header = "Invoice no.: I-01\nTOTAL AMOUNT EUR 48\n";
+        $draft = $mapper->extractFromText($header.'Payment summary - Amount due: EUR 28');
+        $this->assertArrayNotHasKey('total', $draft);
+        $this->assertTrue($draft['payment_review_required']);
+
+        $draft = $mapper->extractFromText("Invoice no.: I-01\nPayment summary \u{2013} Amount due: EUR 12.00");
+        $this->assertSame(12.0, $draft['total'] ?? null);
+        $this->assertSame('EUR', $draft['currency'] ?? null);
+    }
+
+    #[Test]
     public function terms_referring_to_the_amount_due_preserve_the_payable_amount(): void
     {
         $mapper = new BusinessExpensePdfTextImportService;
@@ -622,6 +636,7 @@ class BusinessExpensePdfTextImportTest extends TestCase
             'Terms: see amount due',
             "Terms: see amount due\nPayment by transfer.",
             'Terms: see amount due:',
+            'Terms - see amount due: EUR 28',
             "Terms: see amount due:\nPayment by transfer.",
         ] as $terms) {
             $draft = $mapper->extractFromText("Invoice no.: I-01\nAmount due: EUR 48\n".$terms);
