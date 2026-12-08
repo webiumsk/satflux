@@ -3,6 +3,7 @@ title: Export for your accountant
 category: accounting-exports
 order: 1
 meta_description: Hand your accountant a clean package of invoices and expenses.
+updated: 2026-12-08
 ---
 
 # Export for your accountant
@@ -11,13 +12,25 @@ When it is time to do the books, Satflux can package your documents for your acc
 
 ## Accountant package
 
-From your company, open **Accountant export** and choose the period. Satflux assembles a package that can include:
+From your company, open **Tools > Accountant export** and choose the period. Selection uses the issue date of documents in that company, including recorded expenses. It does not use the import or payment date. Satflux assembles an export that can include:
 
 - Issued documents (invoices, credit notes) and their PDFs
 - Recorded expenses
 - Structured data your accountant's software can import (for example ISDOC, and Pohoda XML where applicable)
 
-The package includes a structured file for the format you select, plus the human-readable PDFs when you choose to include them, so your accountant can import what their tool supports and read the rest.
+ISDOC and generated UBL files cover issued documents. Supported originals already attached to received expenses can be included separately. The attachment preview counts those received originals; generated issued PDFs and XML files are not part of that count.
+
+## Check the selection
+
+A zero received count means no expenses are eligible for the current export selection. Check the company, period and issue dates using the Expenses link; cancelled expenses are excluded. If a document is still only in the e-invoice inbox and not in Expenses, import it first.
+
+## Pohoda limitations
+
+Pohoda XML includes VAT breakdown for issued documents. Received expenses are exported as totals without a VAT breakdown; their original attachments may still contain detailed VAT information. Foreign-currency Pohoda entries use an exchange rate of 1, which needs checking during import.
+
+## Multiple ZIP parts
+
+Larger selections are split by document count or attachment size. Parts can cover the same date; they are not calendar-period partitions. The preview and download action show the number of ZIP parts. Allow multiple downloads if your browser asks, and hand every part to your accountant.
 
 ## Sharing directly
 

@@ -30,7 +30,7 @@
           <div class="mt-3 flex flex-wrap items-end gap-3">
             <label class="flex flex-col gap-1 text-xs invoicing-muted">
               <span>{{ t("invoicing.audit_export_period") }}</span>
-              <select v-model="periodPreset" class="invoicing-sf-input min-w-[180px]" data-testid="accountant-period">
+              <select v-model="periodPreset" class="invoicing-sf-input min-w-[180px]" data-testid="accountant-period" aria-describedby="accountant-period-help">
                 <option v-for="opt in periodOptions" :key="opt.value" :value="opt.value">
                   {{ t(opt.labelKey) }}
                 </option>
@@ -48,6 +48,7 @@
             </template>
             <p class="text-xs text-gray-500 self-center">{{ range.from }} - {{ range.to }}</p>
           </div>
+          <p id="accountant-period-help" class="mt-2 text-xs text-gray-500">{{ t("invoicing.accountant_export_period_hint") }}</p>
         </div>
 
         <div>
@@ -103,7 +104,10 @@
             data-testid="accountant-download"
             @click="download"
           >
-            {{ downloading ? t("invoicing.accountant_export_downloading") : t("invoicing.accountant_export_download") }}
+            {{ downloading ? t("invoicing.accountant_export_downloading")
+              : plan && plan.batches.length > 1
+                ? t("invoicing.accountant_export_download_parts", { count: plan.batches.length })
+                : t("invoicing.accountant_export_download") }}
           </button>
           <button v-if="downloading" type="button" class="invoicing-btn-secondary" @click="cancel">
             {{ t("common.cancel") }}
@@ -128,6 +132,12 @@
             <dt class="text-gray-500">{{ t("invoicing.accountant_export_preview_attachments") }}</dt>
             <dd class="text-right tabular-nums text-gray-900">{{ plan.attachments }} ({{ formatBytes(plan.attachmentBytes) }})</dd>
           </dl>
+          <div v-if="plan.expenses === 0" data-testid="accountant-no-expenses" class="mt-3 space-y-1 text-xs text-gray-600">
+            <p>{{ t("invoicing.accountant_export_no_expenses_hint") }}</p>
+            <RouterLink :to="{ name: 'invoicing-expenses', params: { companyId } }" class="inline-block text-indigo-700 underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+              {{ t("invoicing.accountant_export_open_expenses") }}
+            </RouterLink>
+          </div>
           <p v-if="plan.skippedAttachments > 0" class="mt-2 text-xs text-amber-700">
             {{ t("invoicing.accountant_export_preview_skipped", { count: plan.skippedAttachments }) }}
           </p>
