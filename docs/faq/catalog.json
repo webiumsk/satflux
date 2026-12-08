@@ -393,6 +393,9 @@
       "sources": [
         "docs/user/en/export-for-your-accountant.md",
         "docs/user/sk/export-for-your-accountant.md",
+        "docs/user/es/export-for-your-accountant.md",
+        "docs/user/de/export-for-your-accountant.md",
+        "docs/user/cs/export-for-your-accountant.md",
         "docs/user/en/share-with-accountant.md",
         "docs/user/sk/share-with-accountant.md",
         "docs/user/en/backup-and-recovery.md",

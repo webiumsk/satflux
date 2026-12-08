@@ -3,6 +3,7 @@ title: Export pre účtovníka
 category: accounting-exports
 order: 1
 meta_description: Odovzdajte účtovníkovi čistý balík faktúr a nákladov.
+updated: 2026-12-08
 ---
 
 # Export pre účtovníka
@@ -11,13 +12,25 @@ Keď príde čas na účtovníctvo, Satflux vie zabaliť vaše doklady pre účt
 
 ## Balík pre účtovníka
 
-Vo firme otvorte **Účtovnícky export** a zvoľte obdobie. Satflux zostaví balík, ktorý môže obsahovať:
+Vo firme otvorte **Nástroje > Export pre účtovníka** a zvoľte obdobie. Výber používa dátum vystavenia dokladov danej firmy vrátane zaznamenaných nákladov, nie dátum importu alebo úhrady. Satflux zostaví export, ktorý môže obsahovať:
 
 - Vystavené doklady (faktúry, dobropisy) a ich PDF
 - Zaznamenané náklady
 - Štruktúrované dáta, ktoré softvér účtovníka vie importovať (napríklad ISDOC a Pohoda XML, kde je to relevantné)
 
-Balík obsahuje štruktúrovaný súbor pre formát, ktorý zvolíte, a ľudsky čitateľné PDF, keď ich zahrniete, takže účtovník vie naimportovať, čo jeho nástroj podporuje, a zvyšok prečítať.
+ISDOC a generované UBL súbory sa týkajú vystavených dokladov. Podporované originály uložené pri prijatých nákladoch môžete zahrnúť samostatne. Náhľad príloh počíta tieto prijaté originály; generované PDF a XML vystavených dokladov do tohto počtu nepatria.
+
+## Kontrola výberu
+
+Nulový počet prijatých dokladov znamená, že aktuálnemu výberu exportu nezodpovedá žiadny vhodný náklad. Skontrolujte firmu, obdobie a cez odkaz na Náklady overte dátumy vystavenia; zrušené náklady sa nezahŕňajú. Ak je doklad ešte iba v schránke e-faktúr a nie v Nákladoch, najprv ho importujte.
+
+## Obmedzenia Pohody
+
+Pohoda XML obsahuje rozpis DPH vystavených dokladov. Prijaté náklady sa exportujú ako celkové sumy bez rozpisu DPH; ich pôvodné prílohy môžu podrobnú DPH obsahovať. Pri dokladoch v cudzej mene export do Pohody používa kurz 1, ktorý treba pri importe overiť.
+
+## Viac častí ZIP
+
+Väčší výber sa rozdelí podľa počtu dokladov alebo veľkosti príloh. Časti môžu pokrývať rovnaký dátum; nejde o samostatné kalendárne obdobia. Náhľad aj tlačidlo stiahnutia ukazujú počet častí ZIP. Ak sa prehliadač opýta, povoľte viacnásobné sťahovanie a účtovníkovi odovzdajte všetky časti.
 
 ## Priame zdieľanie
 

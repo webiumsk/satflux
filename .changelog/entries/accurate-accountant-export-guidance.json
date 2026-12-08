@@ -1,0 +1,10 @@
+{
+  "id": "accurate-accountant-export-guidance",
+  "source": "https://github.com/webiumsk/satflux/pull/467",
+  "title": "Clearer guidance on the accountant export",
+  "body": "The accountant export screen now describes the export accurately. Pohoda XML includes a VAT breakdown for issued documents, while received expenses are exported as totals. Larger selections are split into several ZIP files by document count and attachment size, and the download button shows how many parts to hand over. The screen also explains that the selection uses the selected company and document issue dates, and links to Expenses when no received expenses match. The guide is now available in Czech, German and Spanish. Exported data and file formats are unchanged.",
+  "labels": [
+    "invoicing",
+    "fix"
+  ]
+}
