@@ -1,5 +1,9 @@
 # Development decision log
 
+## VAT invoice expense import - 2026-12-06
+
+Accept a compressed empty PDF stream only when bounded zlib decoding verifies it for the expense importer. A currency printed on the gross total can resolve mixed currencies in item or exchange-rate rows. Validate the gross total against explicit declarations and payable amounts on identified invoice pages before prefilling it.
+
 ## English text-PDF expense fields - 2026-12-06
 
 Recognize joined invoice identifiers only for the observed fixed identifier format and an explicit invoice-number label. Month-first dates must have a recognized English month and a valid calendar day. When a printed invoice total contradicts the outstanding balance, leave the draft amount for manual entry. Supplier identity still requires an explicit seller label.

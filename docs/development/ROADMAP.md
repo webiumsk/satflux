@@ -1,5 +1,9 @@
 # Development roadmap
 
+## VAT invoice expense import - 2026-12-06
+
+The VAT invoice import fix is verified locally. After deployment, check the prefilled EUR gross amount in the expense form for a VAT invoice with USD item prices.
+
 ## English text-PDF expense fields - 2026-12-06
 
 After deployment, verify the expense creation flow with a readable English invoice. Review the invoice number, issue date, due date, amount and currency before saving. The change ships with the Satflux backend.

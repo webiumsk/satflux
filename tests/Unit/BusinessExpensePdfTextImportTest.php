@@ -263,12 +263,46 @@ class BusinessExpensePdfTextImportTest extends TestCase
             'unmarked footer retains a conflicting number' => [$dated, 'Invoice no.: OTHER strana 2/2', ['external_number' => null]],
             'footer-only repeat keeps partial header seller' => [$invoice."\nTotal due: 11 EUR", 'Invoice no.: I-01 strana 2/2',
                 ['supplier_name' => 'Carrier Ltd.', 'title' => 'Carrier Ltd.', 'total' => 11.0]],
+            'partial header gross disagrees with unnumbered payable currency' => [$invoice."\nTOTAL AMOUNT EUR48.00",
+                "Supplier: Carrier Ltd.\nAmount due 48.00USD", ['total' => null, 'currency' => null]],
+            'partial header declaration disagrees with an unnumbered gross declaration' => [$invoice."\nCurrency: EUR\nAmount due 48",
+                "Supplier: Carrier Ltd.\nCurrency: USD\nTOTAL AMOUNT 48", ['total' => null, 'currency' => null]],
+            'partial header inferred currency conflicts with a marked total' => [$invoice."\nFee: EUR 1\nAmount due 48",
+                "Supplier: Carrier Ltd.\nTOTAL AMOUNT USD 48", ['total' => null, 'currency' => null]],
+            'partial header printed currency conflicts with a marked total' => [$invoice."\nAmount due 48\nTotal 48EUR\nFee: USD 1",
+                "Supplier: Carrier Ltd.\nAmount due 48 USD", ['total' => null, 'currency' => null]],
+            'partial header agrees with the unnumbered gross' => [$invoice."\nAmount due 48.00 €",
+                "Supplier: Carrier Ltd.\nTOTAL AMOUNT EUR 48", ['total' => 48.0, 'currency' => 'EUR']],
+            'partial header has only a currency and the unnumbered page has the gross' => [$invoice."\nCurrency: EUR",
+                "Supplier: Carrier Ltd.\nTOTAL AMOUNT EUR 48", ['total' => null, 'currency' => null]],
+            'partial header cannot borrow the currency of an agreeing total' => [$invoice."\nAmount due 48",
+                "Supplier: Carrier Ltd.\nTOTAL AMOUNT EUR 48", ['total' => 48.0, 'currency' => null]],
             'unrelated table cell following a number' => [$invoice, "Invoice no.: I-01\tTerms", ['external_number' => 'I-01']],
             'valid adjacent counter cell' => [$invoice, "Invoice no.: I-01\tstrana 2/2", ['external_number' => 'I-01']],
             'conflicting unnumbered invoice' => ["Invoice\nSupplier: Other Ltd.", $dated,
                 ['supplier_name' => null, 'title' => null]],
             'unnumbered dated page with a different seller' => [$dated, "Supplier: Other Ltd.\nInvoice date: 2026-11-02\nDue date: 2026-11-30",
                 ['supplier_name' => null, 'title' => null]],
+            'numberless gross fallback with a missing total on another page' => ["Invoice\nInvoice date: 2026-11-01\nTOTAL AMOUNT EUR 48",
+                "Summary\nTOTAL AMOUNT", ['external_number' => null, 'issue_date' => '2026-11-01', 'total' => null, 'currency' => null]],
+            'empty qualified payable label on another page' => [$dated."\nTOTAL AMOUNT EUR 48", "Summary\nTOTAL AMOUNT DUE",
+                ['issue_date' => '2026-11-01', 'total' => null, 'currency' => null]],
+            'missing payable value on another page' => [$dated."\nTOTAL AMOUNT EUR 48", "Summary\nAmount due",
+                ['issue_date' => '2026-11-01', 'total' => null, 'currency' => null]],
+            'split total value with neutral text on another page' => [$dated."\nTOTAL AMOUNT\nEUR 48", 'Terms and conditions',
+                ['issue_date' => '2026-11-01', 'total' => 48.0, 'currency' => 'EUR']],
+            'numberless gross fallback with an unreadable total on another page' => ["Invoice\nInvoice date: 2026-11-01\nTOTAL AMOUNT EUR 48",
+                'TOTAL AMOUNT: EUR 48.xx', ['external_number' => null, 'issue_date' => '2026-11-01', 'total' => null, 'currency' => null]],
+            'numberless gross fallback with neutral terms' => ["Invoice\nInvoice date: 2026-11-01\nTOTAL AMOUNT EUR 48",
+                'Total amount is specified on the invoice.', ['external_number' => null, 'issue_date' => '2026-11-01', 'total' => 48.0, 'currency' => 'EUR']],
+            'supported gross currency followed by unreadable text' => [$dated."\nAmount due 48 EUR\nTOTAL AMOUNT EUR unreadable",
+                'Terms', ['issue_date' => '2026-11-01', 'supplier_name' => 'Carrier Ltd.', 'total' => null, 'currency' => null]],
+            'tax qualifying a gross label is separate from the payable total' => [$dated."\nAmount due 48 EUR\nTOTAL AMOUNT VAT EUR unreadable",
+                'Terms', ['total' => 48.0, 'currency' => 'EUR']],
+            'unreadable gross on an unnumbered page requires review' => [$dated."\nAmount due 48 EUR", "Summary\nTOTAL AMOUNT: EUR 48.xx",
+                ['total' => null, 'currency' => null]],
+            'gross mentioned in neutral terms preserves the payable total' => [$dated."\nAmount due 48 EUR", "Terms\nCheck the total amount: see invoice.",
+                ['total' => 48.0, 'currency' => 'EUR']],
             'terms leave complete header intact' => [$dated, 'Terms and conditions', ['supplier_name' => 'Carrier Ltd.', 'title' => 'Carrier Ltd.']],
             'same-invoice payable continuation uses header currency' => [$dated."\nCurrency: USD", $invoice."\nTotal due: 11",
                 ['currency' => 'USD', 'total' => 11.0]],
@@ -302,6 +336,20 @@ class BusinessExpensePdfTextImportTest extends TestCase
                 $invoice."\nIBAN: SK6807200002891987426353", ['supplier_name' => 'Carrier Ltd.', 'supplier_iban' => 'SK6807200002891987426353']],
             'continuation disagrees with balance' => [$dated."\nAmount due 28 EUR", $invoice."\nTotal 48 EUR", ['total' => null]],
             'continuation agrees with balance' => [$dated."\nAmount due 48 EUR", $invoice."\nTotal 48 EUR", ['total' => 48.0]],
+            'currency-only continuation contradicts the header gross' => [$dated."\nTOTAL AMOUNT EUR 48", $invoice."\nCurrency: USD",
+                ['total' => null, 'currency' => null, 'payment_review_required' => true]],
+            'currency-only continuation agrees with the header gross' => [$dated."\nTOTAL AMOUNT EUR 48", $invoice."\nCurrency: EUR",
+                ['total' => 48.0, 'currency' => 'EUR']],
+            'unnumbered currency declaration cannot contradict the header gross' => [$dated."\nTOTAL AMOUNT EUR 48", "Supplier: Carrier Ltd.\nCurrency: USD",
+                ['total' => 48.0, 'currency' => 'EUR']],
+            'continuation gross total differs from balance' => [$dated."\nAmount due 28 EUR", $invoice."\nTOTAL AMOUNT\tEUR 48",
+                ['total' => null]],
+            'continuation gross total agrees with balance' => [$dated."\nAmount due 48", $invoice."\nTOTAL AMOUNT\tEUR 48",
+                ['total' => 48.0, 'currency' => 'EUR']],
+            'continuation gross currency differs from balance' => [$dated."\nAmount due 48 USD", $invoice."\nTOTAL AMOUNT\tEUR 48",
+                ['total' => null, 'currency' => null]],
+            'continuation payable contradicts both header totals' => [$dated."\nTOTAL AMOUNT EUR 48\nAmount due EUR 48",
+                $invoice."\nAmount due EUR 28", ['total' => null]],
             'unmarked continuation total contradicts the marked payable currency' => [$dated."\nAmount due 48 EUR", $invoice."\nCurrency: USD\nTotal 48",
                 ['total' => null, 'currency' => null]],
             'unknown currency on a compared total' => [$dated."\nAmount due 48 EUR", $invoice."\nCurrency: CAD\nTotal 48",
@@ -449,6 +497,18 @@ class BusinessExpensePdfTextImportTest extends TestCase
         }
     }
 
+    #[Test]
+    public function a_single_page_with_an_unreadable_total_only_supplies_header_fields(): void
+    {
+        $draft = (new BusinessExpensePdfTextImportService)->extractFromText(
+            "Invoice no.: I-01\nInvoice date: 2026-11-01\nTOTAL AMOUNT EUR 48\nTOTAL AMOUNT: EUR 48.xx"
+        );
+        $this->assertSame('I-01', $draft['external_number']);
+        $this->assertSame('2026-11-01', $draft['issue_date']);
+        $this->assertArrayNotHasKey('total', $draft);
+        $this->assertArrayNotHasKey('currency', $draft);
+    }
+
     /** @return array<string, array{string, ?string}> */
     public static function slashDates(): array
     {
@@ -538,6 +598,106 @@ class BusinessExpensePdfTextImportTest extends TestCase
             $draft = $mapper->extractFromText("Invoice no.: INV-008\n{$label} 8.00 EUR\nTotal EUR 48.00\nAmount due 48.00 EUR");
             $this->assertSame(48.0, $draft['total'] ?? null, $label);
         }
+    }
+
+    #[Test]
+    public function vat_invoice_totals_respect_currency_declarations_and_conflicting_balances(): void
+    {
+        $mapper = new BusinessExpensePdfTextImportService;
+        $text = "VAT Invoice Number: VAT-0042\nSynthetic service\tUSD 50.00\nTOTAL AMOUNT\tEUR 48.00";
+        $draft = $mapper->extractFromText($text."\nCurrency: EUR\nAmount due 48.00 EUR");
+        $this->assertSame(48.0, $draft['total'] ?? null);
+        $this->assertSame('EUR', $draft['currency'] ?? null);
+
+        $draft = $mapper->extractFromText($text."\nCurrency: USD");
+        $this->assertArrayNotHasKey('total', $draft);
+        $this->assertArrayNotHasKey('currency', $draft);
+        $draft = $mapper->extractFromText($text."\nAmount due 28.00 EUR");
+        $this->assertArrayNotHasKey('total', $draft);
+        $this->assertTrue($draft['payment_review_required']);
+        $draft = $mapper->extractFromText($text."\nAmount due 48.00 USD");
+        $this->assertArrayNotHasKey('total', $draft);
+        $this->assertArrayNotHasKey('currency', $draft);
+    }
+
+    #[Test]
+    public function a_dash_separated_payable_field_is_compared_with_the_gross_total(): void
+    {
+        $mapper = new BusinessExpensePdfTextImportService;
+        $header = "Invoice no.: I-01\nTOTAL AMOUNT EUR 48\n";
+        $draft = $mapper->extractFromText($header.'Payment summary - Amount due: EUR 28');
+        $this->assertArrayNotHasKey('total', $draft);
+        $this->assertTrue($draft['payment_review_required']);
+
+        $draft = $mapper->extractFromText("Invoice no.: I-01\nPayment summary \u{2013} Amount due: EUR 12.00");
+        $this->assertSame(12.0, $draft['total'] ?? null);
+        $this->assertSame('EUR', $draft['currency'] ?? null);
+    }
+
+    #[Test]
+    public function terms_referring_to_the_amount_due_preserve_the_payable_amount(): void
+    {
+        $mapper = new BusinessExpensePdfTextImportService;
+        foreach ([
+            'Terms: see amount due',
+            "Terms: see amount due\nPayment by transfer.",
+            'Terms: see amount due:',
+            'Terms - see amount due: EUR 28',
+            "Terms: see amount due:\nPayment by transfer.",
+        ] as $terms) {
+            $draft = $mapper->extractFromText("Invoice no.: I-01\nAmount due: EUR 48\n".$terms);
+            $this->assertSame(48.0, $draft['total'] ?? null);
+            $this->assertSame('EUR', $draft['currency'] ?? null);
+        }
+    }
+
+    #[Test]
+    public function an_empty_inline_payable_field_with_a_colon_withholds_payment_fields(): void
+    {
+        $draft = (new BusinessExpensePdfTextImportService)->extractFromText(
+            "Invoice no.: I-01\nTotal amount EUR 48\nSummary: Amount due:"
+        );
+        $this->assertSame('I-01', $draft['external_number']);
+        $this->assertArrayNotHasKey('total', $draft);
+        $this->assertArrayNotHasKey('currency', $draft);
+    }
+
+    #[Test]
+    public function qualified_total_amount_labels_preserve_the_payable_amount(): void
+    {
+        $mapper = new BusinessExpensePdfTextImportService;
+        foreach (['TOTAL AMOUNT 12.00 EUR', 'TOTAL AMOUNT DUE EUR 12.00', 'Summary: Amount due EUR 12.00', "Summary: Amount due:\nEUR 12.00", "TOTAL AMOUNT VAT 2.00 EUR\nAmount due EUR 12.00"] as $summary) {
+            $draft = $mapper->extractFromText("VAT Invoice Number: VAT-0042\n".$summary);
+            $this->assertSame(12.0, $draft['total'] ?? null, $summary);
+            $this->assertSame('EUR', $draft['currency'] ?? null, $summary);
+        }
+    }
+
+    #[Test]
+    public function an_unmarked_total_with_mixed_item_currencies_has_no_currency(): void
+    {
+        $draft = (new BusinessExpensePdfTextImportService)->extractFromText(
+            "VAT Invoice Number: VAT-0042\nSynthetic goods\tUSD 25.00\nSynthetic service\tEUR 20.00\nTOTAL AMOUNT\t48.00"
+        );
+        $this->assertArrayNotHasKey('currency', $draft);
+    }
+
+    #[Test]
+    public function item_and_tax_amounts_are_not_invoice_totals(): void
+    {
+        $draft = (new BusinessExpensePdfTextImportService)->extractFromText(
+            "VAT Invoice\nVAT Invoice Number: VAT-0042\nItem total amount EUR 8.00\nTOTAL VAT\tEUR 8.00"
+        );
+        $this->assertSame('VAT-0042', $draft['external_number']);
+        $this->assertArrayNotHasKey('total', $draft);
+    }
+
+    #[Test]
+    public function a_credit_note_keeps_a_negative_total_amount(): void
+    {
+        $draft = (new BusinessExpensePdfTextImportService)->extractFromText("Credit note no.: CR-0042\nTOTAL AMOUNT\tEUR 48.00");
+        $this->assertSame(-48.0, $draft['total'] ?? null);
+        $this->assertTrue($draft['payment_review_required']);
     }
 
     #[Test]
@@ -635,6 +795,7 @@ class BusinessExpensePdfTextImportTest extends TestCase
             'conflicting bare headers' => ["Invoice\nCredit note", null],
             'no document header' => ['Invoice date: 2026-11-01', null],
             'standalone English credit header' => ['Credit note', -12.5],
+            'standalone VAT invoice header' => ['VAT Invoice', 12.5],
             'standalone Slovak credit header' => ['Dobropis č.: CR-001', -12.5],
             'standalone Czech invoice header' => ['Číslo faktury: INV-001', 12.5],
         ];
