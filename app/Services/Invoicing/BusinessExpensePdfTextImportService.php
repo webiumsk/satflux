@@ -56,9 +56,9 @@ class BusinessExpensePdfTextImportService
 
     private const MONEY_START = '[+\-\d\p{Sc}]|(?-i:(?!(?:AMOUNT|DUE|TAX|VAT|GST|DPH|IVA|TVA)\b)[A-Z]{3})\h*(?:[+\-\d\p{Sc}]|(?-i:[A-Z]{3})\h*[+\-\d])';
 
-    // A payable label starts a row or cell. Inside a row, require a colon or a monetary value.
+    // A payable label starts a row or cell. After a section colon, it also needs its own colon or a monetary value.
     private const PAYABLE_FIELD = '(?:(?m:^|(?<=\t))[ ]*(?:'.self::TOTAL_LABELS.')'
-        .'|(?:'.self::TOTAL_LABELS.')(?=\h*(?::|(?-i:'.self::CURRENCIES.')\b|'.self::MONEY_START.')))';
+        .'|(?<=:)[ ]*(?:'.self::TOTAL_LABELS.')(?=\h*(?::|(?-i:'.self::CURRENCIES.')\b|'.self::MONEY_START.')))';
 
     private const PRINTED_TOTAL_LABEL = 'total(?=\h*+(?::\h*+)?(?:\n\h*+)?(?:'.self::MONEY_START.'))';
 

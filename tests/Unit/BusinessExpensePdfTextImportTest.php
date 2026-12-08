@@ -618,7 +618,12 @@ class BusinessExpensePdfTextImportTest extends TestCase
     public function terms_referring_to_the_amount_due_preserve_the_payable_amount(): void
     {
         $mapper = new BusinessExpensePdfTextImportService;
-        foreach (['Terms: see amount due', "Terms: see amount due\nPayment by transfer."] as $terms) {
+        foreach ([
+            'Terms: see amount due',
+            "Terms: see amount due\nPayment by transfer.",
+            'Terms: see amount due:',
+            "Terms: see amount due:\nPayment by transfer.",
+        ] as $terms) {
             $draft = $mapper->extractFromText("Invoice no.: I-01\nAmount due: EUR 48\n".$terms);
             $this->assertSame(48.0, $draft['total'] ?? null);
             $this->assertSame('EUR', $draft['currency'] ?? null);
