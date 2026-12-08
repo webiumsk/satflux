@@ -140,10 +140,12 @@ export function createBankExpenseClaim(
     createIntent?: { paid: boolean; paidAt: string | null },
 ): string {
     if (!bankExpenseEvidenceMatches(transaction, expense, mode)) throw new Error("bank_expense_match_ineligible");
+    // A manual link to an expense already paid by hand records the association only; its own paid date stays authoritative.
+    const keepsOwnPayment = mode === "manual" && expense.status === "paid" && Boolean(expense.paidAt);
     const claim: BankExpenseClaim = {
         v: 1, state: "linked", token: crypto.randomUUID(), transactionId: transaction.id, expenseId: expense.id,
-        paidIntent: mode === "create" ? createIntent?.paid === true : true,
-        paidAt: mode === "create" ? createIntent?.paidAt ?? null : bankPaymentBookingDate(transaction.bookedAt)!,
+        paidIntent: mode === "create" ? createIntent?.paid === true : !keepsOwnPayment,
+        paidAt: mode === "create" ? createIntent?.paidAt ?? null : keepsOwnPayment ? null : bankPaymentBookingDate(transaction.bookedAt)!,
         bookedAt: transaction.bookedAt ?? null, amount: transaction.amount ?? null, currency: transaction.currency ?? null,
         direction: transaction.direction, total: expense.total!, expenseCurrency: expense.currency!,
         bankVs: transaction.variableSymbol ?? null, reference: transaction.reference ?? null,
@@ -167,7 +169,10 @@ export function activeBankExpenseClaim(
     const claim = parseBankExpenseClaim(transaction.bankPaymentClaimJson);
     if (!claim || claim.state !== "linked" || claim.transactionId !== transaction.id || claim.expenseId !== expense.id
         || !bankExpenseEvidenceMatches(transaction, expense, claim.mode)
-        || (claim.mode !== "create" && (!claim.paidIntent || claim.paidAt !== bankPaymentBookingDate(transaction.bookedAt)))) return null;
+        // A link-only manual claim is valid solely while the expense still carries its own payment.
+        || (claim.mode !== "create" && (claim.paidIntent
+            ? claim.paidAt !== bankPaymentBookingDate(transaction.bookedAt)
+            : claim.mode !== "manual" || expense.status !== "paid" || !expense.paidAt))) return null;
     const evidence: Record<string, unknown> = {
         bookedAt: transaction.bookedAt ?? null, amount: transaction.amount ?? null, currency: transaction.currency ?? null,
         direction: transaction.direction,

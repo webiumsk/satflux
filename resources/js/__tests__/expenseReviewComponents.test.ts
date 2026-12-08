@@ -108,6 +108,24 @@ describe('expense review components', () => {
     await wrapper.find('button').trigger('click');
     expect(wrapper.emitted('confirm')).toEqual([['expense-a']]);
   });
+  it('keeps the calendar day of date-only values in a zone behind UTC and notes a kept paid date', async () => {
+    const zone = process.env.TZ;
+    process.env.TZ = 'America/Los_Angeles';
+    try {
+      wrapper = mount(BankExpenseMatchModal, { props: {
+        transaction: { id: 'tx-a', amount: '19.00', currency: 'EUR', booked_at: '2026-11-07T20:00:00Z' } as BankTxApiRow,
+        suggestions: [{ expense: { ...suggestion.expense, status: 'paid', paid_at: '2026-11-06' }, reason: 'amount' } as never],
+        loading: false, saving: false, error: '',
+      }, global: global(), attachTo: document.body });
+      await flushPromises();
+      expect(new Date('2026-11-05').getDate()).toBe(4);
+      expect(wrapper.text()).toMatch(/19\.00 EUR\s+· 11\/05\/2026/);
+      expect(wrapper.text()).toContain(en.invoicing.bank_expense_already_paid.replace('{date}', '11/06/2026'));
+      expect(wrapper.text()).toContain('19.00 EUR · 11/07/2026');
+    } finally {
+      if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone;
+    }
+  });
   it('reveals the full bank movement text on hover or focus and hides it again', async () => {
     const reference = 'Card transaction of 180.00 EUR issued by Synthetic Cloud example.test';
     wrapper = mount(BankTransactionDetails, { props: {
@@ -132,6 +150,48 @@ describe('expense review components', () => {
     document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
     await flushPromises();
     expect(tooltip()).toBeNull();
+  });
+  it('bounds the panel to the viewport, scrolls inside it and closes only on outside scrolling', async () => {
+    wrapper = mount(BankTransactionDetails, { props: {
+      transaction: { id: 'tx-a', amount: '180.00', currency: 'EUR', reference: 'Long synthetic description '.repeat(80) } as BankTxApiRow,
+      label: 'Long synthetic description ...', summary: '-180.00 EUR',
+    }, global: global(), attachTo: document.body });
+    const tooltip = () => document.body.querySelector<HTMLElement>('[role="tooltip"]');
+    vi.spyOn(wrapper.find('button').element, 'getBoundingClientRect').mockReturnValue({ left: 20, top: 100, bottom: 120 } as DOMRect);
+    await wrapper.trigger('mouseenter');
+    expect(tooltip()!.style.top).toBe('126px');
+    expect(tooltip()!.style.maxHeight).toBe(`${window.innerHeight - 120 - 14}px`);
+    expect(tooltip()!.className).toContain('overflow-y-auto');
+    tooltip()!.dispatchEvent(new Event('scroll'));
+    await flushPromises();
+    expect(tooltip()).not.toBeNull();
+    document.body.dispatchEvent(new Event('scroll'));
+    await flushPromises();
+    expect(tooltip()).toBeNull();
+    vi.spyOn(wrapper.find('button').element, 'getBoundingClientRect')
+      .mockReturnValue({ left: 20, top: window.innerHeight - 60, bottom: window.innerHeight - 40 } as DOMRect);
+    await wrapper.trigger('mouseenter');
+    expect(tooltip()!.style.bottom).toBe('66px');
+    expect(tooltip()!.style.maxHeight).toBe(`${window.innerHeight - 60 - 14}px`);
+  });
+  it('keeps Enter and Space on the details trigger away from a surrounding keyboard-activated card', async () => {
+    const onKeydown = vi.fn((event: KeyboardEvent) => event.preventDefault());
+    const host = document.createElement('div');
+    host.addEventListener('keydown', onKeydown);
+    document.body.appendChild(host);
+    wrapper = mount(BankTransactionDetails, { props: {
+      transaction: { id: 'tx-a', amount: '180.00', currency: 'EUR', reference: 'Synthetic description' } as BankTxApiRow,
+      label: 'Synthetic description', summary: '-180.00 EUR',
+    }, global: global(), attachTo: host });
+    for (const key of ['Enter', ' ']) {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      wrapper.find('button').element.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+    }
+    expect(onKeydown).not.toHaveBeenCalled();
+    wrapper.find('button').element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+    expect(onKeydown).toHaveBeenCalledTimes(1);
+    wrapper.unmount(); wrapper = undefined; host.remove();
   });
   it('renders plain text when a movement has nothing more to show', () => {
     wrapper = mount(BankTransactionDetails, { props: {

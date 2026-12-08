@@ -30,6 +30,9 @@
             <p class="text-xs" :class="suggestion.reason === 'amount' ? 'text-amber-800' : 'text-gray-600'">
               {{ t(`invoicing.bank_expense_reason_${suggestion.reason}`) }}
             </p>
+            <p v-if="suggestion.expense.paid_at" class="text-xs text-gray-600">
+              {{ t('invoicing.bank_expense_already_paid', { date: formatDate(suggestion.expense.paid_at) }) }}
+            </p>
           </div>
           <button type="button" class="invoicing-btn-primary shrink-0" :disabled="saving" @click="emit('confirm', suggestion.expense.id)">
             {{ t('invoicing.bank_match_confirm') }}
@@ -66,9 +69,13 @@ const transactionLines = computed(() => {
   return [...new Set(lines)];
 });
 
-/** Calendar date in the active locale; an unparseable value is shown as stored. */
+/**
+ * Date in the active locale; an unparseable value is shown as stored.
+ * A plain YYYY-MM-DD value is a calendar day, not UTC midnight, so it must not shift in zones behind UTC.
+ */
 function formatDate(value: string) {
-  const date = new Date(value);
+  const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value ?? '');
+  const date = day ? new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3])) : new Date(value);
   return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString(locale.value, { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 

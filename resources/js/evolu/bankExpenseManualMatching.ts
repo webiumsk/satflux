@@ -9,7 +9,8 @@ import type { ExpenseReconciliationScope } from "./expenseReconciliation";
 import type { InvoicingLocalSchema } from "./schema";
 
 export type BankExpenseMatchSuggestion = {
-    expense: ExpenseCandidate & { supplier_name?: string | null };
+    /** `paid_at` is set only for an expense already paid by hand; linking keeps that date. */
+    expense: ExpenseCandidate & { supplier_name?: string | null; paid_at?: string | null };
     /** `amount` is the weakest evidence: exact cents and currency only, valid solely for explicit confirmation. */
     reason: "variable_symbol" | "payment_reference" | "amount";
 };
@@ -34,6 +35,7 @@ function eligibleMovement(transaction: EvoluBankTransactionRow, ctx: BankPayment
 
 /**
  * Candidate reads are advisory; the same checks run again under the origin writer gate on confirmation.
+ * Unlinked unpaid expenses and expenses already paid by hand qualify.
  * Reference-backed candidates come first, then amount-only ones nearest to the booking date.
  */
 export function bankExpenseMatchSuggestions(
@@ -42,13 +44,15 @@ export function bankExpenseMatchSuggestions(
     if (!ownerId || Reflect.get(transaction, "ownerId") !== ownerId || !eligibleMovement(transaction, ctx)) return [];
     return ctx.expenses.filter((expense) => expense.companyId === transaction.companyId
         && Reflect.get(expense, "ownerId") === ownerId
-        && expense.status === "recorded" && !expense.paidAt && !expense.cancelledAt && expense.bankPaymentClaimJson == null
+        && ((expense.status === "recorded" && !expense.paidAt) || (expense.status === "paid" && Boolean(expense.paidAt)))
+        && !expense.cancelledAt && expense.bankPaymentClaimJson == null
         && Reflect.get(expense, "isDeleted") !== 1
         && !ctx.transactions.some((row) => row.businessExpenseId === expense.id)
         && positiveBankAmount(expense.total) === positiveBankAmount(transaction.amount)
         && bankPaymentCurrency(expense.currency) === bankPaymentCurrency(transaction.currency))
         .map((expense): BankExpenseMatchSuggestion => ({
-            expense: { ...expenseCandidate(expense), supplier_name: expense.supplierName ?? null },
+            expense: { ...expenseCandidate(expense), supplier_name: expense.supplierName ?? null,
+                paid_at: expense.status === "paid" ? expense.paidAt : null },
             reason: bankExpenseClaimReason(transaction, expense) ?? "amount",
         }))
         .sort((a, b) => Number(a.reason === "amount") - Number(b.reason === "amount")
@@ -88,9 +92,10 @@ export async function matchBankExpenseInReconciliation(
         }
         return;
     }
-    // Amount-only candidates exist for explicit confirmation; the automatic path keeps requiring a reference hint.
+    // Amount-only and already-paid candidates exist for explicit confirmation; the automatic path
+    // keeps requiring a reference hint and an unpaid expense.
     if (!bankExpenseMatchSuggestions(transaction, scope.context, ownerId, Number.MAX_SAFE_INTEGER)
-        .some((row) => row.expense.id === expense.id && (mode === "manual" || row.reason !== "amount"))) {
+        .some((row) => row.expense.id === expense.id && (mode === "manual" || (row.reason !== "amount" && row.expense.status === "recorded")))) {
         throw new Error("bank_expense_match_ineligible");
     }
     const claimJson = createBankExpenseClaim(transaction, expense, mode);

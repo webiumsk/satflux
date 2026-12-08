@@ -11,9 +11,13 @@ updated: 2026-12-08
 
 Wählen Sie unter **Zahlungen** Ihres Unternehmens bei einer noch nicht zugeordneten
 ausgehenden Bewegung den Ausgabenabgleich. Prüfen Sie die vorgeschlagene Ausgabe
-und bestätigen Sie die Zuordnung. Angeboten werden unbezahlte Ausgaben mit
-demselben vollständigen positiven Betrag und derselben Währung. Ausgaben, bei denen
-auch das variable Symbol oder die Belegreferenz übereinstimmt, stehen zuerst. Die
+und bestätigen Sie die Zuordnung. Angeboten werden Ausgaben ohne
+zugeordnete Bankbewegung mit demselben vollständigen positiven Betrag und derselben
+Währung, unbezahlte ebenso wie bereits als bezahlt markierte. Zuerst stehen
+Ausgaben, bei denen auch das variable Symbol der Zahlung übereinstimmt; hat die
+Zahlung kein variables Symbol, zählt stattdessen eine übereinstimmende
+Belegreferenz. Weicht das variable Symbol der Zahlung von dem der Ausgabe ab, wird
+eine übereinstimmende Belegreferenz nicht berücksichtigt. Die
 übrigen sind als Übereinstimmung nur nach Betrag gekennzeichnet und nach der Nähe
 zum Zahlungsdatum sortiert - so wird eine Kartenzahlung ohne variables Symbol
 zugeordnet. Prüfen Sie bei einem solchen Vorschlag vor der Bestätigung Lieferant
@@ -24,8 +28,10 @@ Fahren Sie mit der Maus über den Text der Gegenpartei einer Bewegung, fokussier
 Sie ihn per Tastatur oder tippen Sie darauf, um die vollständige
 Zahlungsbeschreibung, das Konto der Gegenpartei und das variable Symbol zu sehen.
 
-Die Bestätigung markiert die bestehende Ausgabe mit dem Bankbuchungsdatum als
-bezahlt; sie erstellt keine neue Ausgabe. Veraltete oder widersprüchliche
+Die Bestätigung markiert eine unbezahlte Ausgabe mit dem Bankbuchungsdatum als
+bezahlt. Eine Ausgabe, die Sie bereits als bezahlt markiert haben, wird nur
+zugeordnet und behält ihr eigenes Zahlungsdatum. In keinem Fall entsteht eine neue
+Ausgabe. Veraltete oder widersprüchliche
 Zuordnungen werden abgelehnt. Aktualisieren und prüfen Sie vor einem neuen Versuch
 die aktuellen Daten.
 

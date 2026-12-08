@@ -337,6 +337,30 @@ class ExpenseReconciliationTest extends TestCase
         $this->getJson($this->bankUrl($transaction, 'expense-suggestions'))->assertOk()->assertJsonCount(20, 'data');
     }
 
+    /** The bound keeps the best-ordered candidates of each strength, not whichever rows the database returns first. */
+    #[Test]
+    #[TestWith(['001234', 'variable_symbol', 45])]
+    #[TestWith([null, 'amount', 405])]
+    public function bounded_suggestions_keep_the_candidates_nearest_to_the_payment(?string $symbol, string $reason, int $count): void
+    {
+        $nearest = [];
+        foreach (range($count, 1) as $days) {
+            $expense = $this->expense([
+                'variable_symbol' => $symbol, 'external_number' => 'DOC-'.$days,
+                'issue_date' => now()->setDate(2026, 11, 3)->subDays($days)->toDateString(),
+            ]);
+            if ($days <= 20) {
+                $nearest[$days] = $expense->id;
+            }
+        }
+        ksort($nearest);
+        $transaction = $this->movement(['variable_symbol' => $symbol ?? '', 'reference' => 'Card transaction']);
+
+        $response = $this->getJson($this->bankUrl($transaction, 'expense-suggestions'))->assertOk()->assertJsonCount(20, 'data');
+        $this->assertSame(array_values($nearest), array_column(array_column($response->json('data'), 'expense'), 'id'));
+        $this->assertSame([$reason], array_values(array_unique(array_column($response->json('data'), 'reason'))));
+    }
+
     /** Revalidate financial evidence changed after a suggestion was displayed. */
     #[Test]
     public function confirmation_rechecks_changes_since_the_suggestion_was_loaded(): void
@@ -394,12 +418,40 @@ class ExpenseReconciliationTest extends TestCase
         $this->assertSame(1, AuditLog::where('action', 'bank_transaction.expense_unmatched')->count());
     }
 
-    /** Exclude paid, cancelled and foreign-company expenses from eligible confirmations. */
+    /** An expense already paid by hand is only linked; its own paid date and history stay untouched. */
+    #[Test]
+    public function an_expense_already_paid_by_hand_is_linked_without_changing_its_paid_date(): void
+    {
+        $expense = $this->expense(['status' => 'paid', 'paid_at' => '2026-10-31']);
+        $transaction = $this->movement();
+
+        $this->getJson($this->bankUrl($transaction, 'expense-suggestions'))->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.expense.id', $expense->id)
+            ->assertJsonPath('data.0.expense.status', 'paid')
+            ->assertJsonPath('data.0.expense.paid_at', '2026-10-31');
+        $url = $this->bankUrl($transaction, 'match-expense');
+        $this->postJson($url, ['expense_id' => $expense->id])->assertOk()
+            ->assertJsonPath('data.transaction.expense.id', $expense->id);
+        $this->postJson($url, ['expense_id' => $expense->id])->assertOk();
+
+        $this->assertSame($expense->id, $transaction->fresh()->business_expense_id);
+        $this->assertSame(BusinessExpenseStatus::Paid, $expense->fresh()->status);
+        $this->assertSame('2026-10-31', $expense->fresh()->paid_at->toDateString());
+        $audit = AuditLog::where('action', 'bank_transaction.expense_matched')->sole();
+        $this->assertSame('kept', $audit->metadata['paid_date']);
+        $this->assertSame(0, AuditLog::where('action', 'business_expense.marked_paid')->count());
+
+        $this->postJson($this->bankUrl($transaction, 'unmatch'))->assertOk()->assertJsonPath('data.business_expense_id', null);
+        $this->assertSame('2026-10-31', $expense->fresh()->paid_at->toDateString());
+        $this->getJson($this->bankUrl($transaction, 'expense-suggestions'))->assertOk()->assertJsonCount(1, 'data');
+    }
+
+    /** Exclude inconsistently paid, cancelled and foreign-company expenses from eligible confirmations. */
     #[Test]
     public function paid_cancelled_and_foreign_expenses_are_not_match_candidates(): void
     {
         $transaction = $this->movement();
-        $paid = $this->expense(['status' => 'paid', 'paid_at' => now()]);
+        $paid = $this->expense(['status' => 'paid', 'paid_at' => null]);
         $cancelled = $this->expense(['status' => 'cancelled']);
         $foreignCompany = Company::create([
             'user_id' => User::factory()->create()->id, 'legal_name' => 'Other Synthetic Company',

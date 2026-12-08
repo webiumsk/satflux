@@ -10,9 +10,12 @@ updated: 2026-12-08
 ## Přiřazení platby k existujícímu nákladu
 
 V **Platbách** firmy zvolte párování nákladu u nespárovaného odchozího pohybu.
-Zkontrolujte navržený náklad a potvrďte přiřazení. Nabízejí se neuhrazené náklady
-se stejnou celou kladnou částkou a měnou. Náklady, u kterých se shoduje i variabilní
-symbol nebo reference dokladu, jsou uvedeny jako první. Ostatní jsou označeny jako
+Zkontrolujte navržený náklad a potvrďte přiřazení. Nabízejí se náklady
+bez přiřazeného bankovního pohybu se stejnou celou kladnou částkou a měnou,
+neuhrazené i již označené jako uhrazené. Jako první jsou uvedeny náklady, u kterých
+se shoduje i variabilní symbol platby; pokud platba variabilní symbol nemá, počítá
+se shodná reference dokladu. Má-li platba jiný variabilní symbol než náklad, shoda
+reference dokladu se nezohledňuje. Ostatní jsou označeny jako
 shoda jen podle částky a seřazeny od data nejbližšího k platbě - takto se přiřazuje
 platba kartou bez variabilního symbolu. Před potvrzením takového návrhu zkontrolujte
 dodavatele a datum. Částečné úhrady, přeplatky a e-mailové pohyby s neověřeným
@@ -21,8 +24,9 @@ směrem platby nejsou vhodné.
 Najetím myší, zaměřením z klávesnice nebo klepnutím na text protistrany u pohybu
 zobrazíte celý popis platby, účet protistrany a variabilní symbol.
 
-Potvrzení označí existující náklad jako uhrazený s datem bankovního pohybu; nový
-náklad nevytvoří. Zastaralé nebo konfliktní přiřazení se odmítne. Před dalším
+Potvrzení označí neuhrazený náklad jako uhrazený s datem bankovního pohybu. Náklad,
+který jste již označili jako uhrazený, se pouze přiřadí a ponechá si vlastní datum
+úhrady. V žádném případě nevznikne nový náklad. Zastaralé nebo konfliktní přiřazení se odmítne. Před dalším
 pokusem obnovte seznam a zkontrolujte aktuální údaje.
 
 Zrušení přiřazení nemění stav úhrady nákladu. Pokud potřebujete opravit také stav

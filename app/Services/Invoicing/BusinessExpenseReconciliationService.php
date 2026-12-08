@@ -33,39 +33,42 @@ class BusinessExpenseReconciliationService
 
         // Reference-backed candidates come first; amount-only ones need the user's explicit confirmation.
         $booked = $this->dayNumber($transaction->getRawOriginal('booked_at'));
-        $suggestions = [];
-        $counts = [0, 0];
+        $order = fn (array $a, array $b): int => [$a['distance'], $a['expense']['internal_number'], $a['expense']['id']]
+            <=> [$b['distance'], $b['expense']['internal_number'], $b['expense']['id']];
+        // Keep the best-ordered candidates of each strength in bounded memory, whatever order the rows stream in.
+        $limits = [20, 200];
+        $pools = [[], []];
         foreach ($this->candidateQuery($transaction, $amount, $currency)->cursor() as $expense) {
             $reason = $this->matchReason($transaction, $expense) ?? 'amount';
             $rank = $reason === 'amount' ? 1 : 0;
-            // Retain a bounded amount-only pool without ever dropping a reference-backed candidate.
-            if (++$counts[$rank] > ($rank === 1 ? 200 : 20)) {
-                if ($rank === 0) {
-                    break;
-                }
-
-                continue;
-            }
             $issued = $this->dayNumber($expense->getRawOriginal('issue_date'));
-            $suggestions[] = [
-                'expense' => $this->expensePayload($expense) + ['supplier_name' => $expense->supplier_name],
+            $paid = $expense->getRawOriginal('status') === BusinessExpenseStatus::Paid->value;
+            $pools[$rank][] = [
+                'expense' => $this->expensePayload($expense) + [
+                    'supplier_name' => $expense->supplier_name,
+                    'paid_at' => $paid ? substr((string) $expense->getRawOriginal('paid_at'), 0, 10) : null,
+                ],
                 'reason' => $reason,
-                'rank' => $rank,
                 'distance' => $booked === null || $issued === null ? PHP_INT_MAX : abs($issued - $booked),
             ];
+            if (count($pools[$rank]) >= 2 * $limits[$rank]) {
+                usort($pools[$rank], $order);
+                $pools[$rank] = array_slice($pools[$rank], 0, $limits[$rank]);
+            }
         }
-        usort($suggestions, fn (array $a, array $b): int => [$a['rank'], $a['distance'], $a['expense']['internal_number'], $a['expense']['id']]
-            <=> [$b['rank'], $b['distance'], $b['expense']['internal_number'], $b['expense']['id']]);
+        usort($pools[0], $order);
+        usort($pools[1], $order);
 
         return array_map(
             fn (array $row): array => ['expense' => $row['expense'], 'reason' => $row['reason']],
-            array_slice($suggestions, 0, 20),
+            array_slice([...$pools[0], ...$pools[1]], 0, 20),
         );
     }
 
     /**
      * Confirm one still-valid suggestion after reloading both records under locks.
      * The user's explicit choice replaces the reference hint; exact amount, currency and movement evidence stay required.
+     * An unpaid expense becomes paid on the bank booking date; an expense already paid by hand is only linked.
      */
     public function match(Company $company, BankTransaction $transaction, string $expenseId, ?int $userId): BusinessExpense
     {
@@ -104,17 +107,20 @@ class BusinessExpenseReconciliationService
                 return $expense;
             }
 
+            $status = $expense->getRawOriginal('status');
+            $alreadyPaid = $status === BusinessExpenseStatus::Paid->value && $expense->getRawOriginal('paid_at') !== null;
             if (! $this->eligibleMovement($locked)
-                || $expense->getRawOriginal('status') !== BusinessExpenseStatus::Recorded->value
-                || $expense->getRawOriginal('paid_at') !== null
+                || (! $alreadyPaid && ($status !== BusinessExpenseStatus::Recorded->value || $expense->getRawOriginal('paid_at') !== null))
                 || BankTransaction::on($connectionName)->where('business_expense_id', $expense->id)->exists()) {
                 $this->invalidMatch();
             }
 
-            $expense->update([
-                'status' => BusinessExpenseStatus::Paid,
-                'paid_at' => substr((string) $locked->getRawOriginal('booked_at'), 0, 10),
-            ]);
+            if (! $alreadyPaid) {
+                $expense->update([
+                    'status' => BusinessExpenseStatus::Paid,
+                    'paid_at' => substr((string) $locked->getRawOriginal('booked_at'), 0, 10),
+                ]);
+            }
             $locked->update([
                 'business_expense_id' => $expense->id,
                 'match_status' => BankTransactionMatchStatus::Matched,
@@ -129,19 +135,22 @@ class BusinessExpenseReconciliationService
                     'business_expense_id' => $expense->id,
                     'match_type' => 'manual',
                     'match_reason' => $this->matchReason($locked, $expense) ?? 'amount',
+                    'paid_date' => $alreadyPaid ? 'kept' : 'bank_booking',
                 ],
             ]);
-            AuditLog::on($connectionName)->create([
-                'user_id' => $userId,
-                'action' => 'business_expense.marked_paid',
-                'target_type' => 'business_expense',
-                'target_id' => $expense->id,
-                'metadata' => [
-                    'company_id' => $company->id,
-                    'bank_transaction_id' => $locked->id,
-                    'match_type' => 'manual',
-                ],
-            ]);
+            if (! $alreadyPaid) {
+                AuditLog::on($connectionName)->create([
+                    'user_id' => $userId,
+                    'action' => 'business_expense.marked_paid',
+                    'target_type' => 'business_expense',
+                    'target_id' => $expense->id,
+                    'metadata' => [
+                        'company_id' => $company->id,
+                        'bank_transaction_id' => $locked->id,
+                        'match_type' => 'manual',
+                    ],
+                ]);
+            }
 
             return $expense->fresh();
         });
@@ -327,7 +336,10 @@ class BusinessExpenseReconciliationService
 
         return BusinessExpense::on($connectionName)
             ->where('company_id', $transaction->company_id)
-            ->where('status', BusinessExpenseStatus::Recorded)->whereNull('paid_at')->whereNull('cancelled_at')
+            ->where(fn (Builder $payment) => $payment
+                ->where(fn (Builder $unpaid) => $unpaid->where('status', BusinessExpenseStatus::Recorded)->whereNull('paid_at'))
+                ->orWhere(fn (Builder $paid) => $paid->where('status', BusinessExpenseStatus::Paid)->whereNotNull('paid_at')))
+            ->whereNull('cancelled_at')
             ->where('total', $this->decimalAmount($amount))
             ->whereRaw('UPPER(TRIM(currency)) = ?', [$currency])
             ->whereNotIn('id', BankTransaction::on($connectionName)->whereNotNull('business_expense_id')->select('business_expense_id'))

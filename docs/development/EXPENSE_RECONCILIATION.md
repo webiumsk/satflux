@@ -20,7 +20,10 @@ is preserved. Only the owned Satflux repository is modified.
   document-reference match ranks first; since 2026-12-08 the remaining exact-amount
   candidates are offered with the weaker `amount` reason for explicit confirmation
   only (card payments carry no symbol). Automatic matching still requires a strong
-  reference. An unverified email direction remains ineligible.
+  reference and an unpaid expense. An unverified email direction remains ineligible.
+- Manual confirmation also accepts an unlinked expense already paid by hand
+  (`paid` with a paid date). It is linked only: status, paid date and expense
+  history stay unchanged, and local-first stores a manual claim without paid intent.
 - Require explicit confirmation. Revalidate current transaction, expense, company,
   owner and links before writes. Reject conflicting or stale links; retrying the
   same successful association is idempotent.
@@ -50,7 +53,8 @@ API contracts, under `/api/invoicing/companies/{company}`:
 
 Expense candidate fields: `id`, `internal_number`, `external_number`, `title`,
 `total`, `currency`, `issue_date`, `status`; payment candidates also expose
-`variable_symbol` and `supplier_name`. Payment reasons: `variable_symbol`,
+`variable_symbol`, `supplier_name` and `paid_at` (set only for an expense already
+paid by hand). Payment reasons: `variable_symbol`,
 `payment_reference`, `amount` (manual confirmation only), ordered by reason
 strength, then issue-date distance from the booking date.
 Duplicate reasons: `external_number`, `title_date_amount`. Bound and deterministically

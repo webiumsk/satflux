@@ -13,6 +13,8 @@ vi.mock('@/evolu/client', () => ({
   bankReconciliationTransactionsQuery: 'fresh:transactions', bankReconciliationMatchesQuery: 'fresh:matches',
   bankReconciliationDocumentsQuery: 'fresh:documents', bankReconciliationExpensesQuery: 'fresh:expenses',
 }));
+vi.mock('@/evolu/documentCrud', () => ({ markLocalDocumentPaidWithAmount: vi.fn(), unmarkLocalDocumentPaid: vi.fn() }));
+import { unmatchLocalBankTransaction } from '@/evolu/bankCrud';
 import { bankExpenseMatchSuggestions, matchLocalBankTransactionToExpense } from '@/evolu/bankExpenseManualMatching';
 
 /** Build owner-scoped mutable bank and expense snapshots with worker receipts for guarded matching tests. */
@@ -102,6 +104,36 @@ describe('confirmed outgoing payment matching to an existing expense', () => {
     expect(transaction).toMatchObject({ businessExpenseId: 'expense-a', matchStatus: 'matched' });
     expect(expense).toMatchObject({ status: 'recorded', paidAt: null });
     expect(effectiveExpensePayment(ctx.expenses[0]!, ctx.transactions)).toMatchObject({ status: 'paid', paidAt: '2026-11-05', bankMatchConflict: 0 });
+  });
+  it('links an expense already paid by hand, keeps its paid date and leaves it paid after unlinking', async () => {
+    const { transaction, expense, ctx, evolu } = fixture();
+    Object.assign(expense, { status: 'paid', paidAt: '2026-10-31' });
+    expect(bankExpenseMatchSuggestions(ctx.transactions[0]!, ctx, 'app-owner')).toMatchObject([
+      { reason: 'variable_symbol', expense: { id: 'expense-a', status: 'paid', paid_at: '2026-10-31' } },
+    ]);
+    await matchLocalBankTransactionToExpense(evolu, 'company-a', 'tx-a', 'expense-a');
+    expect(transaction).toMatchObject({ businessExpenseId: 'expense-a', matchStatus: 'matched' });
+    expect(expense).toMatchObject({ status: 'paid', paidAt: '2026-10-31' });
+    const claim = Reflect.get(transaction, 'bankPaymentClaimJson') as string;
+    expect(JSON.parse(claim)).toMatchObject({ mode: 'manual', state: 'linked', paidIntent: false, paidAt: null });
+    expect(effectiveExpensePayment(ctx.expenses[0]!, ctx.transactions)).toMatchObject({ status: 'paid', paidAt: '2026-10-31', bankMatchConflict: 0 });
+    // A link-only claim cannot make an expense paid: losing the independent payment is a reviewable conflict.
+    const unmarked = { ...ctx.expenses[0]!, status: 'recorded', paidAt: null } as BankPaymentContext['expenses'][number];
+    expect(effectiveExpensePayment(unmarked, ctx.transactions)).toMatchObject({ status: 'recorded', paidAt: null, bankMatchConflict: 1 });
+    await unmatchLocalBankTransaction(evolu, transaction.id as never, ctx, { companyId: 'company-a', claim });
+    expect(transaction).toMatchObject({ businessExpenseId: null, matchStatus: 'unmatched', bankPaymentClaimJson: null });
+    expect(expense).toMatchObject({ status: 'paid', paidAt: '2026-10-31', bankPaymentClaimJson: null });
+    expect(bankExpenseMatchSuggestions(ctx.transactions[0]!, ctx, 'app-owner')).toHaveLength(1);
+  });
+  it.each([
+    { status: 'paid', paidAt: null }, { status: 'recorded', paidAt: '2026-10-31' }, { status: 'cancelled', paidAt: null },
+    { status: 'paid', paidAt: '2026-10-31', cancelledAt: '2026-11-01' },
+  ])('does not offer an expense with inconsistent or cancelled payment state %j', async (patch) => {
+    const { expense, ctx, evolu, update } = fixture();
+    Object.assign(expense, patch);
+    expect(bankExpenseMatchSuggestions(ctx.transactions[0]!, ctx, 'app-owner')).toEqual([]);
+    await expect(matchLocalBankTransactionToExpense(evolu, 'company-a', 'tx-a', 'expense-a')).rejects.toThrow('bank_expense_match_ineligible');
+    expect(update.mock.calls.filter((call) => !call[2]?.onlyValidate)).toHaveLength(0);
   });
   it('lists reference-backed candidates first, then amount-only ones nearest to the booking date', () => {
     const { ctx, expense } = fixture();
