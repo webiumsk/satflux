@@ -325,6 +325,19 @@ class ExpenseReconciliationTest extends TestCase
         );
     }
 
+    /** Equal-distance candidates are ordered by internal number as text, never by numeric magnitude. */
+    #[Test]
+    public function equally_distant_candidates_are_ordered_by_internal_number_as_text(): void
+    {
+        foreach (['9', '10', '1e1', '2a'] as $number) {
+            $this->expense(['variable_symbol' => null, 'external_number' => 'DOC-'.$number, 'internal_number' => $number]);
+        }
+        $transaction = $this->movement(['variable_symbol' => null, 'reference' => 'Card transaction']);
+
+        $response = $this->getJson($this->bankUrl($transaction, 'expense-suggestions'))->assertOk()->assertJsonCount(4, 'data');
+        $this->assertSame(['10', '1e1', '2a', '9'], array_column(array_column($response->json('data'), 'expense'), 'internal_number'));
+    }
+
     /** Keep the response bounded when many open expenses share one total. */
     #[Test]
     public function amount_only_suggestions_are_bounded_to_twenty(): void

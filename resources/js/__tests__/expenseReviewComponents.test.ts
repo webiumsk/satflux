@@ -174,6 +174,58 @@ describe('expense review components', () => {
     expect(tooltip()!.style.bottom).toBe('66px');
     expect(tooltip()!.style.maxHeight).toBe(`${window.innerHeight - 60 - 14}px`);
   });
+  it('makes an overflowing panel keyboard reachable and keeps it open while focus is inside', async () => {
+    wrapper = mount(BankTransactionDetails, { props: {
+      transaction: { id: 'tx-a', amount: '180.00', currency: 'EUR', reference: 'Long synthetic description '.repeat(80) } as BankTxApiRow,
+      label: 'Long synthetic description ...', summary: '-180.00 EUR',
+    }, global: global(), attachTo: document.body });
+    const tooltip = () => document.body.querySelector<HTMLElement>('[role="tooltip"]');
+    const button = wrapper.find('button').element;
+    const heights = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(900);
+    const client = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300);
+    button.focus();
+    await flushPromises();
+    expect(tooltip()!.getAttribute('tabindex')).toBe('0');
+    const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    button.dispatchEvent(tab);
+    expect(tab.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(tooltip());
+    await wrapper.trigger('mouseleave');
+    await vi.advanceTimersByTimeAsync(400);
+    expect(tooltip()).not.toBeNull();
+    const back = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true });
+    tooltip()!.dispatchEvent(back);
+    expect(back.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(button);
+    await vi.advanceTimersByTimeAsync(400);
+    expect(tooltip()).not.toBeNull();
+    tooltip()!.focus();
+    const forward = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    tooltip()!.dispatchEvent(forward);
+    expect(forward.defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(button);
+    tooltip()!.focus();
+    tooltip()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await flushPromises();
+    expect(tooltip()).toBeNull();
+    expect(document.activeElement).toBe(button);
+    button.blur();
+    button.focus();
+    await flushPromises();
+    tooltip()!.focus();
+    tooltip()!.blur();
+    await vi.advanceTimersByTimeAsync(400);
+    expect(tooltip()).toBeNull();
+    heights.mockReturnValue(100);
+    button.blur();
+    button.focus();
+    await flushPromises();
+    expect(tooltip()!.hasAttribute('tabindex')).toBe(false);
+    const plain = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    button.dispatchEvent(plain);
+    expect(plain.defaultPrevented).toBe(false);
+    heights.mockRestore(); client.mockRestore();
+  });
   it('keeps Enter and Space on the details trigger away from a surrounding keyboard-activated card', async () => {
     const onKeydown = vi.fn((event: KeyboardEvent) => event.preventDefault());
     const host = document.createElement('div');

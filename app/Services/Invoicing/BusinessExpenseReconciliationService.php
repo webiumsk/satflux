@@ -33,8 +33,10 @@ class BusinessExpenseReconciliationService
 
         // Reference-backed candidates come first; amount-only ones need the user's explicit confirmation.
         $booked = $this->dayNumber($transaction->getRawOriginal('booked_at'));
-        $order = fn (array $a, array $b): int => [$a['distance'], $a['expense']['internal_number'], $a['expense']['id']]
-            <=> [$b['distance'], $b['expense']['internal_number'], $b['expense']['id']];
+        // Numbers and IDs are text: loose comparison would rank numeric-looking values by magnitude and break transitivity.
+        $order = fn (array $a, array $b): int => ($a['distance'] <=> $b['distance'])
+            ?: strcmp((string) $a['expense']['internal_number'], (string) $b['expense']['internal_number'])
+            ?: strcmp((string) $a['expense']['id'], (string) $b['expense']['id']);
         // Keep the best-ordered candidates of each strength in bounded memory, whatever order the rows stream in.
         $limits = [20, 200];
         $pools = [[], []];

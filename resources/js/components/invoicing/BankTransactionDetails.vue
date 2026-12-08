@@ -1,5 +1,5 @@
 <template>
-  <div class="min-w-0" @mouseenter="open" @mouseleave="scheduleClose">
+  <div class="min-w-0" @mouseenter="open" @mouseleave="closeUnlessPanelFocused">
     <template v-if="rows.length">
       <button
         ref="trigger"
@@ -9,11 +9,12 @@
         :aria-expanded="visible"
         :aria-describedby="visible ? panelId : undefined"
         @focus="open"
-        @blur="scheduleClose"
+        @blur="closeUnlessFocusStays"
         @click.stop="open"
         @keydown.esc="close"
         @keydown.enter.stop
         @keydown.space.stop
+        @keydown.tab.exact="enterPanel"
       >
         {{ label }}
       </button>
@@ -23,10 +24,15 @@
           :id="panelId"
           ref="panel"
           role="tooltip"
-          class="fixed z-[60] w-80 max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain rounded-md border border-gray-200 bg-white p-3 text-sm text-gray-800 shadow-lg"
+          :tabindex="scrollable ? 0 : undefined"
+          class="fixed z-[60] w-80 max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain rounded-md border border-gray-200 bg-white p-3 text-sm text-gray-800 shadow-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
           :style="position"
           @mouseenter="open"
-          @mouseleave="scheduleClose"
+          @mouseleave="closeUnlessPanelFocused"
+          @focusin="cancelClose"
+          @focusout="closeUnlessFocusStays"
+          @keydown.esc="closeToTrigger"
+          @keydown.tab="leavePanel"
         >
           <p class="font-semibold tabular-nums">{{ summary }}</p>
           <dl class="mt-2 space-y-2">
@@ -43,7 +49,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, useId } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { BankTxApiRow } from '../../evolu/bankMap';
 
@@ -61,6 +67,8 @@ const panelId = `bank-tx-details-${useId()}`;
 const trigger = ref<HTMLElement | null>(null);
 const panel = ref<HTMLElement | null>(null);
 const visible = ref(false);
+/** Text taller than the panel needs keyboard scrolling, so the panel then joins the focus order. */
+const scrollable = ref(false);
 const position = ref<Record<string, string>>({});
 let closeTimer: number | null = null;
 
@@ -100,6 +108,38 @@ function open() {
   window.addEventListener('scroll', closeFromOutside, { capture: true, passive: true });
   window.addEventListener('resize', close);
   document.addEventListener('pointerdown', closeFromOutside);
+  void nextTick(() => {
+    scrollable.value = Boolean(panel.value && panel.value.scrollHeight > panel.value.clientHeight);
+  });
+}
+
+/** Focus moving between the trigger and the panel keeps the panel open; leaving both closes it. */
+function closeUnlessFocusStays(event: FocusEvent) {
+  const next = event.relatedTarget instanceof Node ? event.relatedTarget : null;
+  if (next && (trigger.value?.contains(next) || panel.value?.contains(next))) return;
+  scheduleClose();
+}
+
+/** The panel is teleported to the page end, so Tab from the trigger is routed into it by hand. */
+function enterPanel(event: KeyboardEvent) {
+  if (!visible.value || !scrollable.value || !panel.value) return;
+  event.preventDefault();
+  panel.value.focus();
+}
+
+/**
+ * Shift+Tab returns to the trigger. Plain Tab continues from the trigger's place in the page:
+ * focus moves there first and the browser's own Tab step then advances to the next control.
+ */
+function leavePanel(event: KeyboardEvent) {
+  if (event.shiftKey) event.preventDefault();
+  trigger.value?.focus();
+}
+
+/** Escape inside the panel closes it and hands focus back to the trigger. */
+function closeToTrigger() {
+  trigger.value?.focus();
+  close();
 }
 
 /**
@@ -114,6 +154,7 @@ function closeFromOutside(event: Event) {
 function close() {
   cancelClose();
   visible.value = false;
+  scrollable.value = false;
   window.removeEventListener('scroll', closeFromOutside, { capture: true });
   window.removeEventListener('resize', close);
   document.removeEventListener('pointerdown', closeFromOutside);
@@ -123,6 +164,12 @@ function close() {
 function scheduleClose() {
   cancelClose();
   closeTimer = window.setTimeout(close, 150);
+}
+
+/** The pointer leaving must not take the panel away from someone reading it with the keyboard. */
+function closeUnlessPanelFocused() {
+  if (panel.value?.contains(document.activeElement)) return;
+  scheduleClose();
 }
 
 onBeforeUnmount(close);
