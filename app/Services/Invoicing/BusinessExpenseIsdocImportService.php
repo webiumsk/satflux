@@ -100,6 +100,7 @@ class BusinessExpenseIsdocImportService
     /**
      * The library's PDF reader requires the XML declaration at the first byte, so it finds no ISDOC behind
      * a byte order mark or leading whitespace. Only such attachments are read here; the rest stay with the library.
+     * Malformed XML throws, as in the library's own PDF path, so the caller refuses the file instead of reading another source.
      *
      * @param  list<string>  $files
      */
@@ -107,11 +108,15 @@ class BusinessExpenseIsdocImportService
     {
         $candidates = [];
         foreach ($files as $content) {
-            if (str_starts_with($content, '<?xml') || strlen($content) >= self::ATTACHED_XML_BYTES) {
+            $xml = ltrim(str_starts_with($content, "\xEF\xBB\xBF") ? substr($content, 3) : $content);
+            if (! str_starts_with($xml, '<?xml') || ! str_contains($xml, '<Invoice')) {
                 continue;
             }
-            $xml = ltrim(str_starts_with($content, "\xEF\xBB\xBF") ? substr($content, 3) : $content);
-            if (str_starts_with($xml, '<?xml') && str_contains($xml, '<Invoice')) {
+            // Too large to read here or in the library, yet it may be the invoice that the printed pages show.
+            if (strlen($content) >= self::ATTACHED_XML_BYTES) {
+                return null;
+            }
+            if (! str_starts_with($content, '<?xml')) {
                 $candidates[] = $xml;
             }
         }

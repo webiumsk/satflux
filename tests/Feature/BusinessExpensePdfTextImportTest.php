@@ -491,6 +491,39 @@ class BusinessExpensePdfTextImportTest extends TestCase
     }
 
     #[Test]
+    public function an_oversized_isdoc_attachment_leaves_a_marked_one_beside_it_unread(): void
+    {
+        // The oversized document is too large to read and may be the invoice that the pages show.
+        $marked = "\xEF\xBB\xBF".$this->isdocXml('BOM-001');
+        $padding = '<!--'.str_repeat('x', 300000).'-->';
+        $this->actingAs($this->user);
+        foreach ([[$marked, $marked.$padding], [$marked.$padding, $marked], [$marked, substr($marked, 3).$padding]] as $attachments) {
+            $this->postJson($this->root(true).'detect-isdoc', ['file' => $this->pdf($this->invoice(), $attachments)])
+                ->assertOk()->assertJsonPath('data.has_isdoc', false)->assertJsonPath('data.extraction_source', null);
+            $this->postJson($this->root(true).'extract', ['file' => $this->pdf($this->invoice(), $attachments)])
+                ->assertUnprocessable()->assertJsonValidationErrors('file');
+        }
+        $this->assertDatabaseCount('audit_logs', 0);
+        $this->assertNoExpenseStored();
+    }
+
+    #[Test]
+    public function a_malformed_marked_isdoc_attachment_is_refused_like_a_malformed_unmarked_one(): void
+    {
+        $this->actingAs($this->user);
+        // Beside Factur-X data too: a broken ISDOC document does not hand the PDF over to the next source.
+        foreach (["\xEF\xBB\xBF".'<?xml version="1.0"?><Invoice broken>', [SyntheticFacturX::xml(), "\xEF\xBB\xBF".'<?xml version="1.0"?><Invoice broken>']] as $attachments) {
+            foreach (['detect-isdoc', 'extract'] as $endpoint) {
+                $response = $this->postJson($this->root(true).$endpoint, ['file' => $this->pdf($this->invoice(), $attachments)]);
+                $response->assertUnprocessable()->assertJsonValidationErrors('file');
+                $this->assertStringNotContainsString('Premature end', $response->getContent());
+            }
+        }
+        $this->assertDatabaseCount('audit_logs', 0);
+        $this->assertNoExpenseStored();
+    }
+
+    #[Test]
     public function text_pdf_cannot_bypass_review_through_the_legacy_direct_import_endpoint(): void
     {
         $this->actingAs($this->user)->postJson($this->root(false).'import', ['file' => $this->pdf($this->invoice()), 'mark_paid' => true])

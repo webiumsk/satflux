@@ -129,7 +129,9 @@ Two limits of the ISDOC path, found while measuring the Factur-X change.
   the first byte and reports no ISDOC. `BusinessExpenseIsdocImportService` now
   reads such an attachment itself from the contents that the bounded inspection
   hands over: only attachments with a mark or leading whitespace, under the
-  library's 256 KiB bound, and only when exactly one qualifies. Attachments that
+  library's 256 KiB bound, and only when exactly one qualifies. An invoice-shaped
+  attachment over that bound refuses the fallback, and malformed XML is refused
+  as it is on the library's own path. Attachments that
   the library reads stay with the library, which keeps its priority. The mapper
   is the same, so the payment rules do not change.
 - `.isdocx` was known to the reader but refused by upload validation. It is now
