@@ -1,5 +1,14 @@
 # Development decision log
 
+## Factur-X / ZUGFeRD data in expense PDFs - 2026-12-09
+
+The owner reports a hosting invoice that yields nothing. It carries Cross Industry
+Invoice XML as an attachment, and the structured path read ISDOC only. The XML is
+now read as a second structured source behind ISDOC. The earlier rule stays: a PDF
+with attachments never downgrades to its visible text. Payment details from this
+source always require payment review; applying the ISDOC payment rules to it is
+left to the owner. No dependency, route, schema or quota change is made.
+
 ## General text-PDF expense layouts - 2026-12-09
 
 The owner asks to generalize expense PDF extraction after another unread invoice.

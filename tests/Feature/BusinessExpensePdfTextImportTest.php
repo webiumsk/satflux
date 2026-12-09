@@ -21,6 +21,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Support\SyntheticFacturX;
 use Tests\TestCase;
 
 class BusinessExpensePdfTextImportTest extends TestCase
@@ -353,6 +354,49 @@ class BusinessExpensePdfTextImportTest extends TestCase
         $this->postJson($this->root(true).'extract', ['file' => $this->pdf($this->invoice(), $xml)])
             ->assertOk()->assertJsonPath('data.source', 'isdoc')
             ->assertJsonPath('data.external_number', 'STRUCTURED-001')->assertJsonPath('data.total', 25);
+    }
+
+    #[Test]
+    #[DataProvider('storageModes')]
+    public function an_attached_factur_x_invoice_is_read_instead_of_the_conflicting_visible_text(bool $ephemeral): void
+    {
+        $this->actingAs($this->user)->postJson($this->root($ephemeral).'detect-isdoc', ['file' => $this->pdf($this->invoice(), SyntheticFacturX::xml())])
+            ->assertOk()->assertJsonPath('data.has_isdoc', false)->assertJsonPath('data.extraction_source', 'facturx')
+            ->assertJsonPath('data.quota.used', 0)->assertJsonMissingPath('data.total');
+        $this->postJson($this->root($ephemeral).'extract', ['file' => $this->pdf($this->invoice(), SyntheticFacturX::xml())])
+            ->assertOk()->assertJsonPath('data.source', 'facturx')
+            ->assertJsonPath('data.supplier_name', 'Synthetic Hosting GmbH')
+            ->assertJsonPath('data.external_number', 'FX-2026-0042')
+            ->assertJsonPath('data.issue_date', '2026-11-03')->assertJsonPath('data.due_date', '2026-11-17')
+            ->assertJsonPath('data.total', 48.5)->assertJsonPath('data.currency', 'EUR')
+            ->assertJsonPath('data.supplier_iban', 'DE89370400440532013000')
+            ->assertJsonPath('data.payment_review_required', true)
+            ->assertJsonPath('quota.used', 1)->assertJsonMissingPath('data.supplier_inferred');
+        $this->assertSame(1, AuditLog::where('action', BusinessExpenseIsdocQuotaService::EXTRACT_ACTION)->count());
+        $this->assertNoExpenseStored();
+    }
+
+    #[Test]
+    public function an_unreadable_factur_x_attachment_neither_offers_a_draft_nor_falls_back_to_the_text(): void
+    {
+        $this->actingAs($this->user);
+        foreach ([SyntheticFacturX::xml(['number' => '']), substr(SyntheticFacturX::xml(), 0, -30)] as $xml) {
+            $this->postJson($this->root(true).'detect-isdoc', ['file' => $this->pdf($this->invoice(), $xml)])
+                ->assertOk()->assertJsonPath('data.has_isdoc', false)->assertJsonPath('data.extraction_source', null);
+            $this->postJson($this->root(true).'extract', ['file' => $this->pdf($this->invoice(), $xml)])
+                ->assertUnprocessable()->assertJsonValidationErrors('file');
+        }
+        $this->assertDatabaseCount('audit_logs', 0);
+        $this->assertNoExpenseStored();
+    }
+
+    #[Test]
+    public function factur_x_cannot_bypass_review_through_the_legacy_direct_import_endpoint(): void
+    {
+        $this->actingAs($this->user)->postJson($this->root(false).'import', ['file' => $this->pdf($this->invoice(), SyntheticFacturX::xml()), 'mark_paid' => true])
+            ->assertUnprocessable()->assertJsonValidationErrors('file');
+        $this->assertDatabaseCount('audit_logs', 0);
+        $this->assertNoExpenseStored();
     }
 
     #[Test]
