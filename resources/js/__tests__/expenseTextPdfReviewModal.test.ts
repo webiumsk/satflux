@@ -11,8 +11,8 @@ const values: ExpenseTextPdfReviewValues = {
 };
 let wrapper: VueWrapper | undefined;
 let trigger: HTMLButtonElement | undefined;
-function render(input: ExpenseTextPdfReviewValues | null = values) {
-  wrapper = mount(ExpenseTextPdfReviewModal, { props: { open: true, values: input }, attachTo: document.body,
+function render(input: ExpenseTextPdfReviewValues | null = values, supplierInferred = false) {
+  wrapper = mount(ExpenseTextPdfReviewModal, { props: { open: true, values: input, supplierInferred }, attachTo: document.body,
     global: { plugins: [createI18n({ legacy: false, locale: 'en', messages: { en } })], stubs: { Teleport: true } },
   });
   return wrapper;
@@ -32,6 +32,14 @@ describe('text-PDF expense value review', () => {
     await modal.findAll('button').find(button => button.text() === en.invoicing.expense_pdf_text_review_save)!.trigger('click');
     expect(modal.emitted('confirm')).toEqual([[]]);
     expect(values.total).toBe('12.00');
+  });
+
+  it('marks an estimated supplier only when the draft says so', () => {
+    expect(render().text()).not.toContain(en.invoicing.expense_pdf_text_supplier_inferred);
+    wrapper!.unmount();
+    expect(render(values, true).text()).toContain(en.invoicing.expense_pdf_text_supplier_inferred);
+    wrapper!.unmount();
+    expect(render(null, true).text()).not.toContain(en.invoicing.expense_pdf_text_supplier_inferred);
   });
 
   it('escapes document content as text rather than rendering markup', () => {

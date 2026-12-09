@@ -13,6 +13,7 @@ import { useStoresStore } from "@/store/stores";
 
 type CompanySummaryCache = {
     name: string;
+    names: string[];
     hasBankAccount: boolean;
     bankAccountLabel: string;
     defaultCurrency: string;
@@ -39,6 +40,8 @@ function useServerInvoicingCompanySummary() {
     const route = useRoute();
     const companyId = computed(() => (route.params.companyId as string) || "");
     const companyName = ref("");
+    // Legal and trade name, for comparing with a company printed on a document.
+    const companyNames = ref<string[]>([]);
     const hasBankAccount = ref(false);
     const bankAccountLabel = ref("");
     const defaultCurrency = ref("EUR");
@@ -50,6 +53,7 @@ function useServerInvoicingCompanySummary() {
 
         if (!cid) {
             resetSummaryState(companyName, hasBankAccount, bankAccountLabel, defaultCurrency, summaryLoaded);
+            companyNames.value = [];
             return;
         }
 
@@ -57,6 +61,7 @@ function useServerInvoicingCompanySummary() {
         if (cached) {
             if (requestId !== summaryRequestSeq) return;
             companyName.value = cached.name;
+            companyNames.value = cached.names;
             hasBankAccount.value = cached.hasBankAccount;
             bankAccountLabel.value = cached.bankAccountLabel;
             defaultCurrency.value = cached.defaultCurrency;
@@ -72,9 +77,11 @@ function useServerInvoicingCompanySummary() {
             const bank = !!summary.has_bank_account;
             const label = summary.bank_account_label || "";
             const currency = summary.default_currency || "EUR";
-            const entry = { name, hasBankAccount: bank, bankAccountLabel: label, defaultCurrency: currency };
+            const names = [summary.legal_name, summary.trade_name].filter((value): value is string => !!value);
+            const entry = { name, names, hasBankAccount: bank, bankAccountLabel: label, defaultCurrency: currency };
             summaryByCompany.set(cid, entry);
             companyName.value = name;
+            companyNames.value = names;
             hasBankAccount.value = bank;
             bankAccountLabel.value = label;
             defaultCurrency.value = currency;
@@ -82,6 +89,7 @@ function useServerInvoicingCompanySummary() {
         } catch {
             if (requestId !== summaryRequestSeq) return;
             resetSummaryState(companyName, hasBankAccount, bankAccountLabel, defaultCurrency, summaryLoaded);
+            companyNames.value = [];
         }
     }
 
@@ -94,6 +102,7 @@ function useServerInvoicingCompanySummary() {
     return {
         companyId,
         companyName,
+        companyNames,
         hasBankAccount,
         bankAccountLabel,
         defaultCurrency,
@@ -121,6 +130,11 @@ function useLocalInvoicingCompanySummary() {
         const row = companyRows.value.find((c) => c.id === companyId.value);
         if (!row) return "";
         return row.tradeName || row.legalName || "";
+    });
+
+    const companyNames = computed(() => {
+        const row = companyRows.value.find((c) => c.id === companyId.value);
+        return [row?.legalName, row?.tradeName].filter((value): value is NonNullable<typeof value> => !!value).map(String);
     });
 
     const hasBankAccount = computed(() => {
@@ -162,6 +176,7 @@ function useLocalInvoicingCompanySummary() {
     return {
         companyId,
         companyName,
+        companyNames,
         hasBankAccount,
         bankAccountLabel,
         defaultCurrency,

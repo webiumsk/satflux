@@ -245,9 +245,17 @@ describe("expense attachment page integration", () => {
         return review;
     }
 
+    it.each([true, false])("marks an estimated supplier in the detail review without replacing the saved supplier (local=%s)", async local => {
+        const review = await openTextReview(local, () => (local ? mocks.localExtract : mocks.extract).mockResolvedValue({ data: {
+            ...draft, source: "pdf_text", supplier_name: "Estimated Hosting LLC", title: "Estimated Hosting LLC", supplier_inferred: true }, quota }));
+        expect(review.props("supplierInferred")).toBe(true);
+        expect(review.props("values")).toMatchObject({ supplier_name: "Retained supplier", title: "Estimated Hosting LLC", payment_review_required: true });
+    });
+
     it.each([true, false].flatMap(local => [true, false].map(accept => ({ local, accept }))))(
         "requires an explicit detail text-PDF review decision (local=$local, accept=$accept)", async ({ local, accept }) => {
             const review = await openTextReview(local);
+            expect(review.props("supplierInferred")).toBe(false);
             const approvedValues = review.props("values");
             expect(approvedValues).toMatchObject({ supplier_name: "Retained supplier", supplier_iban: "CZ6508000000192000145399",
                 title: draft.title, total: draft.total, variable_symbol: "00019", payment_review_required: true });

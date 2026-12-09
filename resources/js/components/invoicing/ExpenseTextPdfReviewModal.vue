@@ -15,6 +15,7 @@
           </div>
         </dl>
         <p v-else class="mt-4 text-sm text-gray-600">{{ t('invoicing.expense_pdf_text_review_empty') }}</p>
+        <p v-if="supplierInferred && rows.length" class="mt-4 rounded-md bg-amber-50 p-3 text-sm text-amber-900">{{ t('invoicing.expense_pdf_text_supplier_inferred') }}</p>
         <div v-if="needsCurrency" class="mt-4">
           <label :for="currencyId" class="invoicing-sf-label">{{ t('invoicing.expense_import_field_currency') }}</label>
           <ExpenseCurrencySelect :id="currencyId" v-model="selectedCurrency" :previous-invoice-currency="previousCurrency || ''" />
@@ -38,7 +39,7 @@ import type { ExpenseSavePayload } from '../../evolu/expenseCrud';
 export type ExpenseTextPdfReviewValues = Pick<ExpenseSavePayload,
   'supplier_name' | 'supplier_iban' | 'title' | 'external_number' | 'variable_symbol' | 'constant_symbol' | 'specific_symbol'
   | 'issue_date' | 'delivery_date' | 'due_date' | 'total' | 'currency' | 'internal_note'>;
-const props = defineProps<{ open: boolean; values: ExpenseTextPdfReviewValues | null; previousCurrency?: string }>();
+const props = defineProps<{ open: boolean; values: ExpenseTextPdfReviewValues | null; previousCurrency?: string; supplierInferred?: boolean }>();
 const emit = defineEmits<{ confirm: [currency?: string]; cancel: [] }>();
 const { t } = useI18n();
 const dialogRoot = ref<HTMLElement | null>(null);

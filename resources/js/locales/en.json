@@ -2183,7 +2183,8 @@
     "expense_pdf_text_review_body": "Check these values against the original document. Save the extracted values or keep only the attachment.",
     "expense_pdf_text_review_save": "Save extracted values",
     "expense_pdf_text_review_skip": "Keep attachment only",
-    "expense_pdf_text_review_empty": "No supported fields were extracted. Keep the attachment and enter the details manually."
+    "expense_pdf_text_review_empty": "No supported fields were extracted. Keep the attachment and enter the details manually.",
+    "expense_pdf_text_supplier_inferred": "The document does not label its supplier, so the supplier name is an estimate. Check it against the original document."
   },
   "common": {
     "danger_type_word_label": "Type {word} to confirm",

@@ -1,5 +1,17 @@
 # Project state
 
+## General text-PDF expense layouts - 2026-12-09
+
+Local branch `feat/expense-pdf-universal-extraction` is based on `f6160633`. Expense
+extraction from text PDFs now normalizes common text layouts before mapping fields
+and reads bare totals, settled balances, `$`/`£` amounts and German, Polish and
+Spanish labels. With owner approval it also estimates a supplier printed without
+a role label and marks the estimate in the form and the detail preview. On 335
+local text PDFs the extracted fields rise from 790 to 1239 with no changed or lost
+value. The reported invoice yields its number, both dates, total, currency and an
+estimated supplier. Focused PHP and JavaScript suites, lint, typecheck, locale
+parity, Pint and PHPStan pass locally. Nothing is committed, pushed or deployed. See [the extraction notes](EXPENSE_TEXT_PDF_EXTRACTION.md).
+
 ## VAT invoice expense import - 2026-12-06
 
 Local expense detection and extraction read the reported VAT invoice. Its number, issue date, gross amount and currency matched an independent reading of the original. Synthetic HTTP tests exercise company and ephemeral imports, malformed streams and manual payment review.

@@ -39,7 +39,7 @@ vi.mock('@/evolu/companyShareRegistry', () => ({ ownerIdForCompany: () => undefi
 vi.mock('@/evolu/flags', () => ({ isInvoicingLocalFirst: () => mocks.local }));
 vi.mock('@/evolu/client', () => ({ expenseByIdIncludingDeletedQuery: vi.fn() }));
 vi.mock('@/composables/useInvoicingLayout', () => ({ useInvoicingLayout: () => ({ companyId, rememberCompany: vi.fn() }) }));
-vi.mock('@/composables/useInvoicingCompanySummary', () => ({ useInvoicingCompanySummary: () => ({ defaultCurrency: ref('EUR') }) }));
+vi.mock('@/composables/useInvoicingCompanySummary', () => ({ useInvoicingCompanySummary: () => ({ defaultCurrency: ref('EUR'), companyNames: ref(['Own Synthetic s.r.o.']) }) }));
 vi.mock('@/composables/useInvoicingExpenses', () => ({ useInvoicingExpense: () => ({
   evolu: { loadQuery: mocks.lookup, appOwner: Promise.resolve({ id: 'synthetic-owner' }) }, expense: ref(existingExpense), expenseRows: ref([]), refresh: mocks.refresh,
 }) }));
@@ -508,6 +508,24 @@ describe('structured supplier snapshots and received credit notes', () => {
     expect(wrapper!.text()).toContain(en.invoicing.expense_pdf_text_prefilled);
     await extract({ source: 'isdoc', external_number: 'XML-01' });
     expect(wrapper!.text()).toContain(en.invoicing.expense_import_prefilled);
+  });
+
+  it('prefills an estimated supplier with a notice and never the own company', async () => {
+    await render();
+    await extract({ source: 'pdf_text', supplier_name: 'Synthetic Hosting LLC', title: 'Synthetic Hosting LLC', supplier_inferred: true });
+    expect(value('#expense-supplier-name')).toBe('Synthetic Hosting LLC');
+    expect(value('#expense-supplier-iban')).toBe('');
+    expect(wrapper!.text()).toContain(en.invoicing.expense_pdf_text_supplier_inferred);
+    await extract({ source: 'pdf_text', supplier_name: 'Labelled Supplier Ltd.' });
+    expect(wrapper!.text()).not.toContain(en.invoicing.expense_pdf_text_supplier_inferred);
+  });
+
+  it('ignores an estimated supplier that is the own company', async () => {
+    await render();
+    await extract({ source: 'pdf_text', supplier_name: 'OWN SYNTHETIC, s. r. o.', title: 'Own Synthetic s.r.o.', supplier_inferred: true, external_number: 'TEXT-02' });
+    expect(value('#expense-supplier-name')).toBe('');
+    expect(wrapper!.text()).toContain(en.invoicing.expense_pdf_text_prefilled);
+    expect(wrapper!.text()).not.toContain(en.invoicing.expense_pdf_text_supplier_inferred);
   });
 
   it.each([true, false])('preserves omitted supplier snapshots from a partial text-PDF draft without a contact (local=%s)', async local => {

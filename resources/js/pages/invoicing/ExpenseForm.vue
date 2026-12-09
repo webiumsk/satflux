@@ -216,6 +216,7 @@ import {
   useExpenseIsdocAttachment,
   type ExpenseImportDraft,
 } from '../../composables/useExpenseIsdocAttachment';
+import { withoutOwnInferredSupplier } from '../../utils/expenseInferredSupplier';
 import { useInvoicingCompanySummary } from '../../composables/useInvoicingCompanySummary';
 import { useInvoicingExpense } from '../../composables/useInvoicingExpenses';
 import { useExpenseSupplierContacts } from '../../composables/useExpenseSupplierContacts';
@@ -249,7 +250,7 @@ watch([companyId, expenseId, () => route.name], () => {
 const localFirst = isInvoicingLocalFirst();
 const expenseResource = useInvoicingExpense(companyId, expenseId);
 const expenseRows = computed(() => toAppRows<EvoluExpenseRow>(expenseResource.expenseRows.value));
-const { defaultCurrency } = useInvoicingCompanySummary();
+const { defaultCurrency, companyNames } = useInvoicingCompanySummary();
 const { contacts: supplierContacts, loading: contactsLoading, failed: contactsFailed, refresh: refreshContacts } = useExpenseSupplierContacts(companyId);
 
 const {
@@ -443,7 +444,8 @@ function syncDeliveryDateDefault() {
   }
 }
 
-function applyImportDraft(draft: ExpenseImportDraft) {
+function applyImportDraft(extracted: ExpenseImportDraft) {
+  const draft = withoutOwnInferredSupplier(extracted, companyNames?.value ?? []);
   confirmedPaymentTuple.value = null;
   if (hasExpensePaymentEvidence(draft.internal_note)) {
     originalPaymentState.value.note = [originalPaymentState.value.note, draft.internal_note].filter(Boolean).join('\n');
@@ -515,6 +517,9 @@ function applyImportDraft(draft: ExpenseImportDraft) {
     allowCurrencyDefault.value = false;
   }
   importNotice.value = t(partialTextDraft ? 'invoicing.expense_pdf_text_prefilled' : 'invoicing.expense_import_prefilled');
+  if (draft.supplier_inferred && extractedSupplier.name && sameName(form.value.supplier_name, extractedSupplier.name)) {
+    importNotice.value += ` ${t('invoicing.expense_pdf_text_supplier_inferred')}`;
+  }
 }
 
 async function onFileSelected(file: File) {

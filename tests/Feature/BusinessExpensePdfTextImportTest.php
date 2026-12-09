@@ -181,6 +181,24 @@ class BusinessExpensePdfTextImportTest extends TestCase
 
     #[Test]
     #[DataProvider('storageModes')]
+    public function hosting_invoice_with_a_numbered_heading_and_dollar_totals_prefills_an_expense_draft(bool $ephemeral): void
+    {
+        $text = "UNPAID\nSynthetic Hosting LLC\nVAT Number: EU100000000\nInvoice #100042\nInvoice Date: 03.11.2026\nDue Date: 10.11.2026\nInvoiced To\nSynthetic buyer\nSub Total $48.50\nCredit $0.00\nTotal $48.50\nBalance $48.50";
+        $this->actingAs($this->user)->postJson($this->root($ephemeral).'detect-isdoc', ['file' => $this->pdf($text)])
+            ->assertOk()->assertJsonPath('data.extraction_source', 'pdf_text')->assertJsonPath('data.quota.used', 0);
+        $this->postJson($this->root($ephemeral).'extract', ['file' => $this->pdf($text)])
+            ->assertOk()->assertJsonPath('data.source', 'pdf_text')
+            ->assertJsonPath('data.external_number', '100042')
+            ->assertJsonPath('data.issue_date', '2026-11-03')->assertJsonPath('data.due_date', '2026-11-10')
+            ->assertJsonPath('data.total', 48.50)->assertJsonPath('data.currency', 'USD')
+            ->assertJsonPath('data.payment_review_required', true)
+            ->assertJsonPath('data.supplier_name', 'Synthetic Hosting LLC')->assertJsonPath('data.supplier_inferred', true)
+            ->assertJsonMissingPath('data.supplier_iban')->assertJsonPath('quota.used', 1);
+        $this->assertNoExpenseStored();
+    }
+
+    #[Test]
+    #[DataProvider('storageModes')]
     public function vat_invoice_with_an_empty_compressed_stream_returns_the_gross_total(bool $ephemeral): void
     {
         $text = "VAT Invoice\nVAT Invoice Number: VAT-0042\nVAT Invoice Date: 2028-03-04\nSynthetic service\tUSD 50.00\nExchange rate: 1 USD = 0.80 EUR\nTOTAL AMOUNT\tEUR 48.00\nTOTAL VAT\tEUR 8.00";

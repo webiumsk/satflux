@@ -859,6 +859,262 @@ class BusinessExpensePdfTextImportTest extends TestCase
     }
 
     #[Test]
+    public function a_heading_with_the_document_number_and_symbol_marked_totals_are_read(): void
+    {
+        $draft = (new BusinessExpensePdfTextImportService)->extractFromText(
+            "UNPAID\nSynthetic Hosting LLC\n1 Synthetic Street\nVAT Number: EU100000000\nInvoice #100042\nInvoice Date: 03.11.2026\nDue Date: 10.11.2026\n"
+            ."Invoiced To\nSynthetic Buyer LLC\nDescription\tTotal\nServer (10.11.2026 - 09.12.2026)\n$48.50\nSub Total $48.50\nCredit $0.00\nTotal $48.50\nBalance $48.50"
+        );
+        $this->assertSame('100042', $draft['external_number']);
+        $this->assertSame('2026-11-03', $draft['issue_date']);
+        $this->assertSame('2026-11-10', $draft['due_date']);
+        $this->assertSame(48.50, $draft['total']);
+        $this->assertSame('USD', $draft['currency']);
+        // The seller has no role label. Its own tax registration before a differently named buyer marks an estimate.
+        $this->assertSame('Synthetic Hosting LLC', $draft['supplier_name']);
+        $this->assertSame('Synthetic Hosting LLC', $draft['title']);
+        $this->assertTrue($draft['supplier_inferred']);
+        $this->assertArrayNotHasKey('supplier_iban', $draft);
+        $this->assertTrue($draft['payment_review_required']);
+    }
+
+    /** @return array<string, array{string, ?string}> */
+    public static function unlabelledSellers(): array
+    {
+        $seller = "Synthetic Hosting LLC\n1 Synthetic Street\nVAT Number: EU100000000\n";
+
+        return [
+            'registration before a named buyer' => [$seller."Invoiced To\nSynthetic Buyer LLC", 'Synthetic Hosting LLC'],
+            'registration several address rows below' => ["Synthetic Ireland, Limited\n6th Floor\nSynthetic Street\nDublin 4\nD04 0000\nIreland\nbilling@example.com\nIE VATIE1234567AB\nBill to\nSynthetic Person\nSK VATSK2020000000", 'Synthetic Ireland, Limited'],
+            'Slovak registration' => ["Synthetic Dodávky, s.r.o.\nSynthetic 1, 010 01 Synthetic\nIČO: 12345678  IČ DPH: SK2020000000\nOdberateľ:\nSynthetic Shop s.r.o.", 'Synthetic Dodávky, s.r.o.'],
+            'postal addressee without a registration above the seller' => ["Synthetic Shop s.r.o.\nSynthetic 2\n".$seller."Odberateľ:\nSynthetic Shop s.r.o.", 'Synthetic Hosting LLC'],
+            'an account in the seller block is not attached' => [$seller."IBAN: SK6807200002891987426353\nBill to: Synthetic Buyer LLC", 'Synthetic Hosting LLC'],
+            'no buyer label' => [$seller.'Synthetic Buyer LLC', null],
+            'no registration' => ["Synthetic Hosting LLC\n1 Synthetic Street\nBill to: Synthetic Buyer LLC", null],
+            'registration without a number' => ["Synthetic Hosting LLC\nIČ DPH:\nBill to: Synthetic Buyer LLC", null],
+            'registration after too many rows' => ["Synthetic Hosting LLC\n1\n2\n3\n4\n5\n6\n7\n8\nVAT Number: EU100000000\nBill to: Synthetic Buyer LLC", null],
+            'the company is the labelled buyer' => ["Synthetic Shop s.r.o.\nIČO: 12345678\nOdberateľ:\nSYNTHETIC SHOP s. r. o.", null],
+            'two registered companies' => [$seller."Synthetic Other Ltd.\nVAT Number: EU200000000\nBill to: Synthetic Buyer LLC", null],
+            'a registered bank' => ["Synthetic banka, a.s.\nIČO: 12345678\nBill to: Synthetic Buyer LLC", null],
+            'company after the buyer label' => ["Bill to: Synthetic Person\nSynthetic Trading s.r.o.\nIČO: 12345678", null],
+            'an unread seller label' => ["Supplier:\nInvoice\n".$seller.'Bill to: Synthetic Buyer LLC', null],
+            'a sentence ending in a short word' => ["Ďakujeme, že ste sa\nIČO: 12345678\nBill to: Synthetic Buyer LLC", null],
+            'a row with a colon' => ["Note: Synthetic Hosting LLC\nVAT Number: EU100000000\nBill to: Synthetic Buyer LLC", null],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('unlabelledSellers')]
+    public function an_unlabelled_supplier_is_estimated_only_from_its_registration_before_a_named_buyer(string $parties, ?string $expected): void
+    {
+        $draft = (new BusinessExpensePdfTextImportService)->extractFromText($parties."\nInvoice no.: INV-001\nTotal due: 19.50 EUR");
+        $this->assertSame($expected, $draft['supplier_name'] ?? null);
+        $this->assertSame($expected, $draft['title'] ?? null);
+        $this->assertSame($expected !== null, $draft['supplier_inferred'] ?? false);
+        // An estimated supplier never brings a payment account with it.
+        if ($expected !== null) {
+            $this->assertArrayNotHasKey('supplier_iban', $draft);
+        }
+        $this->assertTrue($draft['payment_review_required']);
+    }
+
+    #[Test]
+    public function a_labelled_supplier_is_not_marked_as_an_estimate(): void
+    {
+        $draft = (new BusinessExpensePdfTextImportService)->extractFromText($this->invoice("Synthetic Other Ltd.\nVAT Number: EU200000000"));
+        $this->assertSame('Synthetic supplier s.r.o.', $draft['supplier_name']);
+        $this->assertSame('SK6807200002891987426353', $draft['supplier_iban']);
+        $this->assertArrayNotHasKey('supplier_inferred', $draft);
+    }
+
+    /** @return array<string, array{string, ?string}> */
+    public static function headingIdentifiers(): array
+    {
+        return [
+            'Slovak heading' => ['Faktúra 20260103', '20260103'],
+            'prefixed identifier' => ['Faktúra INV20260001', 'INV20260001'],
+            'tax document heading' => ['FAKTÚRA - DAŇOVÝ DOKLAD  6612996*95*26*3*47833', '6612996*95*26*3*47833'],
+            'hash before a lettered identifier' => ['Invoice #INV-2026-7', 'INV-2026-7'],
+            'short joined identifier' => ['Invoice numberD28C59F8-0022', 'D28C59F8-0022'],
+            'heading with a date' => ['Invoice 2026-12-04', null],
+            'heading with a year' => ['Invoice 2026', null],
+            'heading with a short number' => ['Invoice 12', null],
+            'heading with a lower-case word' => ['Invoice overdue123', null],
+            'heading inside a sentence' => ['See invoice 20260103', null],
+            'heading with trailing prose' => ['Invoice 20260103 is overdue', null],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('headingIdentifiers')]
+    public function a_bare_invoice_heading_supplies_only_an_unambiguous_identifier(string $heading, ?string $expected): void
+    {
+        $draft = (new BusinessExpensePdfTextImportService)->extractFromText($heading."\nDue date: 2026-12-11\nTotal due: 5.00 EUR");
+        $this->assertSame($expected, $draft['external_number'] ?? null);
+        // Without a recognized heading the document type, and so the sign of its total, stays unknown.
+        $this->assertSame($expected === null ? null : 5.0, $draft['total'] ?? null);
+    }
+
+    #[Test]
+    public function an_invoice_heading_inside_a_credit_document_is_a_reference(): void
+    {
+        $service = new BusinessExpensePdfTextImportService;
+        $draft = $service->extractFromText("Credit note\nInvoice 12345\nTotal due: 50 EUR");
+        $this->assertArrayNotHasKey('external_number', $draft);
+        $this->assertSame(-50.0, $draft['total']);
+
+        foreach (["Gutschrift\nRechnungsnummer: RE-2026-0042", "Opravný daňový doklad\nFaktúra č.: 2026001", "Storno faktúra\nFaktúra č.: 2026001"] as $header) {
+            $draft = $service->extractFromText($header."\nTotal due: 50 EUR");
+            $this->assertArrayNotHasKey('total', $draft, $header);
+        }
+        $draft = $service->extractFromText("Faktúra č.: 2026001\nStorno poplatok podľa podmienok\nTotal due: 50 EUR");
+        $this->assertSame(50.0, $draft['total']);
+    }
+
+    /** @return array<string, array{string, ?float, ?string}> */
+    public static function bareTotals(): array
+    {
+        return [
+            'single total' => ["Subtotal $80.00\nTotal VAT $16.00\nTotal $96.00", 96.0, 'USD'],
+            'net total before a larger qualified total' => ["Total $80.00\nTax $16.00\nTotal incl. tax $96.00", null, 'USD'],
+            'unreadable qualified total' => ["Total $80.00\nTotal incl. tax $96.00 approx.", null, 'USD'],
+            'conflicting totals' => ["Total $80.00\nTotal $96.00", null, 'USD'],
+            'qualified total takes priority' => ["Total $80.00\nAmount due $96.00", null, 'USD'],
+            'pound sign' => ['Total £12.50', 12.5, 'GBP'],
+            'euro after the amount' => ['Total 100,00 €', 100.0, 'EUR'],
+            'same currency marked twice' => ['Total due: $96.00 USD', 96.0, 'USD'],
+            'dollar in a document naming another dollar country' => ["Toronto, Canada\nTotal $96.00", 96.0, null],
+            'prefixed dollar sign' => ['Total CA$96.00', null, null],
+            'explicit United States dollar note' => ["Prices in US$\nTotal $96.00", 96.0, 'USD'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('bareTotals')]
+    public function a_bare_total_row_is_used_only_without_a_competing_total(string $summary, ?float $total, ?string $currency): void
+    {
+        $draft = (new BusinessExpensePdfTextImportService)->extractFromText("Invoice no.: 10001\n".$summary);
+        $this->assertSame($total, $draft['total'] ?? null);
+        $this->assertSame($currency, $draft['currency'] ?? null);
+        $this->assertTrue($draft['payment_review_required']);
+    }
+
+    #[Test]
+    public function a_fully_paid_invoice_keeps_its_printed_total_with_payment_evidence(): void
+    {
+        $service = new BusinessExpensePdfTextImportService;
+        $header = "Invoice\nInvoice numberAB12CD34-0007\nDate of issue 5 December 2026\n";
+        $draft = $service->extractFromText($header."Subtotal\t€180.00\nTotal\t€180.00\nAmount paid\t€180.00\nAmount due\t€0.00");
+        $this->assertSame('2026-12-05', $draft['issue_date']);
+        $this->assertSame(180.0, $draft['total']);
+        $this->assertSame('EUR', $draft['currency']);
+        $this->assertTrue(ExpensePaymentReview::hasPaymentEvidence($draft['internal_note']));
+
+        $draft = $service->extractFromText("DODÁVATEĽ\nSynthetic seller s.r.o.\nFaktúra 20260103\nODBERATEĽ\nSynthetic buyer\nCelková suma\t23,08 EUR\nUhradené\t23,08 EUR\nSuma na úhradu\t0,00 EUR\nSUMA NA ÚHRADU\n0,00 EUR");
+        $this->assertSame('20260103', $draft['external_number']);
+        $this->assertSame('Synthetic seller s.r.o.', $draft['supplier_name']);
+        $this->assertSame(23.08, $draft['total']);
+        $this->assertTrue(ExpensePaymentReview::hasPaymentEvidence($draft['internal_note']));
+
+        foreach ([
+            'zero balance without a paid row' => "Total\t€180.00\nAmount due\t€0.00",
+            'partial payment' => "Total\t€180.00\nAmount paid\t€80.00\nAmount due\t€100.00",
+            'paid amount differs from the total' => "Total\t€180.00\nAmount paid\t€170.00\nAmount due\t€0.00",
+            'conflicting paid rows' => "Total\t€180.00\nAmount paid\t€180.00\nPaid\t€90.00\nAmount due\t€0.00",
+        ] as $case => $summary) {
+            $this->assertArrayNotHasKey('total', $service->extractFromText($header.$summary), $case);
+        }
+    }
+
+    #[Test]
+    public function a_column_of_labels_is_paired_with_its_column_of_values(): void
+    {
+        $service = new BusinessExpensePdfTextImportService;
+        $draft = $service->extractFromText(
+            "Faktúra č.: 77\nPredávajúci:\nSynthetic seller, s.r.o.\nDátum vystavenia:\nDátum zdaniteľného plnenia:\nSpôsob platby:\nMena:\n 2026-10-29\n2026-10-26\nOnline\nEUR\n"
+            ."Kupujúci: Synthetic buyer\nČiastka k úhrade EUR: 49.98"
+        );
+        $this->assertSame('Synthetic seller, s.r.o.', $draft['supplier_name']);
+        $this->assertSame('2026-10-29', $draft['issue_date']);
+        $this->assertSame('2026-10-26', $draft['delivery_date']);
+        $this->assertSame(49.98, $draft['total']);
+        $this->assertSame('EUR', $draft['currency']);
+
+        $draft = $service->extractFromText("Faktúra č.: 77\nDátum vystavenia:\nDátum splatnosti:\n01.11.2026\n15.11.2026");
+        $this->assertSame(['2026-11-01', '2026-11-15'], [$draft['issue_date'], $draft['due_date']]);
+    }
+
+    #[Test]
+    public function an_unpaired_column_of_date_labels_supplies_no_dates(): void
+    {
+        $service = new BusinessExpensePdfTextImportService;
+        // One value is missing, so no row can be attributed to a label.
+        foreach ([
+            "Dátum vystavenia:\nDátum dodania:\nDátum splatnosti:\n01.11.2026\n15.11.2026\nSynthetic note",
+            "Dátum vystavenia:\nDátum splatnosti:\n15.11.2026\nSynthetic note",
+        ] as $column) {
+            $draft = $service->extractFromText("Faktúra č.: 77\n".$column);
+            foreach (['issue_date', 'delivery_date', 'due_date'] as $field) {
+                $this->assertArrayNotHasKey($field, $draft, $column);
+            }
+        }
+
+        // An untyped label at the end of the column keeps the value printed below it.
+        $draft = $service->extractFromText("Faktúra č.: 77\nOdberateľ:\nDátum vyhotovenia faktúry:\nDátum splatnosti:\nDodávateľ:\nSynthetic seller, s.r.o.\nč. 47\n935 05 Synthetic\n#2743");
+        $this->assertSame('Synthetic seller, s.r.o.', $draft['supplier_name']);
+        $this->assertArrayNotHasKey('issue_date', $draft);
+        $this->assertArrayNotHasKey('due_date', $draft);
+    }
+
+    #[Test]
+    public function a_due_date_before_the_issue_date_discards_both(): void
+    {
+        $draft = (new BusinessExpensePdfTextImportService)->extractFromText("Faktúra č.: 77\nDátum vystavenia: 15.11.2026\nDátum dodania: 14.11.2026\nDátum splatnosti: 01.11.2026");
+        $this->assertArrayNotHasKey('issue_date', $draft);
+        $this->assertArrayNotHasKey('due_date', $draft);
+        $this->assertSame('2026-11-14', $draft['delivery_date']);
+    }
+
+    /** @return array<string, array{string, array<string, mixed>}> */
+    public static function otherLanguages(): array
+    {
+        return [
+            'German' => ["Rechnung\nLieferant: Synthetic GmbH\nKunde: Synthetic Kunde\nRechnungsnummer: RE-2026-0042\nRechnungsdatum: 01.12.2026\nLeistungsdatum: 30.11.2026\nFällig am: 15.12.2026\nNettobetrag 100,00 EUR\nUSt 19 % 19,00 EUR\nGesamtbetrag 119,00 EUR",
+                ['external_number' => 'RE-2026-0042', 'supplier_name' => 'Synthetic GmbH', 'issue_date' => '2026-12-01', 'delivery_date' => '2026-11-30', 'due_date' => '2026-12-15', 'total' => 119.0, 'currency' => 'EUR']],
+            'Polish' => ["Faktura VAT nr FV/12/2026\nSprzedawca: Synthetic sp. z o.o.\nNabywca: Synthetic klient\nData wystawienia: 01.12.2026\nTermin płatności: 15.12.2026\nRazem do zapłaty: 123,00 PLN",
+                ['external_number' => 'FV/12/2026', 'supplier_name' => 'Synthetic sp. z o.o.', 'issue_date' => '2026-12-01', 'due_date' => '2026-12-15', 'total' => 123.0, 'currency' => 'PLN']],
+            'Spanish with an ambiguous slash date' => ["Factura\nNúmero de factura: F-2026-17\nFecha de emisión: 01/12/2026\nFecha de vencimiento: 31/12/2026\nTotal a pagar: 121,00 EUR",
+                ['external_number' => 'F-2026-17', 'issue_date' => null, 'due_date' => '2026-12-31', 'total' => 121.0, 'currency' => 'EUR']],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('otherLanguages')]
+    public function supports_common_german_polish_and_spanish_labels(string $text, array $fields): void
+    {
+        $draft = (new BusinessExpensePdfTextImportService)->extractFromText($text);
+        foreach ($fields as $field => $expected) {
+            $this->assertSame($expected, $draft[$field] ?? null, $field);
+        }
+        $this->assertTrue($draft['payment_review_required']);
+    }
+
+    #[Test]
+    public function an_ordinary_sentence_after_a_payable_word_is_not_an_unreadable_total(): void
+    {
+        $draft = (new BusinessExpensePdfTextImportService)->extractFromText("Faktúra č.: 77\nCelkom k úhrade: 10,00 EUR\nK úhrade do 14 dní\nBalance due upon receipt");
+        $this->assertSame(10.0, $draft['total']);
+    }
+
+    #[Test]
+    public function many_label_like_rows_are_processed_in_bounded_time(): void
+    {
+        $started = microtime(true);
+        $this->assertFalse((new BusinessExpensePdfTextImportService)->hasExtractableFields(str_repeat("ab:\n", 45000)));
+        $this->assertLessThan(5.0, microtime(true) - $started);
+    }
+
+    #[Test]
     public function raw_document_text_is_never_copied_to_the_internal_note(): void
     {
         $draft = (new BusinessExpensePdfTextImportService)->extractFromText($this->invoice('Synthetic private line which is not a recognized field.'));

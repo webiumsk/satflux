@@ -22,6 +22,8 @@ export type ExpenseExtractionSource = 'isdoc' | 'pdf_text';
 export type ExpenseImportDraft = {
   source?: ExpenseExtractionSource;
   supplier_name?: string | null;
+  /** The document names no seller: the supplier was read from a company block and needs confirmation. */
+  supplier_inferred?: boolean | null;
   supplier_iban?: string | null;
   payment_review_required?: boolean | null;
   internal_note?: string | null;

@@ -1,5 +1,18 @@
 # Development decision log
 
+## General text-PDF expense layouts - 2026-12-09
+
+The owner asks to generalize expense PDF extraction after another unread invoice.
+The change keeps the reviewed rules: recognized labels, agreeing candidates and
+mandatory payment review. No external provider, OCR, dependency, route, schema or
+quota change is made.
+
+Owner decision, same day: an unlabelled supplier may be estimated from stricter
+evidence and must be marked as an estimate. This relaxes the PR457 rule that only
+an explicit seller label names the supplier. An estimate never carries a bank
+account and is never the user's own company. An external AI extraction step is
+declined for now.
+
 ## Manual expense matching by exact amount - 2026-12-08
 
 The owner reported that a card payment could not be assigned to its existing expense: card movements carry no variable symbol or document reference, so the 2026-11-05 strong-reference requirement left the manual dialog empty. Explicit manual confirmation now accepts any unpaid, unlinked expense with the exact full amount and currency. Reference-backed candidates rank first and amount-only ones are labelled as weaker evidence. Automatic bank-email matching keeps requiring a strong reference, and movement eligibility, ownership, revalidation and claim snapshots are unchanged. Local-first devices running an older bundle show such a link as a conflict until they reload.
