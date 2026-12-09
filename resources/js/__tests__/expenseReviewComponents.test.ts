@@ -226,6 +226,41 @@ describe('expense review components', () => {
     expect(plain.defaultPrevented).toBe(false);
     heights.mockRestore(); client.mockRestore();
   });
+  it('returns focus to the trigger when a resize or page scroll closes a focused panel, and leaves other focus alone', async () => {
+    const other = document.createElement('input');
+    document.body.appendChild(other);
+    wrapper = mount(BankTransactionDetails, { props: {
+      transaction: { id: 'tx-a', amount: '180.00', currency: 'EUR', reference: 'Long synthetic description '.repeat(80) } as BankTxApiRow,
+      label: 'Long synthetic description ...', summary: '-180.00 EUR',
+    }, global: global(), attachTo: document.body });
+    const tooltip = () => document.body.querySelector<HTMLElement>('[role="tooltip"]');
+    const button = wrapper.find('button').element;
+    const heights = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(900);
+    const client = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300);
+    try {
+      for (const closing of [() => window.dispatchEvent(new Event('resize')), () => document.body.dispatchEvent(new Event('scroll'))]) {
+        button.focus();
+        await flushPromises();
+        tooltip()!.focus();
+        expect(document.activeElement).toBe(tooltip());
+        closing();
+        await flushPromises();
+        expect(tooltip()).toBeNull();
+        expect(document.activeElement).toBe(button);
+        await vi.advanceTimersByTimeAsync(400);
+        expect(tooltip()).toBeNull();
+        button.blur();
+      }
+      await wrapper.trigger('mouseenter');
+      other.focus();
+      window.dispatchEvent(new Event('resize'));
+      await flushPromises();
+      expect(tooltip()).toBeNull();
+      expect(document.activeElement).toBe(other);
+    } finally {
+      heights.mockRestore(); client.mockRestore(); other.remove();
+    }
+  });
   it('keeps Enter and Space on the details trigger away from a surrounding keyboard-activated card', async () => {
     const onKeydown = vi.fn((event: KeyboardEvent) => event.preventDefault());
     const host = document.createElement('div');

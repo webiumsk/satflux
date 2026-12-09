@@ -106,7 +106,7 @@ function open() {
   place();
   visible.value = true;
   window.addEventListener('scroll', closeFromOutside, { capture: true, passive: true });
-  window.addEventListener('resize', close);
+  window.addEventListener('resize', closeKeepingFocus);
   document.addEventListener('pointerdown', closeFromOutside);
   void nextTick(() => {
     scrollable.value = Boolean(panel.value && panel.value.scrollHeight > panel.value.clientHeight);
@@ -143,12 +143,21 @@ function closeToTrigger() {
 }
 
 /**
+ * A resize or page scroll closes the panel on its own. Focus held inside it would otherwise fall back
+ * to the page start, so it returns to the trigger; focus anywhere else is left where it is.
+ */
+function closeKeepingFocus() {
+  if (panel.value?.contains(document.activeElement)) trigger.value?.focus({ preventScroll: true });
+  close();
+}
+
+/**
  * Touch devices have no hover or reliable blur, so a tap elsewhere dismisses the panel, and so does
  * scrolling the page, which would detach the panel from its trigger. Scrolling the panel's own text does not.
  */
 function closeFromOutside(event: Event) {
   const target = event.target instanceof Node ? event.target : null;
-  if (!target || (!trigger.value?.contains(target) && !panel.value?.contains(target))) close();
+  if (!target || (!trigger.value?.contains(target) && !panel.value?.contains(target))) closeKeepingFocus();
 }
 
 function close() {
@@ -156,7 +165,7 @@ function close() {
   visible.value = false;
   scrollable.value = false;
   window.removeEventListener('scroll', closeFromOutside, { capture: true });
-  window.removeEventListener('resize', close);
+  window.removeEventListener('resize', closeKeepingFocus);
   document.removeEventListener('pointerdown', closeFromOutside);
 }
 
