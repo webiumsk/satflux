@@ -2183,7 +2183,10 @@
     "expense_pdf_text_review_body": "Porovnajte tieto údaje s pôvodným dokladom. Vyťažené údaje môžete uložiť alebo ponechať iba prílohu.",
     "expense_pdf_text_review_save": "Uložiť vyťažené údaje",
     "expense_pdf_text_review_skip": "Ponechať iba prílohu",
-    "expense_pdf_text_review_empty": "Nenašli sa podporované polia. Ponechajte prílohu a údaje doplňte ručne."
+    "expense_pdf_text_review_empty": "Nenašli sa podporované polia. Ponechajte prílohu a údaje doplňte ručne.",
+    "expense_pdf_text_supplier_inferred": "Doklad dodávateľa výslovne neoznačuje, jeho názov je preto odhadnutý. Skontrolujte ho podľa pôvodného dokladu.",
+    "expense_pdf_text_title_inferred": "Doklad dodávateľa výslovne neoznačuje, navrhovaný názov je preto odhadnutý názov dodávateľa. Skontrolujte ho podľa pôvodného dokladu.",
+    "expense_pdf_text_estimated": "odhad"
   },
   "common": {
     "danger_type_word_label": "Napíšte {word} pre potvrdenie",

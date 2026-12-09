@@ -517,6 +517,7 @@ import {
 } from '../../evolu/client';
 
 import { useInvoicingSaveFeedback } from '../../composables/useInvoicingSaveFeedback';
+import { invalidateInvoicingCompanySummary } from '../../composables/useInvoicingCompanySummary';
 
 const props = defineProps<{
   companyId: string;
@@ -1030,6 +1031,7 @@ async function saveContact() {
       ...contactForm,
       ...vatPayload(),
     })) as Record<string, any>;
+    invalidateInvoicingCompanySummary(props.companyId);
     if (linkedStoreId.value !== savedLinkedStoreId.value) {
       const storeRes = await invoicingApi.companies.updateStores(
         props.companyId,
@@ -1101,7 +1103,9 @@ async function saveBank() {
       return;
     }
 
-    emit('updated', await invoicingApi.companies.update(props.companyId, payload));
+    const updated: Parameters<typeof emit>[1] = await invoicingApi.companies.update(props.companyId, payload);
+    invalidateInvoicingCompanySummary(props.companyId);
+    emit('updated', updated);
     notifySaved();
   } catch (rawError) {
     const e = asApiError(rawError);

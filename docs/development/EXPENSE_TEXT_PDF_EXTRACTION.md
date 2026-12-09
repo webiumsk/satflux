@@ -1,5 +1,86 @@
 # Text PDF expense extraction
 
+## Layout normalization and wider vocabulary - 2026-12-09
+
+The owner reports another invoice that yields almost no fields and asks for a general
+fix instead of one more per-document correction. The reported hosting invoice prints
+its number in the heading (`Invoice #...`), marks amounts with `$` and labels the
+amount only as `Total`. The previous mapper read two dates from it.
+
+Measured before the change on 335 readable text PDFs from the owner's local folder
+(counts and equality only, no contents retained): 790 fields in 167 recognized
+documents. The document number was read in 40 and the total in 16.
+
+The mapper keeps its strict rule: a field is filled only from a recognized label
+and only when all candidates agree. What changes is how a row reaches that rule:
+
+- `ExpensePdfTextLayout` rewrites four text-extraction layouts into `label: value`
+  rows before mapping: an identifier glued to its number label, an invoice heading
+  that carries the number, a currency code between an amount label and its colon,
+  and a column of bare labels followed by a column of values. A column is paired
+  only when every typed label (date, currency, symbol) receives a valid value.
+  When typed labels cannot be paired, the value below the column is detached from
+  the last label. That previously produced a wrong date.
+- A bare `Total` row supplies the amount only when no payable or gross total is
+  printed, all such rows agree, and no `Total <qualifier>` row prints a larger or
+  unreadable amount.
+- A zero balance no longer hides the printed total when a paid amount equal to
+  that total is printed. Partial payments still leave the total empty.
+- `$` and `£` are currency markers. `$` means USD unless the document names another
+  dollar currency or country. Then the amount is kept and the currency stays empty.
+- Labels are added for German, Polish and Spanish invoices and for further Slovak
+  and Czech wordings. Headings of credit documents without supported credit-note
+  labels leave the sign, and so the total, unresolved.
+- A due date before the issue date discards both.
+
+Unchanged by design: payment review stays mandatory, nothing is marked paid, and
+no raw text is stored. All 196 earlier parser and API tests pass without modification.
+
+### Estimated supplier - owner decision 2026-12-09
+
+After seeing the measured gap, the owner approves estimating a supplier that has
+no role label, and declines an external AI step for now. Until then the rule was
+an explicit seller label only (PR457). That rule still decides whenever a seller
+label is present, including one whose value cannot be read.
+
+The estimate needs all of the following on the invoice header page:
+
+- a buyer label followed by a name, which bounds the seller block;
+- exactly one company row (a name ending in a legal form) before that label with
+  a tax or company registration and its number within the next eight rows, read
+  only up to the next company row;
+- a name that differs from the labelled buyer and is not a bank.
+
+The draft then carries `supplier_inferred: true` with the name and title. It
+never carries `supplier_iban`: an account stays tied to a labelled seller. The
+browser drops an estimate that equals the legal or trade name of the user's own
+company, because a postal addressee with its registration can precede the buyer
+label. It also drops every estimate while those names are not loaded, and the
+names are reloaded after the company is saved. That check runs in the browser so
+the ephemeral endpoint still receives no identity. A differently spelled own name
+is not recognized. The form marks the estimate while its supplier field or title
+still holds it. The detail page keeps its saved supplier as before, proposes the
+estimated name only as the title and marks that row.
+
+A row with a percentage, or a decimal amount after the tax word, is a tax row and
+not registration evidence.
+
+Known residual risk: a third company with a registration before the buyer label,
+such as a delivery recipient, is estimated as the supplier. The mark, the
+mandatory payment review and the missing account limit the effect.
+
+### Result
+
+The same 335 documents now yield 1239 fields in 191 recognized documents
+(number 183, total 164, supplier 150 of which 18 estimated). No field that the
+previous mapper filled has changed or disappeared. Values were compared by hand
+with the original for the reported invoice, for one document of each of 16 layout
+families, and for each of the four distinct estimated suppliers.
+
+Remaining limits: a supplier printed only as a logo image or far from any buyer
+label, and tables whose labels and values are extracted far apart. Image-only
+scans still require OCR. An external AI extraction step is not planned now.
+
 **Supplier validation correction (2026-11-18).** The earlier nine-field probe accepted any company name found before the buyer heading. The postal window in the supplied invoice contains the buyer. The supplier and title checks below are historical presence checks. Comparing the actual parties reproduces the wrong attribution on PR456. A fresh draft now leaves both names empty for this invoice and retains the eight other fields.
 
 ## Authorization and acceptance contract - 2026-11-17

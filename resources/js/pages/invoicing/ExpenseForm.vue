@@ -39,6 +39,7 @@
       class="mb-4 rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-900"
     >
       {{ importNotice }}
+      <span v-if="supplierEstimateShown">{{ t('invoicing.expense_pdf_text_supplier_inferred') }}</span>
     </div>
 
     <ExpenseDuplicateWarning
@@ -216,6 +217,7 @@ import {
   useExpenseIsdocAttachment,
   type ExpenseImportDraft,
 } from '../../composables/useExpenseIsdocAttachment';
+import { withoutOwnInferredSupplier } from '../../utils/expenseInferredSupplier';
 import { useInvoicingCompanySummary } from '../../composables/useInvoicingCompanySummary';
 import { useInvoicingExpense } from '../../composables/useInvoicingExpenses';
 import { useExpenseSupplierContacts } from '../../composables/useExpenseSupplierContacts';
@@ -249,7 +251,7 @@ watch([companyId, expenseId, () => route.name], () => {
 const localFirst = isInvoicingLocalFirst();
 const expenseResource = useInvoicingExpense(companyId, expenseId);
 const expenseRows = computed(() => toAppRows<EvoluExpenseRow>(expenseResource.expenseRows.value));
-const { defaultCurrency } = useInvoicingCompanySummary();
+const { defaultCurrency, companyNames, summaryLoaded } = useInvoicingCompanySummary();
 const { contacts: supplierContacts, loading: contactsLoading, failed: contactsFailed, refresh: refreshContacts } = useExpenseSupplierContacts(companyId);
 
 const {
@@ -380,6 +382,11 @@ const expenseLabel = ref('');
 const saving = ref(false);
 const error = ref('');
 const importNotice = ref('');
+// The estimated supplier name stays marked while the supplier field or the title still holds it.
+const estimatedSupplierName = ref('');
+const sameText = (left: string, right: string) => left.trim().toLocaleLowerCase() === right.trim().toLocaleLowerCase();
+const supplierEstimateShown = computed(() => Boolean(importNotice.value && estimatedSupplierName.value)
+  && [form.value.supplier_name, form.value.title].some(value => sameText(value, estimatedSupplierName.value)));
 const createdLocalExpenseId = ref<string | null>(null);
 const variableSymbolFollowsNumber = ref(true);
 const deliveryDateFollowsIssueDate = ref(true);
@@ -395,6 +402,7 @@ watch([companyId, expenseId, isNew], (_current, [, previousId]) => {
   internalNumber.value = '';
   expenseLabel.value = '';
   importNotice.value = '';
+  estimatedSupplierName.value = '';
   if (previousId && isNew.value) {
     form.value = { ...emptyForm, currency: defaultCurrency.value || 'EUR' };
     documentKind.value = route.query.credit_note === '1' ? 'credit_note' : 'expense';
@@ -443,7 +451,8 @@ function syncDeliveryDateDefault() {
   }
 }
 
-function applyImportDraft(draft: ExpenseImportDraft) {
+function applyImportDraft(extracted: ExpenseImportDraft) {
+  const draft = withoutOwnInferredSupplier(extracted, summaryLoaded?.value ? companyNames?.value : null);
   confirmedPaymentTuple.value = null;
   if (hasExpensePaymentEvidence(draft.internal_note)) {
     originalPaymentState.value.note = [originalPaymentState.value.note, draft.internal_note].filter(Boolean).join('\n');
@@ -515,6 +524,8 @@ function applyImportDraft(draft: ExpenseImportDraft) {
     allowCurrencyDefault.value = false;
   }
   importNotice.value = t(partialTextDraft ? 'invoicing.expense_pdf_text_prefilled' : 'invoicing.expense_import_prefilled');
+  // A later draft without a supplier leaves the estimate in place. A labelled supplier replaces or confirms it.
+  if (extractedSupplier.name) estimatedSupplierName.value = draft.supplier_inferred ? extractedSupplier.name : '';
 }
 
 async function onFileSelected(file: File) {

@@ -1,5 +1,11 @@
 # Development roadmap
 
+## General text-PDF expense layouts - 2026-12-09
+
+Next is owner review of the local branch, including the approved supplier
+estimate. An AI extraction step for layouts that label-based reading cannot
+attribute is declined for now. OCR for image-only scans stays separate.
+
 ## VAT invoice expense import - 2026-12-06
 
 The VAT invoice import fix is verified locally. After deployment, check the prefilled EUR gross amount in the expense form for a VAT invoice with USD item prices.

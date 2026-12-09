@@ -15,6 +15,7 @@
       @purchase="purchasePack"
     />
     <ExpenseTextPdfReviewModal :open="textPdfReviewValues !== null" :values="textPdfReviewValues" :previous-currency="previousReviewCurrency"
+      :title-inferred="textPdfReviewTitleInferred"
       @confirm="confirmTextPdfReview" @cancel="resolveTextPdfReview(null)" />
     <template #header>
       <InvoicingAppHeader :show-filter-bar="false" />
@@ -368,6 +369,8 @@ import {
   useExpenseIsdocAttachment,
   type ExpenseImportDraft,
 } from "../../composables/useExpenseIsdocAttachment";
+import { withoutOwnInferredSupplier } from "../../utils/expenseInferredSupplier";
+import { useInvoicingCompanySummary } from "../../composables/useInvoicingCompanySummary";
 import { parseExpenseRowMeta } from "../../composables/useExpenseRowMeta";
 import { useInvoicingExpense } from "../../composables/useInvoicingExpenses";
 import { useInvoicingLayout } from "../../composables/useInvoicingLayout";
@@ -455,6 +458,8 @@ const uploading = ref(false);
 const processingExtraction = ref(false);
 const textPdfReviewValues = ref<ReturnType<typeof draftToPayload> | null>(null);
 const previousReviewCurrency = ref('');
+const textPdfReviewTitleInferred = ref(false);
+const { companyNames, summaryLoaded } = useInvoicingCompanySummary();
 let textPdfReviewRevision = 0;
 let resolvePendingTextPdfReview: ((currency: string | null) => void) | null = null;
 function resolveTextPdfReview(currency: string | null) {
@@ -473,9 +478,10 @@ function invalidateTextPdfReview() {
   textPdfReviewRevision++;
   resolveTextPdfReview(null);
 }
-function reviewTextPdfValues(values: ReturnType<typeof draftToPayload>, currentCurrency: string): Promise<string | null> {
+function reviewTextPdfValues(values: ReturnType<typeof draftToPayload>, currentCurrency: string, titleInferred = false): Promise<string | null> {
   resolveTextPdfReview(null);
   previousReviewCurrency.value = currentCurrency;
+  textPdfReviewTitleInferred.value = titleInferred;
   textPdfReviewValues.value = Object.freeze({ ...values });
   return new Promise(resolve => { resolvePendingTextPdfReview = resolve; });
 }
@@ -1100,9 +1106,10 @@ async function onConfirmExtract() {
   const stillCurrent = () => isCurrentContext(context);
   processingExtraction.value = true;
   try {
-    const draft = await confirmExtract();
+    const extracted = await confirmExtract();
     if (!stillCurrent()) return;
-    if (!draft) return;
+    if (!extracted) return;
+    const draft = withoutOwnInferredSupplier(extracted, summaryLoaded?.value ? companyNames?.value : null);
     let approvedPayload: ReturnType<typeof draftToPayload> | null = null;
     let reviewBaseline: Expense | null = null;
     let localReviewBaseline: Readonly<EvoluExpenseRow> | undefined;
@@ -1119,7 +1126,9 @@ async function onConfirmExtract() {
       if (reviewBaseline.id !== requestedExpense) throw new Error(t('errors.generic'));
       approvedPayload = draftToPayload(draft, reviewBaseline);
       const reviewRevision = textPdfReviewRevision;
-      const approvedCurrency = await reviewTextPdfValues(approvedPayload, reviewBaseline.currency);
+      // The saved supplier is kept here. The estimated supplier name is only proposed as the title.
+      const approvedCurrency = await reviewTextPdfValues(approvedPayload, reviewBaseline.currency,
+        Boolean(draft.supplier_inferred && draft.title && approvedPayload.title === draft.title));
       if (!stillCurrent() || reviewRevision !== textPdfReviewRevision) return;
       if (approvedCurrency === null) {
         await uploadAttachmentOnly();

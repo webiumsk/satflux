@@ -3,6 +3,7 @@
 namespace App\Services\Invoicing;
 
 use App\Support\Invoicing\Pdf\ExpensePdfParser;
+use App\Support\Invoicing\Pdf\ExpensePdfTextLayout;
 use App\Support\Invoicing\SupplierPaymentIban;
 use DateTimeImmutable;
 use Illuminate\Validation\ValidationException;
@@ -23,36 +24,67 @@ class BusinessExpensePdfTextImportService
 
     private const DECODE_BYTES = 16 * 1024 * 1024;
 
-    private const DOCUMENT_MARKER = '/\b(?:fakt[úu]ra|faktury|invoice|credit\h+note|dobropis)\b/iu';
+    private const DOCUMENT_MARKER = '/\b(?:fakt[úu]ra|faktury|invoice|credit\h+note|dobropis|rechnung(?:s\p{L}+)?|factura)\b/iu';
 
-    private const INVOICE_HEADING = 'fakt[úu]ra|(?:vat\h+)?invoice';
+    private const INVOICE_HEADING = 'fakt[úu]ra(?:\h*\p{Pd}\h*da[ňn]ov[ýy]\h+doklad)?|(?:vat\h+|tax\h+)?invoice|rechnung|factura';
 
-    private const INVOICE_NUMBER_LABELS = '[čc][íi]slo\h+fakt[úu]ry|fakt[úu]ra\h+[čc](?:[íi]slo)?\.?|(?:vat\h+)?invoice\h+(?:number|no\.?|#)';
+    private const INVOICE_NUMBER_LABELS = '[čc][íi]slo\h+fakt[úu]ry|fakt[úu]ra\h+[čc](?:[íi]slo)?\.?|(?:vat\h+|tax\h+)?invoice\h+(?:number|no\.?|#)'
+        .'|rechnungsnummer|rechnungs\h*\p{Pd}?\h*nr\.?|rechnung\h+nr\.?|n[úu]mero\h+de\h+factura|factura\h+n(?:[ºo°]|[úu]m)\.?|numer\h+faktury|faktura\h+(?:vat\h+)?nr\.?';
 
     private const CREDIT_NUMBER_LABELS = 'dobropis\h+[čc](?:[íi]slo)?\.?|credit\h+note\h+(?:number|no\.?|#)';
 
-    private const SELLER_LABELS = 'dod[áa]vate[ľl]|dodavatel|supplier(?:\h+name)?|seller|vendor';
+    private const SELLER_LABELS = 'dod[áa]vate[ľl]|dodavatel|supplier(?:\h+name)?|seller|vendor'
+        .'|pred[áa]vaj[úu]ci|prod[áa]vaj[íi]c[íi]|sold\h+by|verk[äa]ufer|lieferant|proveedor|vendedor|emisor|sprzedawca';
 
-    private const BUYER_LABELS = 'odberate[ľl]|odb[ěe]ratel|customer|buyer|bill\h+to';
+    private const BUYER_LABELS = 'odberate[ľl]|odb[ěe]ratel|customer|buyer|bill\h+to'
+        .'|kupuj[úu]ci|kupuj[íi]c[íi]|invoiced\h+to|billed\h+to|sold\h+to|k[äa]ufer|rechnungsempf[äa]nger|kunde|cliente|nabywca';
+
+    // A company name on a row of its own. Two-letter legal forms stay upper case because they are also ordinary words.
+    private const COMPANY_ROW = '/^[ ]*((?=[\p{Lu}\p{N}])[^\n\t:]{1,80}?[, ]\h*(?:(?i:s\.\h?r\.\h?o\.|spol\.\h+s\h+r\.\h?o\.|a\.\h?s\.|k\.\h?s\.|v\.\h?o\.\h?s\.|LLC|L\.L\.C\.|Ltd\.?|Limited|Inc\.?|Incorporated|Corp\.?|Corporation'
+        .'|PLC|LLP|GmbH|S\.r\.l\.|SRL|S\.p\.A\.|SARL|S\.A\.|S\.L\.|B\.V\.|N\.V\.|ApS|Sp\.\h+z\h+o\.\h?o\.|Kft\.?|Zrt\.?|d\.o\.o\.|OÜ|UAB)|AG|UG|KG|SE|SA|SL|BV|NV|AB|AS|Oy))[ ]*$/uD';
+
+    // A tax or company registration printed with its number. A decimal amount after the word is a tax row.
+    private const TAX_REGISTRATION = '/(?<!\p{L})(?i:VAT|TVA|IVA|GST|USt\.?\h?\p{Pd}?\h?Id(?:Nr)?\.?|UID|Steuernummer|Tax\h+(?:ID|no\.?|number|registration)|EIN|DI[ČC]|I[ČC]\h*DPH|I[ČC]O|NIP|CIF|NIF)(?!\p{Ll})[^\n]{0,24}?\d{5,}+(?![.,]\d)/u';
 
     private const NUMBER_LABELS = self::INVOICE_NUMBER_LABELS.'|'.self::CREDIT_NUMBER_LABELS;
 
-    private const ISSUE_DATE_LABELS = 'd[áa]tum\h+(?:vystavenia|vyhotovenia)|datum\h+vystaven[íi]|(?:vat\h+)?invoice\h+date|issue\h+date|date\h+of\h+issue';
+    // Headings of credit documents that have no credit-note labels here. Their sign cannot be told from an invoice heading.
+    private const UNLABELLED_CREDIT = '/(?:^|[\n\t])\h*(?:opravn[ýy]\h+da[ňn]ov[ýy]\h+doklad|storno\h*(?:fakt[úu]ra|rechnung)|gutschrift|rechnungskorrektur|korrekturrechnung'
+        .'|factura\h+rectificativa|nota\h+de\h+cr[ée]dito|faktura\h+koryguj[ąa]ca|korekta)(?![\p{L}\p{N}])/iu';
 
-    private const DUE_DATE_LABELS = 'd[áa]tum\h+splatnosti|datum\h+splatnosti|due\h+date|payment\h+due\h+date|date\h+due';
+    private const ISSUE_DATE_LABELS = 'd[áa]tum\h+(?:vystavenia|vyhotovenia)(?:\h+fakt[úu]ry)?|datum\h+vystaven[íi]|(?:vat\h+|tax\h+)?invoice\h+date|issue\h+date|date\h+of\h+issue'
+        .'|rechnungsdatum|ausstellungsdatum|fecha\h+de\h+(?:emisi[óo]n|factura)|data\h+wystawienia';
 
-    private const DELIVERY_DATE_LABELS = 'd[áa]tum\h+dodania(?:\h+slu[žz]by)?|datum\h+(?:dod[áa]n[íi]|zdaniteln[ée]ho\h+pln[ěe]n[íi])|delivery\h+date|tax\h+point\h+date';
+    private const DUE_DATE_LABELS = 'd[áa]tum\h+splatnosti|datum\h+splatnosti|due\h+date|payment\h+due\h+date|date\h+due'
+        .'|f[äa]lligkeitsdatum|f[äa]llig\h+am|zahlbar\h+bis|fecha\h+de\h+vencimiento|termin\h+p[łl]atno[śs]ci';
+
+    private const DELIVERY_DATE_LABELS = 'd[áa]tum\h+dodania(?:\h+slu[žz]by)?|datum\h+(?:dod[áa]n[íi]|zdaniteln[ée]ho\h+pln[ěe]n[íi])|delivery\h+date|tax\h+point\h+date'
+        .'|d[áa]tum\h+zdanite[ľl]n[ée]ho\h+plnenia|d[áa]tum\h+vzniku\h+da[ňn]ovej\h+povinnosti|leistungsdatum|lieferdatum|data\h+sprzeda[żz]y';
 
     private const ENGLISH_MONTH = '(?i:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)';
 
     private const SYMBOL_LABELS = 'variabiln[ýyíi]\h+symbol|variable\h+symbol|VS';
 
     // A bare space is a field separator only before a currency code or euro sign.
-    private const CURRENCY_LABELS = '(?:currency|mena|měna)(?=\h*[:\t\n]|\h+(?:[A-Z]{3}\b|€))';
+    private const CURRENCY_WORDS = 'currency|mena|měna|w[äa]hrung';
 
-    private const CURRENCIES = 'EUR|USD|GBP|CZK|CHF|PLN|HUF|SEK|NOK|DKK';
+    private const CURRENCY_LABELS = '(?:'.self::CURRENCY_WORDS.')(?=\h*[:\t\n]|\h+(?:[A-Z]{3}\b|[€£$]))';
 
-    private const TOTAL_LABELS = 'celkom\h+k\h+[úu]hrade|celkem\h+k\h+[úu]hrad[ěe]|celkov[áa]\h+suma|(?:total\h+)?amount\h+due|total\h+due|grand\h+total|invoice\h+total';
+    private const CURRENCIES = 'EUR|USD|GBP|CZK|CHF|PLN|HUF|SEK|NOK|DKK|RON';
+
+    // A code or a symbol. The dollar sign names one currency only while the document shows no other dollar.
+    private const CURRENCY_MARKER = '(?:'.self::CURRENCIES.')|[€£$]';
+
+    private const SYMBOL_CURRENCIES = ['€' => 'EUR', '£' => 'GBP', '$' => 'USD'];
+
+    private const OTHER_DOLLARS = '/\b(?:CAD|AUD|NZD|SGD|HKD|MXN|Canada|Australia|New\h+Zealand|Singapore|Hong\h+Kong|M[ée]xico)\b|\b(?!US\$)[A-Za-z]{1,2}\$/u';
+
+    // Later labels are also ordinary words, so they need a colon, a cell boundary or an amount.
+    private const TOTAL_LABELS = 'celkom\h+k\h+[úu]hrade|celkem\h+k\h+[úu]hrad[ěe]|celkov[áa]\h+suma|(?:total\h+)?amount\h+due|total\h+due|grand\h+total|invoice\h+total'
+        .'|(?:suma\h+na\h+[úu]hradu|[čc]iastka\h+k\h+[úu]hrade|[čc][áa]stka\h+k\h+[úu]hrad[ěe]|spolu\h+k\h+[úu]hrade|k\h+[úu]hrad[ěe]|balance\h+due|amount\h+payable|total\h+payable'
+        .'|zu\h+zahlen(?:der\h+betrag)?|gesamtbetrag|rechnungsbetrag|total\h+a\h+pagar|importe\h+total|(?:razem\h+)?do\h+zap[łl]aty)(?=\h*(?::|\t|\n|$)|\h+(?:'.self::MONEY_START.'))';
+
+    private const PAID_LABELS = '(?:uhraden[áaéeo]|uhrazen[áaéeo]|zaplaten[áaéeo]|zaplacen[áaéeo])(?:\h+(?:z[áa]loh[ay]|sum[ay]|[čc][áa]stk[ay]))?|paid\h+amount|amount\h+paid|prijat[áa]\h+z[áa]loha|paid\h+deposit|paid';
 
     private const MONEY_START = '[+\-\d\p{Sc}]|(?-i:(?!(?:AMOUNT|DUE|TAX|VAT|GST|DPH|IVA|TVA)\b)[A-Z]{3})\h*(?:[+\-\d\p{Sc}]|(?-i:[A-Z]{3})\h*[+\-\d])';
 
@@ -64,6 +96,9 @@ class BusinessExpensePdfTextImportService
 
     // A row or cell labelled "Total amount" can supply the gross amount.
     private const GROSS_LABEL = 'total[ ]+amount(?=\h*+(?::|\n|$|(?-i:'.self::CURRENCIES.')\b|'.self::MONEY_START.'))';
+
+    // Set for each document before its amounts are read.
+    private bool $dollarIsUsd = true;
 
     /**
      * Internal inspection only. The orchestration service never exposes raw text.
@@ -150,7 +185,7 @@ class BusinessExpensePdfTextImportService
         }
 
         $note = 'Imported from text PDF. Check extracted fields against the original document.';
-        $paid = $this->values($text, '(?:uhraden[áaéeo]|uhrazen[áaéeo]|zaplaten[áaéeo]|zaplacen[áaéeo])(?:\h+(?:z[áa]loh[ay]|sum[ay]|[čc][áa]stk[ay]))?|paid\h+amount|amount\h+paid|prijat[áa]\h+z[áa]loha|paid\h+deposit|paid', true);
+        $paid = $this->values($text, self::PAID_LABELS, true);
         if ($paid !== []) {
             $paidAmount = $this->unique($paid, fn (string $value) => $this->amount($value));
             $note .= "\nPayment amount: ".($paidAmount ?? 'unknown');
@@ -176,11 +211,19 @@ class BusinessExpensePdfTextImportService
         }
         $text = str_replace(["\r\n", "\r", "\xc2\xa0", "\xe2\x80\xaf"], ["\n", "\n", ' ', ' '], $text);
         $text = preg_replace('/\n?\f\n?/u', "\n\f\n", $text);
-        // Text extraction can join this label and its adjacent identifier into a single cell.
-        $text = preg_replace('/(^|[\n\t])([ ]*invoice[ ]+number)(?=(?-i:[A-F0-9]{8}-[0-9]{8})(?:[ \t\n]|$))/iu', '$1$2 ', $text);
+        $this->dollarIsUsd = ! preg_match(self::OTHER_DOLLARS, $text);
         // Annex numbers, dates and payees are references, even when the invoice itself is unnumbered.
-        $pages = array_values(array_filter(explode("\f", $text), static fn (string $page): bool => trim($page) !== ''
-            && ! preg_match('/^\s*(?:service\h+details?|annex|appendix|príloha|příloha)(?:\h+\d+)?\h*:?\h*(?=\n|$)/iu', $page)));
+        // Annexes are told from the raw pages, before a layout rule can rewrite a marker row or read an annex row.
+        $text = implode("\f", $this->documentPages($text));
+        // Bring the layouts that text extraction produces for one field table to "label: value" rows.
+        $text = ExpensePdfTextLayout::separateJoinedIdentifiers($text, self::INVOICE_NUMBER_LABELS);
+        // In a credit document, an invoice heading with a number refers to the corrected invoice.
+        if (! in_array('credit_note', $this->documentTypes($text), true) && ! preg_match(self::UNLABELLED_CREDIT, $text)) {
+            $text = ExpensePdfTextLayout::labelHeadingIdentifiers($text, self::INVOICE_HEADING, fn (string $value): bool => $this->date($value) !== null);
+        }
+        $text = ExpensePdfTextLayout::moveLabelCurrencies($text, self::CURRENCIES);
+        $text = ExpensePdfTextLayout::pairLabelColumns($text, $this->acceptsLabelledValue(...));
+        $pages = $this->documentPages($text);
         $text = implode("\n\f\n", $pages);
         if (! preg_match(self::DOCUMENT_MARKER, $text)) {
             return [];
@@ -214,9 +257,24 @@ class BusinessExpensePdfTextImportService
             }
         }
 
+        // An invoice cannot fall due before it is issued, so such a pair was read from the wrong rows.
+        if (($fields['due_date'] ?? '9999') < ($fields['issue_date'] ?? '')) {
+            unset($fields['issue_date'], $fields['due_date']);
+        }
+
         $payableValues = $this->values($summary['payment'], self::PAYABLE_FIELD);
         $grossValues = $this->values($summary['payment'], self::GROSS_LABEL, true);
-        $amount = $this->unique($payableValues ?: $grossValues, $this->amount(...));
+        // A bare "Total" row supplies the amount only when no qualified total is printed.
+        $printedValues = $payableValues === [] && $grossValues === [] ? $this->values($summary['payment'], self::PRINTED_TOTAL_LABEL, true) : [];
+        $amount = $this->unique($payableValues ?: $grossValues ?: $printedValues, $this->amount(...));
+        if ($printedValues !== [] && $amount !== null && $this->hasLargerQualifiedTotal($summary['payment'], $amount)) {
+            $amount = null;
+        }
+        $settledBalance = null;
+        $settledTotal = $this->settledTotal($summary['payment'], array_merge($payableValues, $grossValues), $amount);
+        if ($settledTotal !== null) {
+            [$amount, $settledBalance] = [$settledTotal, '0.00'];
+        }
         $declared = $this->values($summary['payment'], self::CURRENCY_LABELS, true);
         $contextCurrencies = $this->currencyTokens($summary['payment']);
         if ($declared === [] && $contextCurrencies === [] && $amount !== null && $invoicePage !== null && $invoicePage !== $summary['payment']) {
@@ -235,7 +293,7 @@ class BusinessExpensePdfTextImportService
             $comparisonPages = $summary['comparisonPages'] ?? [$summary['payment']];
             $grossByPage = array_map(fn (string $page) => $this->values($page, self::GROSS_LABEL, true), $comparisonPages);
             $allGross = array_merge(...$grossByPage);
-            $markedGross = (bool) preg_match('/'.self::CURRENCIES.'|€/u', implode("\n", $allGross));
+            $markedGross = (bool) preg_match('/'.self::CURRENCY_MARKER.'/u', implode("\n", $allGross));
             foreach ($comparisonPages as $index => $page) {
                 $pageTotals = array_merge($grossByPage[$index], $this->values($page, self::PRINTED_TOTAL_LABEL, true));
                 if ($allGross !== []) {
@@ -266,11 +324,15 @@ class BusinessExpensePdfTextImportService
 
                     continue;
                 }
-                if ($normalized !== $amount) {
+                if ($normalized !== $amount && $normalized !== $settledBalance) {
                     $conflict = true;
                 }
-                if (preg_match('/'.self::CURRENCIES.'|€/u', $value, $marker)) {
-                    $amountCurrencies[] = $marker[0] === '€' ? 'EUR' : $marker[0];
+                if (preg_match('/'.self::CURRENCY_MARKER.'/u', $value, $marker)) {
+                    // An ambiguous dollar sign leaves the currency for review without discarding the amount.
+                    $markedCurrency = $this->currency($marker[0]);
+                    if ($markedCurrency !== null) {
+                        $amountCurrencies[] = $markedCurrency;
+                    }
                 }
             }
             if ($amountCurrencies !== []) {
@@ -316,6 +378,10 @@ class BusinessExpensePdfTextImportService
                 $supplier = null;
             }
         }
+        if ($supplier === null && $sellers === [] && ($supplier = $this->inferredSupplier($invoicePage ?? '')) !== null) {
+            // The reviewer must confirm a supplier that no role label names. It never brings an account with it.
+            $fields['supplier_inferred'] = true;
+        }
         if ($supplier !== null) {
             $fields['supplier_name'] = $supplier;
             $fields['title'] = $supplier;
@@ -330,6 +396,13 @@ class BusinessExpensePdfTextImportService
         }
 
         return $fields;
+    }
+
+    /** @return list<string> Non-empty pages without marked annexes. */
+    private function documentPages(string $text): array
+    {
+        return array_values(array_filter(explode("\f", $text), static fn (string $page): bool => trim($page) !== ''
+            && ! preg_match('/^\s*(?:service\h+details?|annex|appendix|príloha|příloha)(?:\h+\d+)?\h*:?\h*(?=\n|$)/iu', $page)));
     }
 
     private function hasUnreadableTotal(string $text): bool
@@ -350,8 +423,67 @@ class BusinessExpensePdfTextImportService
     private function currency(string $value): ?string
     {
         return match (true) {
-            $value === '€' => 'EUR',
+            $value === '$' => $this->dollarIsUsd ? 'USD' : null,
+            isset(self::SYMBOL_CURRENCIES[$value]) => self::SYMBOL_CURRENCIES[$value],
             (bool) preg_match('/^(?:'.self::CURRENCIES.')$/D', $value) => $value,
+            default => null,
+        };
+    }
+
+    /**
+     * The printed total of an invoice that its own payment rows settle in full.
+     * A zero balance alone never replaces the total: the paid amount must equal it.
+     *
+     * @param  list<string>  $totals  Payable and gross values of the selected summary.
+     */
+    private function settledTotal(string $summary, array $totals, ?string $amount): ?string
+    {
+        if ($totals === [] || ($amount !== null && $amount !== '0.00')) {
+            return null;
+        }
+        $paid = $this->unique($this->values($summary, self::PAID_LABELS, true), $this->amount(...));
+        if ($paid === null || (float) $paid <= 0) {
+            return null;
+        }
+        $printed = [];
+        foreach (array_merge($totals, $this->values($summary, self::PRINTED_TOTAL_LABEL, true)) as $value) {
+            $normalized = $this->amount($value);
+            if ($normalized === null) {
+                return null;
+            }
+            $printed[$normalized] = true;
+        }
+        unset($printed['0.00']);
+
+        return array_keys($printed) === [$paid] ? $paid : null;
+    }
+
+    /**
+     * A bare "Total" can be a net amount when another row, such as "Total incl. VAT", prints a larger or unreadable one.
+     */
+    private function hasLargerQualifiedTotal(string $summary, string $amount): bool
+    {
+        // A colon marks the row as a field, so its value counts even when it is missing or not an amount.
+        preg_match_all('/(?:^|\n|\t)\h*total\h+[^\n\t\d:]{1,40}?\h*(?::\h*(?:\n\h*)?([^\n\t]*)|((?:'.self::MONEY_START.')[^\n\t]*))/iu', $summary, $rows, PREG_SET_ORDER);
+        foreach ($rows as $row) {
+            $qualified = $this->amount(trim($row[2] ?? $row[1]));
+            if ($qualified === null || (float) $qualified > (float) $amount) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Whether a value printed in a column of its own fits the type of its label. Null for an untyped label. */
+    private function acceptsLabelledValue(string $label, string $value): ?bool
+    {
+        $names = static fn (string $labels): bool => (bool) preg_match('/^(?:'.$labels.')$/iuD', $label);
+
+        return match (true) {
+            $names(self::ISSUE_DATE_LABELS.'|'.self::DUE_DATE_LABELS.'|'.self::DELIVERY_DATE_LABELS) => $this->date($value) !== null,
+            $names(self::CURRENCY_WORDS) => $this->currency($value) !== null,
+            $names(self::SYMBOL_LABELS) => (bool) preg_match('/^\d{1,10}$/D', $value),
             default => null,
         };
     }
@@ -359,7 +491,7 @@ class BusinessExpensePdfTextImportService
     /** @return list<string> */
     private function currencyTokens(string $text): array
     {
-        preg_match_all('/\b(?:'.self::CURRENCIES.')\b|€/u', $text, $matches);
+        preg_match_all('/\b(?:'.self::CURRENCIES.')\b|[€£]|(?<![A-Za-z])\$/u', $text, $matches);
 
         return $matches[0];
     }
@@ -368,7 +500,7 @@ class BusinessExpensePdfTextImportService
     {
         $types = $this->documentTypes($text);
 
-        return count($types) === 1 ? $types[0] : null;
+        return count($types) === 1 && ($types[0] === 'credit_note' || ! preg_match(self::UNLABELLED_CREDIT, $text)) ? $types[0] : null;
     }
 
     /** @return list<string> */
@@ -404,7 +536,7 @@ class BusinessExpensePdfTextImportService
 
     private function invoiceNumber(string $value): ?string
     {
-        if (! preg_match('/^([\p{L}\p{N}][\p{L}\p{N}\/._-]{0,63})(?:\h+strana\h+([1-9][0-9]{0,5})\/([1-9][0-9]{0,5}))?$/iuD', $value, $parts)) {
+        if (! preg_match('/^([\p{L}\p{N}][\p{L}\p{N}\/._*-]{0,63})(?:\h+strana\h+([1-9][0-9]{0,5})\/([1-9][0-9]{0,5}))?$/iuD', $value, $parts)) {
             return null;
         }
 
@@ -488,7 +620,7 @@ class BusinessExpensePdfTextImportService
                     array_push($pageTotals, ...$this->values($header, self::PRINTED_TOTAL_LABEL, true));
                 }
                 $pageCurrencies = $this->values($page, self::CURRENCY_LABELS, true);
-                preg_match_all('/'.self::CURRENCIES.'|€/u', implode("\n", $pageTotals), $markers);
+                preg_match_all('/'.self::CURRENCY_MARKER.'/u', implode("\n", $pageTotals), $markers);
                 array_push($partialCurrencies, ...$pageCurrencies, ...$markers[0]);
                 if ($page === $header && $pageCurrencies === [] && $markers[0] === []) {
                     // Include the currency that the header alone would supply for its unmarked amount.
@@ -536,6 +668,39 @@ class BusinessExpensePdfTextImportService
         $payment = $payablePages === [] || in_array($header, $payablePages, true) ? $header : implode("\n\f\n", $payablePages);
 
         return ['header' => $header, 'fields' => $header, 'payment' => $payment, 'comparisonPages' => $comparisonPages];
+    }
+
+    /**
+     * The one company that prints its own tax registration before a labelled, differently named buyer.
+     * Without a named buyer, a company at the top can be the postal addressee.
+     */
+    private function inferredSupplier(string $page): ?string
+    {
+        $header = $this->supplierHeader($page);
+        $buyers = array_map($this->partyKey(...), $this->partyNames($page, self::BUYER_LABELS));
+        if ($header === $page || $buyers === [] || preg_match('/(?:^|[\n\t])[ ]*(?:'.self::SELLER_LABELS.')(?=[:\h\n]|$)/iu', $page)) {
+            return null;
+        }
+        $rows = explode("\n", $header);
+        $companies = [];
+        foreach ($rows as $index => $row) {
+            if (! preg_match(self::COMPANY_ROW, $row, $company) || preg_match('/\b(?:bank|banka|banque|banco|sparkasse|sporite[ľl][ňn]a|spořitelna)\b/iu', $company[1])) {
+                continue;
+            }
+            // The registration belongs to the company only up to the next company row.
+            for ($next = $index + 1; $next <= $index + 8 && isset($rows[$next]) && ! preg_match(self::COMPANY_ROW, $rows[$next]); $next++) {
+                // A row with a percentage is a tax rate row.
+                if (! str_contains($rows[$next], '%') && preg_match(self::TAX_REGISTRATION, $rows[$next])) {
+                    $companies[$this->partyKey($company[1])] = trim($company[1]);
+                    break;
+                }
+            }
+        }
+        if (count($companies) !== 1 || in_array(array_key_first($companies), $buyers, true)) {
+            return null;
+        }
+
+        return $this->supplierName(reset($companies));
     }
 
     /** @return list<string> */
@@ -594,7 +759,7 @@ class BusinessExpensePdfTextImportService
 
     private function date(string $value): ?string
     {
-        if (! preg_match('/^(?:\d{4}-\d{2}-\d{2}|\d{1,2}\.\d{1,2}\.\d{4}|\d{1,2}\/\d{1,2}\/\d{4}|'.self::ENGLISH_MONTH.' [0-9]{1,2},? (?!0000)[0-9]{4})$/D', trim($value))) {
+        if (! preg_match('/^(?:\d{4}-\d{2}-\d{2}|\d{1,2}\.\d{1,2}\.\d{4}|\d{1,2}\/\d{1,2}\/\d{4}|'.self::ENGLISH_MONTH.' [0-9]{1,2},? (?!0000)[0-9]{4}|[0-9]{1,2} '.self::ENGLISH_MONTH.' (?!0000)[0-9]{4})$/D', trim($value))) {
             return null;
         }
         if (preg_match('/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/D', trim($value), $parts)) {
@@ -607,7 +772,7 @@ class BusinessExpensePdfTextImportService
 
             return count($dates) === 1 ? (string) array_key_first($dates) : null;
         }
-        foreach (['Y-m-d', 'd.m.Y', 'j.n.Y', 'F j, Y', 'F j Y'] as $format) {
+        foreach (['Y-m-d', 'd.m.Y', 'j.n.Y', 'F j, Y', 'F j Y', 'j F Y'] as $format) {
             $date = DateTimeImmutable::createFromFormat('!'.$format, trim($value));
             $errors = DateTimeImmutable::getLastErrors();
             if ($date !== false && ($errors === false || ($errors['warning_count'] === 0 && $errors['error_count'] === 0))) {
@@ -621,7 +786,12 @@ class BusinessExpensePdfTextImportService
     private function amount(string $value): ?string
     {
         // Remove one currency marker. A second marker must still invalidate the amount.
-        $value = trim(preg_replace('/^([+-]?)\h*(?:'.self::CURRENCIES.'|€)\h*|\h*(?:'.self::CURRENCIES.'|€)$/u', '$1', trim($value), 1));
+        $value = trim($value);
+        // "$12.00 USD" marks one currency twice.
+        if (preg_match('/^([+-]?\h*)([€£$])(.*\h(?:'.self::CURRENCIES.'))$/uD', $value, $twice) && str_ends_with($twice[3], self::SYMBOL_CURRENCIES[$twice[2]])) {
+            $value = $twice[1].$twice[3];
+        }
+        $value = trim(preg_replace('/^([+-]?)\h*(?:'.self::CURRENCY_MARKER.')\h*|\h*(?:'.self::CURRENCY_MARKER.')$/u', '$1', $value, 1));
         if (! preg_match('/^[+-]?\h*\d[\d .,\x{00a0}\x{202f}]*$/uD', $value)) {
             return null;
         }
@@ -664,11 +834,11 @@ class BusinessExpensePdfTextImportService
         $totalLabels = self::TOTAL_LABELS.'|total[ ]+amount|total|subtotal';
         $headings = $totalLabels.'|'.self::BUYER_LABELS.'|'.self::SELLER_LABELS.'|'.self::INVOICE_HEADING.'|credit\h+note|dobropis';
         $metadata = self::NUMBER_LABELS.'|'.self::ISSUE_DATE_LABELS.'|'.self::DUE_DATE_LABELS.'|'.self::DELIVERY_DATE_LABELS
-            .'|'.self::TOTAL_LABELS.'|'.self::SYMBOL_LABELS.'|IBAN|BIC(?:/SWIFT)?|SWIFT|currency|mena|měna|bank\h+details|bankov[ée]\h+spojenie';
+            .'|'.self::TOTAL_LABELS.'|'.self::SYMBOL_LABELS.'|IBAN|BIC(?:/SWIFT)?|SWIFT|'.self::CURRENCY_WORDS.'|bank\h+details|bankov[ée]\h+spojenie';
 
         $structured = 'strana\h+\d+/\d+|(?:'.self::NUMBER_LABELS.')\h+[\p{L}\p{N}][\p{L}\p{N}/._-]{0,63}(?:\h+strana\b.*)?'
             .'|(?:'.self::ISSUE_DATE_LABELS.'|'.self::DUE_DATE_LABELS.'|'.self::DELIVERY_DATE_LABELS.')\h+'.self::ENGLISH_MONTH.'\h+\d.*'
-            .'|(?:currency|mena|měna)\h+(?:'.self::CURRENCIES.'|€)'
+            .'|(?:'.self::CURRENCY_WORDS.')\h+(?:'.self::CURRENCY_MARKER.')'
             .'|IBAN\h+[A-Z]{2}[0-9]{2}[A-Z0-9 ]+|(?:BIC(?:/SWIFT)?|SWIFT)\h+(?-i:[A-Z]{6}[A-Z0-9]{2}(?:[A-Z0-9]{3})?)';
         $names = array_map('trim', $matches[1]);
 
