@@ -511,6 +511,9 @@ describe('structured supplier snapshots and received credit notes', () => {
     await extract({ source: 'facturx', external_number: 'FX-01', payment_review_required: true });
     expect(wrapper!.text()).toContain(en.invoicing.expense_facturx_prefilled);
     expect(wrapper!.text()).not.toContain(en.invoicing.expense_import_prefilled);
+    await extract({ source: 'einvoice', external_number: 'UBL-01', payment_review_required: true });
+    expect(wrapper!.text()).toContain(en.invoicing.expense_einvoice_prefilled);
+    expect(wrapper!.text()).not.toContain(en.invoicing.expense_facturx_prefilled);
   });
 
   it('prefills an estimated supplier with a notice and never the own company', async () => {

@@ -31,6 +31,8 @@ use Illuminate\Support\Str;
 use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Support\SyntheticFacturX;
+use Tests\Support\SyntheticUbl;
 use Tests\TestCase;
 use ZipArchive;
 
@@ -536,6 +538,69 @@ class BusinessExpenseIsdocImportTest extends TestCase
         $this->postJson($root.'extract', ['file' => $this->isdocx($entries)])
             ->assertOk()->assertJsonPath('data.source', 'isdoc')
             ->assertJsonPath('data.external_number', 'FV20261234')->assertJsonPath('quota.used', 1);
+    }
+
+    /** @return array<string, array{string, string, string}> */
+    public static function standaloneInvoices(): array
+    {
+        $files = [];
+        foreach (self::extractionRoots() as $name => [$root]) {
+            $files["{$name}, UBL"] = [$root, SyntheticUbl::xml(), 'UBL-2026-0007'];
+            $files["{$name}, UBL credit note"] = [$root, SyntheticUbl::xml([], 'CreditNote'), 'UBL-2026-0007'];
+            $files["{$name}, Cross Industry Invoice"] = [$root, SyntheticFacturX::xml(), 'FX-2026-0042'];
+        }
+
+        return $files;
+    }
+
+    #[Test]
+    #[DataProvider('standaloneInvoices')]
+    public function a_standalone_e_invoice_xml_is_detected_and_extracted_for_review(string $root, string $xml, string $number): void
+    {
+        $root = $root === 'company' ? "/api/invoicing/companies/{$this->company->id}/expenses/" : '/api/invoicing/ephemeral/expenses/';
+        $file = fn (): UploadedFile => UploadedFile::fake()->createWithContent('invoice.xml', $xml);
+        $this->actingAs($this->user)->postJson($root.'detect-isdoc', ['file' => $file()])
+            ->assertOk()->assertJsonPath('data.has_isdoc', false)->assertJsonPath('data.extraction_source', 'einvoice')
+            ->assertJsonPath('data.quota.used', 0);
+        $this->postJson($root.'extract', ['file' => $file()])
+            ->assertOk()->assertJsonPath('data.source', 'einvoice')->assertJsonPath('data.external_number', $number)
+            ->assertJsonPath('data.payment_review_required', true)->assertJsonPath('quota.used', 1);
+        $this->assertSame(0, BusinessExpense::count());
+    }
+
+    #[Test]
+    public function an_e_invoice_xml_that_cannot_be_read_whole_offers_nothing(): void
+    {
+        $files = [
+            'no number' => SyntheticUbl::xml(['number' => '']),
+            'pro forma' => SyntheticUbl::xml(['type' => '<cbc:InvoiceTypeCode>325</cbc:InvoiceTypeCode>']),
+            'order' => str_replace(['<Invoice ', '</Invoice>', 'xsd:Invoice-2'], ['<Order ', '</Order>', 'xsd:Order-2'], SyntheticUbl::xml()),
+            'Cross Industry Invoice without a seller' => SyntheticFacturX::xml(['seller' => '']),
+        ];
+        $this->actingAs($this->user);
+        foreach ($files as $name => $xml) {
+            $root = "/api/invoicing/companies/{$this->company->id}/expenses/";
+            $this->postJson($root.'detect-isdoc', ['file' => UploadedFile::fake()->createWithContent('invoice.xml', $xml)])
+                ->assertOk()->assertJsonPath('data.has_isdoc', false)->assertJsonPath('data.extraction_source', null);
+            $this->postJson($root.'extract', ['file' => UploadedFile::fake()->createWithContent('invoice.xml', $xml)])
+                ->assertUnprocessable()->assertJsonValidationErrors('file');
+        }
+        $this->assertDatabaseCount('audit_logs', 0);
+    }
+
+    #[Test]
+    public function only_an_xml_file_is_read_as_an_e_invoice_and_isdoc_xml_stays_isdoc(): void
+    {
+        $root = "/api/invoicing/companies/{$this->company->id}/expenses/";
+        $this->actingAs($this->user)
+            ->postJson($root.'detect-isdoc', ['file' => UploadedFile::fake()->createWithContent('invoice.isdoc', SyntheticUbl::xml())])
+            ->assertOk()->assertJsonPath('data.has_isdoc', false)->assertJsonPath('data.extraction_source', null);
+        $this->postJson($root.'detect-isdoc', ['file' => UploadedFile::fake()->createWithContent('invoice.xml', $this->sampleIsdocXml())])
+            ->assertOk()->assertJsonPath('data.has_isdoc', true)->assertJsonPath('data.extraction_source', 'isdoc');
+        // The legacy direct import reads ISDOC only.
+        $this->postJson($root.'import', ['file' => UploadedFile::fake()->createWithContent('invoice.xml', SyntheticUbl::xml())])
+            ->assertUnprocessable();
+        $this->assertSame(0, BusinessExpense::count());
     }
 
     #[Test]

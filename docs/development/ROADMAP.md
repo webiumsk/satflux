@@ -1,5 +1,12 @@
 # Development roadmap
 
+## Standalone e-invoice XML for expenses - 2026-12-10
+
+Next is owner review of `feat/expense-xml-invoice-import`, ideally with one real
+XRechnung file in Cross Industry Invoice syntax. The remaining step that the owner favours is reading
+payment QR codes (PAY by square, QR Platba, EPC), starting with a spike on
+decoding in the browser.
+
 ## ISDOCX packages and marked ISDOC in expense PDFs - 2026-12-09
 
 Next is owner review of `feat/expense-isdoc-additions`. The owner also favours two

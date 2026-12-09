@@ -524,7 +524,8 @@ function applyImportDraft(extracted: ExpenseImportDraft) {
     allowCurrencyDefault.value = false;
   }
   importNotice.value = t(partialTextDraft ? 'invoicing.expense_pdf_text_prefilled'
-    : draft.source === 'facturx' ? 'invoicing.expense_facturx_prefilled' : 'invoicing.expense_import_prefilled');
+    : draft.source === 'facturx' ? 'invoicing.expense_facturx_prefilled'
+      : draft.source === 'einvoice' ? 'invoicing.expense_einvoice_prefilled' : 'invoicing.expense_import_prefilled');
   // A later draft without a supplier leaves the estimate in place. A labelled supplier replaces or confirms it.
   if (extractedSupplier.name) estimatedSupplierName.value = draft.supplier_inferred ? extractedSupplier.name : '';
 }

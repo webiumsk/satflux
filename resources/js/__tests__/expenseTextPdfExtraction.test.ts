@@ -29,6 +29,10 @@ describe('text PDF extraction review UI', () => {
     expect(wrapper.find('h3').text()).toBe(en.invoicing.expense_facturx_detected_title);
     expect(wrapper.text()).toContain(en.invoicing.expense_facturx_review_notice);
     expect(wrapper.text()).not.toContain(en.invoicing.expense_pdf_text_review_notice);
+    await wrapper.setProps({ source: 'einvoice' });
+    expect(wrapper.find('h3').text()).toBe(en.invoicing.expense_einvoice_detected_title);
+    expect(wrapper.text()).toContain(en.invoicing.expense_einvoice_review_notice);
+    expect(wrapper.text()).not.toContain(en.invoicing.expense_facturx_review_notice);
   });
 
   it('keeps extraction unavailable when the shared allowance is exhausted', () => {
@@ -57,6 +61,16 @@ describe('text PDF extraction review UI', () => {
     const inputs = wrapper.findAll('input[type="file"]');
     expect(inputs.length).toBeGreaterThan(0);
     for (const input of inputs) expect(input.attributes('accept')?.split(',')).toContain('.isdocx');
+  });
+
+  it('names a standalone e-invoice XML without claiming ISDOC and offers its extraction', () => {
+    wrapper = mount(ExpenseAttachmentPanel, { props: {
+      fileName: 'synthetic.xml', hasFile: true, hasPending: true, previewUrl: null, previewKind: 'other',
+      detecting: false, detectError: '', hasIsdoc: false, detectionStatus: 'einvoice_found',
+    }, global: global() });
+    expect(wrapper.text()).toContain(en.invoicing.expense_attachment_status_einvoice_found);
+    expect(wrapper.text()).not.toContain(en.invoicing.expense_attachment_status_found);
+    expect(wrapper.findAll('button').some(button => button.text() === en.invoicing.expense_attachment_extract_isdoc)).toBe(true);
   });
 
   it('names attached Factur-X data without claiming ISDOC and offers its extraction', () => {
