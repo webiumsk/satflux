@@ -66,6 +66,9 @@ class BusinessExpenseFacturXImportTest extends TestCase
             'invalid check digits' => [['means' => SyntheticFacturX::means('58', 'DE89370400440532013001')]],
             'separate payee' => [['payee' => '<ram:PayeeTradeParty><ram:Name>Synthetic Factoring AG</ram:Name></ram:PayeeTradeParty>']],
             'partly prepaid' => [['summation' => SyntheticFacturX::summation('48.50', '28.50', '20.00')]],
+            'empty prepaid amount' => [['summation' => SyntheticFacturX::summation('48.50', '48.50', '')]],
+            'worded prepaid amount' => [['summation' => SyntheticFacturX::summation('48.50', '48.50', 'none')]],
+            'repeated prepaid amount' => [['summation' => str_replace('<ram:TotalPrepaidAmount>', '<ram:TotalPrepaidAmount>0.00</ram:TotalPrepaidAmount><ram:TotalPrepaidAmount>', SyntheticFacturX::summation('48.50', '48.50', '20.00'))]],
             'credit note' => [['type' => '381']],
         ];
     }
@@ -110,6 +113,8 @@ class BusinessExpenseFacturXImportTest extends TestCase
         $draft = $this->draft(['type' => '381']);
         $this->assertSame(-48.5, $draft['total']);
         $this->assertTrue($draft['payment_review_required']);
+        // A refunded credit note has nothing due, and its amount is still the total of the document.
+        $this->assertSame(-48.5, $this->draft(['type' => '381', 'summation' => SyntheticFacturX::summation('48.50', '0.00', '48.50')])['total']);
     }
 
     /** @return array<string, array{array<string, string>}> */

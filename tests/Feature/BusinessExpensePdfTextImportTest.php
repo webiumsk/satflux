@@ -74,7 +74,7 @@ class BusinessExpensePdfTextImportTest extends TestCase
     }
 
     /** Create an actual small PDF with only synthetic contents and optional attachment. */
-    private function pdf(string|array $text, ?string $embedded = null, int $pages = 1, bool $embeddedType = true, bool $inlineFileSpec = false, ?string $flateStream = null): UploadedFile
+    private function pdf(string|array $text, string|array|null $embedded = null, int $pages = 1, bool $embeddedType = true, bool $inlineFileSpec = false, ?string $flateStream = null): UploadedFile
     {
         $pages = is_array($text) ? count($text) : $pages;
         $objects = [1 => '<< /Type /Catalog /Pages 2 0 R >>', 2 => '',
@@ -102,7 +102,16 @@ class BusinessExpensePdfTextImportTest extends TestCase
             }
         }
         $objects[2] = '<< /Type /Pages /Count '.$pages.' /Kids ['.implode(' ', $kids).'] >>';
-        if ($embedded !== null) {
+        if (is_array($embedded)) {
+            $names = '';
+            foreach ($embedded as $index => $attachment) {
+                $stream = count($objects) + 1;
+                $objects[$stream] = '<< /Type /EmbeddedFile /Subtype /application#2Fxml /Length '.strlen($attachment)." >>\nstream\n{$attachment}\nendstream";
+                $objects[$stream + 1] = "<< /Type /Filespec /F (attachment-{$index}.xml) /EF << /F {$stream} 0 R >> >>";
+                $names .= "(attachment-{$index}.xml) ".($stream + 1).' 0 R ';
+            }
+            $objects[1] = "<< /Type /Catalog /Pages 2 0 R /Names << /EmbeddedFiles << /Names [{$names}] >> >> >>";
+        } elseif ($embedded !== null) {
             $stream = count($objects) + 1;
             $file = $stream + 1;
             $objects[$stream] = '<< '.($embeddedType ? '/Type /EmbeddedFile ' : '').'/Subtype /application#2Fxml /Length '.strlen($embedded)." >>\nstream\n{$embedded}\nendstream";
@@ -386,6 +395,25 @@ class BusinessExpensePdfTextImportTest extends TestCase
             $this->postJson($this->root(true).'extract', ['file' => $this->pdf($this->invoice(), $xml)])
                 ->assertUnprocessable()->assertJsonValidationErrors('file');
         }
+        $this->assertDatabaseCount('audit_logs', 0);
+        $this->assertNoExpenseStored();
+    }
+
+    #[Test]
+    public function an_attachment_over_the_size_limit_leaves_the_other_attachments_unread(): void
+    {
+        // The oversized attachment may be the invoice that the pages show, so the small one is not read alone.
+        $oversized = str_replace('</rsm:CrossIndustryInvoice>', '<!--'.str_repeat('x', 2 * 1024 * 1024).'--></rsm:CrossIndustryInvoice>', SyntheticFacturX::xml(['number' => 'FX-2026-0043']));
+        $this->actingAs($this->user);
+        foreach ([[SyntheticFacturX::xml(), $oversized], [$oversized, SyntheticFacturX::xml()]] as $attachments) {
+            $this->postJson($this->root(true).'detect-isdoc', ['file' => $this->pdf($this->invoice(), $attachments)])
+                ->assertOk()->assertJsonPath('data.has_isdoc', false)->assertJsonPath('data.extraction_source', null);
+            $this->postJson($this->root(true).'extract', ['file' => $this->pdf($this->invoice(), $attachments)])
+                ->assertUnprocessable()->assertJsonValidationErrors('file');
+        }
+        // Two attachments within the limit are both handed over, and one invoice among them is read.
+        $this->postJson($this->root(true).'detect-isdoc', ['file' => $this->pdf($this->invoice(), ['synthetic terms and conditions', SyntheticFacturX::xml()])])
+            ->assertOk()->assertJsonPath('data.extraction_source', 'facturx');
         $this->assertDatabaseCount('audit_logs', 0);
         $this->assertNoExpenseStored();
     }

@@ -116,13 +116,14 @@ class BusinessExpenseFacturXImportService
             return null;
         }
 
-        // Same rule as the ISDOC reader: the amount to pay, or the invoice total once nothing is due.
+        // The amount to pay, or the invoice total once nothing is due. A settled credit note keeps its amount too.
         $total = (float) ($payable ?? $grand);
+        if ($total <= 0) {
+            $total = (float) $grand;
+        }
         if ($credit) {
             // Negate the source sign; abs() would conceal an unexpected negative original.
             $total = -$total;
-        } elseif ($total <= 0) {
-            $total = (float) $grand;
         }
 
         $means = $xpath->query(self::SETTLEMENT.'/ram:SpecifiedTradeSettlementPaymentMeans');
@@ -162,12 +163,15 @@ class BusinessExpenseFacturXImportService
     private function transferIban(DOMXPath $xpath): ?string
     {
         $means = self::SETTLEMENT.'/ram:SpecifiedTradeSettlementPaymentMeans';
-        $prepaid = $this->one($xpath, self::SETTLEMENT.'/ram:SpecifiedTradeSettlementHeaderMonetarySummation/ram:TotalPrepaidAmount');
+        $prepaid = self::SETTLEMENT.'/ram:SpecifiedTradeSettlementHeaderMonetarySummation/ram:TotalPrepaidAmount';
+        $prepaidRows = $xpath->query($prepaid);
         $payees = $xpath->query(self::SETTLEMENT.'/ram:PayeeTradeParty');
         if (! in_array($this->one($xpath, $means.'/ram:TypeCode'), self::TRANSFER_MEANS, true)
             // A separate payee is somebody other than the seller named as the supplier.
             || $payees === false || $payees->length !== 0
-            || ($prepaid !== null && (float) ($this->amount($prepaid) ?? '1') !== 0.0)) {
+            // Only a missing amount or one readable zero says that nothing was prepaid.
+            || $prepaidRows === false
+            || ($prepaidRows->length !== 0 && (float) ($this->amount($this->one($xpath, $prepaid)) ?? '1') !== 0.0)) {
             return null;
         }
 

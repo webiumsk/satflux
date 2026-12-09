@@ -129,10 +129,14 @@ class BusinessExpensePdfTextImportService
             $attachments = $pdf->getObjectsByType('EmbeddedFile');
             if ($attachments !== []) {
                 $files = [];
-                // Past the limit nothing is handed over: a partial list could hide a second invoice.
+                // Past either limit nothing is handed over: a partial list could hide a second invoice.
                 foreach (count($attachments) > self::MAX_EMBEDDED_FILES ? [] : $attachments as $attachment) {
                     $content = (string) $attachment->getContent();
-                    if ($content !== '' && strlen($content) <= self::MAX_EMBEDDED_BYTES) {
+                    if (strlen($content) > self::MAX_EMBEDDED_BYTES) {
+                        $files = [];
+                        break;
+                    }
+                    if ($content !== '') {
                         $files[] = $content;
                     }
                 }

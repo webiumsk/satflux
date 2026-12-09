@@ -89,8 +89,9 @@ read ISDOC only. `BusinessExpenseFacturXImportService` now reads the Cross Indus
 Invoice XML as a second structured source. ISDOC keeps its priority, and an
 unreadable attachment still never downgrades to the visible text.
 
-- The bounded PDF inspection hands over the contents of typed attachments (at most
-  8 files of 2 MiB each), so the PDF is not parsed again. The XML is loaded with
+- The bounded PDF inspection hands over the contents of typed attachments, so the
+  PDF is not parsed again. With more than 8 attachments, or one over 2 MiB, it
+  hands over none, because a partial list could hide a second invoice. The XML is loaded with
   `LIBXML_NONET`, and a document type declaration is refused.
 - Only header fields are read by XPath, which covers every profile from MINIMUM to
   EXTENDED and XRechnung without a profile-specific model: number, type, issue
@@ -99,11 +100,12 @@ unreadable attachment still never downgrades to the visible text.
   ambiguous and read as none.
 - Types 326, 380, 384, 386 and 751 are invoices and 381 is a credit note with a
   negated total. Other types, including self-billing, are not read.
-- The total follows the ISDOC mapper: the amount due, or the grand total when
-  nothing is due. The delivery date is the delivery event, then the end of the
+- The total is the amount due, or the grand total when nothing is due; a credit
+  note negates the result. The delivery date is the delivery event, then the end of the
   header billing period, then the issue date.
 - The IBAN is offered only for a single transfer payment means (30, 42, 58) with
-  no separate payee and nothing prepaid. A payment reference becomes the variable
+  no separate payee and nothing prepaid: the prepaid amount is absent or one
+  readable zero. A payment reference becomes the variable
   symbol only when it is a number of at most 10 digits.
 - `payment_review_required` is always true for this source. The printed pages are
   what the buyer sees, so the attached data is confirmed against them. Relaxing
