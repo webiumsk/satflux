@@ -12,6 +12,7 @@ use App\Enums\CompanyJurisdiction;
 use App\Models\AuditLog;
 use App\Models\BusinessDocument;
 use App\Models\BusinessDocumentLine;
+use App\Models\BusinessExpense;
 use App\Models\Company;
 use App\Models\CompanyContact;
 use App\Models\ExpenseIsdocCreditBalance;
@@ -31,6 +32,7 @@ use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
+use ZipArchive;
 
 class BusinessExpenseIsdocImportTest extends TestCase
 {
@@ -494,6 +496,98 @@ class BusinessExpenseIsdocImportTest extends TestCase
             'user_id' => $this->user->id,
             'action' => BusinessExpenseIsdocQuotaService::EXTRACT_ACTION,
         ]);
+    }
+
+    /**
+     * An ISDOCX package: a ZIP with the ISDOC entry and its supporting files.
+     *
+     * @param  array<string, string>  $entries
+     */
+    private function isdocx(array $entries): UploadedFile
+    {
+        $path = tempnam(sys_get_temp_dir(), 'isdocx');
+        $zip = new ZipArchive;
+        $zip->open($path, ZipArchive::OVERWRITE);
+        foreach ($entries as $name => $content) {
+            $zip->addFromString($name, $content);
+        }
+        $zip->close();
+        $package = (string) file_get_contents($path);
+        unlink($path);
+
+        return UploadedFile::fake()->createWithContent('invoice.isdocx', $package);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function extractionRoots(): array
+    {
+        return ['company' => ['company'], 'local-first' => ['ephemeral']];
+    }
+
+    #[Test]
+    #[DataProvider('extractionRoots')]
+    public function an_isdocx_package_is_detected_and_extracted_like_its_isdoc_entry(string $root): void
+    {
+        $root = $root === 'company' ? "/api/invoicing/companies/{$this->company->id}/expenses/" : '/api/invoicing/ephemeral/expenses/';
+        $entries = ['invoice.isdoc' => $this->sampleIsdocXml(), 'delivery-note.pdf' => '%PDF-1.4 synthetic'];
+        $this->actingAs($this->user)->postJson($root.'detect-isdoc', ['file' => $this->isdocx($entries)])
+            ->assertOk()->assertJsonPath('data.has_isdoc', true)->assertJsonPath('data.extraction_source', 'isdoc')
+            ->assertJsonPath('data.quota.used', 0);
+        $this->postJson($root.'extract', ['file' => $this->isdocx($entries)])
+            ->assertOk()->assertJsonPath('data.source', 'isdoc')
+            ->assertJsonPath('data.external_number', 'FV20261234')->assertJsonPath('quota.used', 1);
+    }
+
+    #[Test]
+    public function an_isdocx_package_names_its_invoice_in_the_manifest_when_it_holds_several(): void
+    {
+        $manifest = '<?xml version="1.0" encoding="UTF-8"?><manifest xmlns="http://isdoc.cz/namespace/2013/manifest"><maindocument filename="main.isdoc"/></manifest>';
+        $file = $this->isdocx(['manifest.xml' => $manifest, 'main.isdoc' => $this->sampleIsdocXml(), 'other.isdoc' => '<Invoice/>']);
+        $this->actingAs($this->user)->postJson("/api/invoicing/companies/{$this->company->id}/expenses/extract", ['file' => $file])
+            ->assertOk()->assertJsonPath('data.external_number', 'FV20261234');
+    }
+
+    #[Test]
+    public function an_isdocx_package_without_one_readable_invoice_offers_nothing(): void
+    {
+        $xml = $this->sampleIsdocXml();
+        $files = [
+            'not a package' => UploadedFile::fake()->createWithContent('invoice.isdocx', 'synthetic text, not a ZIP'),
+            'no invoice entry' => $this->isdocx(['readme.txt' => 'synthetic']),
+            'two invoices without a manifest' => $this->isdocx(['a.isdoc' => $xml, 'b.isdoc' => $xml]),
+            // The entry is refused by its declared size before a byte is inflated.
+            'oversized invoice entry' => $this->isdocx(['invoice.isdoc' => $xml.'<!--'.str_repeat('x', 300000).'-->']),
+        ];
+        $root = "/api/invoicing/companies/{$this->company->id}/expenses/";
+        $this->actingAs($this->user);
+        foreach ($files as $case => $file) {
+            $this->postJson($root.'detect-isdoc', ['file' => $file])
+                ->assertOk()->assertJsonPath('data.has_isdoc', false)->assertJsonPath('data.extraction_source', null);
+            $response = $this->postJson($root.'extract', ['file' => $file]);
+            $this->assertSame(422, $response->status(), $case);
+        }
+        $this->assertSame(0, AuditLog::where('action', BusinessExpenseIsdocQuotaService::EXTRACT_ACTION)->count());
+    }
+
+    #[Test]
+    public function an_isdocx_package_is_kept_as_a_download_only_attachment(): void
+    {
+        $entries = ['invoice.isdoc' => $this->sampleIsdocXml()];
+        $response = $this->actingAs($this->user)->postJson(
+            "/api/invoicing/companies/{$this->company->id}/expenses/import",
+            ['file' => $this->isdocx($entries)],
+        );
+        $response->assertCreated()->assertJsonPath('data.external_number', 'FV20261234');
+        $expense = BusinessExpense::findOrFail($response->json('data.id'));
+        $this->postJson("/api/invoicing/companies/{$this->company->id}/expenses/{$expense->id}/attachment",
+            ['file' => $this->isdocx($entries)])->assertOk();
+        foreach ($expense->refresh()->attachments as $attachment) {
+            $this->assertSame('application/zip', $attachment->mime);
+            $this->assertStringEndsWith('.isdocx', $attachment->original_filename);
+        }
+        $this->assertGreaterThanOrEqual(1, $expense->attachments->count());
+        $this->get("/api/invoicing/companies/{$this->company->id}/expenses/{$expense->id}/attachment")
+            ->assertOk()->assertHeader('Content-Disposition');
     }
 
     #[Test]

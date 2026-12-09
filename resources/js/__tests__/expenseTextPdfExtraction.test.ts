@@ -50,6 +50,15 @@ describe('text PDF extraction review UI', () => {
     expect(wrapper.emitted('check-isdoc')).toEqual([[]]);
   });
 
+  it('lets an ISDOCX package be chosen as an attachment', () => {
+    wrapper = mount(ExpenseAttachmentPanel, { props: {
+      fileName: '', hasFile: false, hasPending: false, previewUrl: null, previewKind: 'other', detecting: false, detectError: '', hasIsdoc: false,
+    }, global: global() });
+    const inputs = wrapper.findAll('input[type="file"]');
+    expect(inputs.length).toBeGreaterThan(0);
+    for (const input of inputs) expect(input.attributes('accept')?.split(',')).toContain('.isdocx');
+  });
+
   it('names attached Factur-X data without claiming ISDOC and offers its extraction', () => {
     wrapper = mount(ExpenseAttachmentPanel, { props: {
       fileName: 'synthetic.pdf', hasFile: true, hasPending: true, previewUrl: null, previewKind: 'pdf',

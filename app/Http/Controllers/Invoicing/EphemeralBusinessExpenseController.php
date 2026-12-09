@@ -40,8 +40,8 @@ class EphemeralBusinessExpenseController extends Controller
                 'required',
                 'file',
                 'max:10240',
-                'extensions:pdf,isdoc,xml,jpg,jpeg,png,webp',
-                'mimetypes:application/pdf,application/xml,text/xml,image/jpeg,image/png,image/webp,application/octet-stream',
+                'extensions:pdf,isdoc,isdocx,xml,jpg,jpeg,png,webp',
+                'mimetypes:application/pdf,application/xml,text/xml,application/zip,image/jpeg,image/png,image/webp,application/octet-stream',
             ],
         ]));
 
@@ -60,7 +60,7 @@ class EphemeralBusinessExpenseController extends Controller
     public function extract(Request $request): JsonResponse
     {
         $request->validate(array_merge(self::IDENTITY_RULES, [
-            'file' => ['required', 'file', 'max:10240', 'extensions:pdf,isdoc,xml'],
+            'file' => ['required', 'file', 'max:10240', 'extensions:pdf,isdoc,isdocx,xml'],
         ]));
 
         $user = $request->user();

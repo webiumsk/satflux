@@ -1,5 +1,12 @@
 # Development decision log
 
+## ISDOCX packages and marked ISDOC in expense PDFs - 2026-12-09
+
+The owner approves ISDOC additions after the Factur-X change. `.isdocx` packages
+are accepted wherever `.isdoc` is. An ISDOC attachment behind a byte order mark,
+which the library's PDF reader passes over, is read from the attachment contents
+with the same mapper. No dependency, route, schema or quota change is made.
+
 ## Factur-X / ZUGFeRD data in expense PDFs - 2026-12-09
 
 The owner reports a hosting invoice that yields nothing. It carries Cross Industry

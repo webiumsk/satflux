@@ -445,6 +445,51 @@ class BusinessExpensePdfTextImportTest extends TestCase
         $this->assertNoExpenseStored();
     }
 
+    private function isdocXml(string $number): string
+    {
+        $doc = BusinessDocument::create([
+            'company_id' => $this->company->id, 'type' => 'invoice', 'status' => BusinessDocumentStatus::Issued,
+            'number' => $number, 'variable_symbol' => '0000042', 'total' => 25,
+            'subtotal' => 25, 'tax_total' => 0, 'currency' => 'EUR', 'issue_date' => '2026-11-01',
+            'due_date' => '2026-11-15', 'payment_bank_enabled' => true,
+        ]);
+        BusinessDocumentLine::create([
+            'business_document_id' => $doc->id, 'sort_order' => 0, 'name' => 'Synthetic service',
+            'quantity' => 1, 'unit' => 'unit', 'unit_price' => 25, 'line_total' => 25, 'tax_rate' => 0,
+        ]);
+
+        return app(BusinessDocumentIsdocService::class)->xml($doc->fresh(['company', 'contact', 'lines']), auditDownload: false);
+    }
+
+    #[Test]
+    #[DataProvider('storageModes')]
+    public function an_embedded_isdoc_that_starts_with_a_byte_order_mark_is_read(bool $ephemeral): void
+    {
+        $xml = "\xEF\xBB\xBF".$this->isdocXml('BOM-001');
+        $this->actingAs($this->user);
+        // The mark alone, and the mark beside Factur-X data: ISDOC keeps its priority.
+        foreach ([$xml, [SyntheticFacturX::xml(), $xml]] as $attachments) {
+            $this->postJson($this->root($ephemeral).'detect-isdoc', ['file' => $this->pdf($this->invoice(), $attachments)])
+                ->assertOk()->assertJsonPath('data.has_isdoc', true)->assertJsonPath('data.extraction_source', 'isdoc');
+            $this->postJson($this->root($ephemeral).'extract', ['file' => $this->pdf($this->invoice(), $attachments)])
+                ->assertOk()->assertJsonPath('data.source', 'isdoc')
+                ->assertJsonPath('data.external_number', 'BOM-001')->assertJsonPath('data.total', 25);
+        }
+        $this->assertNoExpenseStored();
+    }
+
+    #[Test]
+    public function two_embedded_isdoc_documents_behind_a_byte_order_mark_are_ambiguous(): void
+    {
+        $attachments = ["\xEF\xBB\xBF".$this->isdocXml('BOM-001'), "\xEF\xBB\xBF".$this->isdocXml('BOM-002')];
+        $this->actingAs($this->user)->postJson($this->root(true).'detect-isdoc', ['file' => $this->pdf($this->invoice(), $attachments)])
+            ->assertOk()->assertJsonPath('data.has_isdoc', false)->assertJsonPath('data.extraction_source', null);
+        $this->postJson($this->root(true).'extract', ['file' => $this->pdf($this->invoice(), $attachments)])
+            ->assertUnprocessable()->assertJsonValidationErrors('file');
+        $this->assertDatabaseCount('audit_logs', 0);
+        $this->assertNoExpenseStored();
+    }
+
     #[Test]
     public function text_pdf_cannot_bypass_review_through_the_legacy_direct_import_endpoint(): void
     {

@@ -120,6 +120,28 @@ ISDOC reader rejects, which is a separate, earlier limit. A standalone CII or UB
 XML upload and a text fallback for PDFs whose attachments are not invoice data
 are not part of this change.
 
+### ISDOCX packages and ISDOC behind a byte order mark - 2026-12-09
+
+Two limits of the ISDOC path, found while measuring the Factur-X change.
+
+- The four local ISDOC PDFs that the reader rejected carry XML that starts with a
+  UTF-8 byte order mark. The library's PDF reader requires the XML declaration at
+  the first byte and reports no ISDOC. `BusinessExpenseIsdocImportService` now
+  reads such an attachment itself from the contents that the bounded inspection
+  hands over: only attachments with a mark or leading whitespace, under the
+  library's 256 KiB bound, and only when exactly one qualifies. Attachments that
+  the library reads stay with the library, which keeps its priority. The mapper
+  is the same, so the payment rules do not change.
+- `.isdocx` was known to the reader but refused by upload validation. It is now
+  accepted for detection, extraction, the legacy direct import and as an
+  attachment. The library checks the declared size of the manifest and of the
+  ISDOC entry (256 KiB each) before inflating them and never extracts the
+  supporting files. A package is stored as `application/zip` and is never served inline.
+
+Of the 57 local PDFs with attachments, 49 are read by the library as before, 4 are
+newly read through the fallback, 2 are Factur-X and 2 have untyped attachments.
+The legacy direct import endpoint does not use the fallback.
+
 **Supplier validation correction (2026-11-18).** The earlier nine-field probe accepted any company name found before the buyer heading. The postal window in the supplied invoice contains the buyer. The supplier and title checks below are historical presence checks. Comparing the actual parties reproduces the wrong attribution on PR456. A fresh draft now leaves both names empty for this invoice and retains the eight other fields.
 
 ## Authorization and acceptance contract - 2026-11-17

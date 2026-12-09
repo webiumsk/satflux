@@ -1,5 +1,13 @@
 # Project state
 
+## ISDOCX packages and marked ISDOC in expense PDFs - 2026-12-09
+
+Branch `feat/expense-isdoc-additions` is based on `master` after PR #470. Expense
+extraction accepts `.isdocx` packages and reads an ISDOC attachment that starts
+with a byte order mark. The four local PDFs that the reader rejected are now
+read, and the 49 other ISDOC PDFs are unchanged. Nothing is merged or deployed.
+See [the extraction notes](EXPENSE_TEXT_PDF_EXTRACTION.md).
+
 ## Factur-X / ZUGFeRD data in expense PDFs - 2026-12-09
 
 Branch `feat/expense-facturx-import` is stacked on
