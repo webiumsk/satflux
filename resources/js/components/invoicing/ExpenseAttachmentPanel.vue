@@ -30,7 +30,7 @@
             type="file"
             class="hidden"
             :multiple="allowMultiple"
-            accept=".pdf,.jpg,.jpeg,.png,.webp,.xml,.isdoc,application/pdf,image/*,application/xml,text/xml"
+            accept=".pdf,.jpg,.jpeg,.png,.webp,.xml,.isdoc,.isdocx,application/pdf,image/*,application/xml,text/xml"
             @change="onInputChange"
           />
         </label>
@@ -128,7 +128,7 @@
                 type="file"
                 class="hidden"
                 multiple
-                accept=".pdf,.jpg,.jpeg,.png,.webp,.xml,.isdoc,application/pdf,image/*,application/xml,text/xml"
+                accept=".pdf,.jpg,.jpeg,.png,.webp,.xml,.isdoc,.isdocx,application/pdf,image/*,application/xml,text/xml"
                 @change="onInputChange"
               />
             </label>

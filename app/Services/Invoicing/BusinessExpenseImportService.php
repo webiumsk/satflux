@@ -18,7 +18,7 @@ class BusinessExpenseImportService
     public function detectFromUpload(UploadedFile $file): array
     {
         $extension = strtolower($file->getClientOriginalExtension());
-        if (! in_array($extension, ['pdf', 'isdoc', 'xml'], true)) {
+        if (! in_array($extension, ['pdf', 'isdoc', 'isdocx', 'xml'], true)) {
             return ['has_isdoc' => false, 'extraction_source' => null];
         }
         $embedded = [];
@@ -33,7 +33,7 @@ class BusinessExpenseImportService
             $embedded = $inspection['embedded_files'];
         }
         try {
-            $hasIsdoc = $this->isdoc->hasIsdocInUpload($file);
+            $hasIsdoc = $this->isdoc->hasIsdocInUpload($file) || $this->isdoc->hasIsdocInAttachments($embedded);
         } catch (Throwable) {
             $this->invalidStructuredData();
         }
@@ -59,8 +59,9 @@ class BusinessExpenseImportService
 
         try {
             // The same order as detection, so that both name the same source for one file.
-            if ($this->facturX->hasInvoice($embedded) && ! $this->isdoc->hasIsdocInUpload($file)) {
-                return $this->facturX->extract($embedded);
+            $attachedIsdoc = $this->isdoc->hasIsdocInAttachments($embedded);
+            if (($attachedIsdoc || $this->facturX->hasInvoice($embedded)) && ! $this->isdoc->hasIsdocInUpload($file)) {
+                return $attachedIsdoc ? $this->isdoc->extractFromAttachments($embedded) : $this->facturX->extract($embedded);
             }
 
             return $this->isdoc->extractFromUpload($file);
@@ -82,7 +83,7 @@ class BusinessExpenseImportService
     private function invalidStructuredData(): never
     {
         throw ValidationException::withMessages([
-            'file' => ['Could not read structured invoice data. Use valid ISDOC XML, a Factur-X / ZUGFeRD PDF or another PDF.'],
+            'file' => ['Could not read structured invoice data. Use valid ISDOC (XML or ISDOCX), a Factur-X / ZUGFeRD PDF or another PDF.'],
         ]);
     }
 }

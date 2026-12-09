@@ -164,8 +164,8 @@ class BusinessExpenseController extends Controller
                 'required',
                 'file',
                 'max:10240',
-                'extensions:pdf,isdoc,xml,jpg,jpeg,png,webp',
-                'mimetypes:application/pdf,application/xml,text/xml,image/jpeg,image/png,image/webp,application/octet-stream',
+                'extensions:pdf,isdoc,isdocx,xml,jpg,jpeg,png,webp',
+                'mimetypes:application/pdf,application/xml,text/xml,application/zip,image/jpeg,image/png,image/webp,application/octet-stream',
             ],
         ]);
 
@@ -184,7 +184,7 @@ class BusinessExpenseController extends Controller
     public function extract(Request $request, Company $company): JsonResponse
     {
         $request->validate([
-            'file' => ['required', 'file', 'max:10240', 'extensions:pdf,isdoc,xml'],
+            'file' => ['required', 'file', 'max:10240', 'extensions:pdf,isdoc,isdocx,xml'],
         ]);
 
         $user = $request->user();
@@ -203,7 +203,7 @@ class BusinessExpenseController extends Controller
     public function importFromDocument(Request $request, Company $company): JsonResponse
     {
         $request->validate([
-            'file' => ['required', 'file', 'max:10240', 'extensions:pdf,isdoc,xml'],
+            'file' => ['required', 'file', 'max:10240', 'extensions:pdf,isdoc,isdocx,xml'],
             'mark_paid' => ['sometimes', 'boolean'],
         ]);
 
@@ -332,7 +332,7 @@ class BusinessExpenseController extends Controller
         $this->assertExpenseCompany($businessExpense, $company);
 
         $request->validate([
-            'file' => ['required', 'file', 'max:10240', 'extensions:pdf,jpg,jpeg,png,webp,isdoc,xml'],
+            'file' => ['required', 'file', 'max:10240', 'extensions:pdf,jpg,jpeg,png,webp,isdoc,isdocx,xml'],
         ]);
 
         $expense = $this->expenseService->storeAttachment(

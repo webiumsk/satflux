@@ -18,6 +18,8 @@ final class ExpenseAttachmentMime
         'png' => 'image/png',
         'webp' => 'image/webp',
         'isdoc' => 'application/xml',
+        // A ZIP package: never inline, and the type comes from the extension like every other attachment.
+        'isdocx' => 'application/zip',
         'xml' => 'application/xml',
     ];
 

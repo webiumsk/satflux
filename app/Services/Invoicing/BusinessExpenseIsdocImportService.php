@@ -16,6 +16,9 @@ use Illuminate\Validation\ValidationException;
 
 class BusinessExpenseIsdocImportService
 {
+    // The bound that the library applies to ISDOC in a PDF and in an ISDOCX package.
+    private const ATTACHED_XML_BYTES = 1 << 18;
+
     public function hasIsdocInUpload(UploadedFile $file): bool
     {
         $path = $file->getRealPath();
@@ -68,6 +71,66 @@ class BusinessExpenseIsdocImportService
         return $this->mapInvoice($invoice);
     }
 
+    /**
+     * Whether a PDF attachment holds ISDOC that the library's PDF reader passes over.
+     *
+     * @param  list<string>  $files  Contents of the files attached to one PDF.
+     */
+    public function hasIsdocInAttachments(array $files): bool
+    {
+        return $this->attachedInvoice($files) !== null;
+    }
+
+    /**
+     * @param  list<string>  $files  Contents of the files attached to one PDF.
+     * @return array<string, mixed>
+     */
+    public function extractFromAttachments(array $files): array
+    {
+        $invoice = $this->attachedInvoice($files);
+        if ($invoice === null) {
+            throw ValidationException::withMessages([
+                'file' => ['No ISDOC data found in this PDF. Use a PDF with embedded ISDOC or upload .isdoc / XML.'],
+            ]);
+        }
+
+        return $this->mapInvoice($invoice);
+    }
+
+    /**
+     * The library's PDF reader requires the XML declaration at the first byte, so it finds no ISDOC behind
+     * a byte order mark or leading whitespace. Only such attachments are read here; the rest stay with the library.
+     * Malformed XML throws, as in the library's own PDF path, so the caller refuses the file instead of reading another source.
+     *
+     * @param  list<string>  $files
+     */
+    protected function attachedInvoice(array $files): ?IsdocInvoiceSchema
+    {
+        $candidates = [];
+        foreach ($files as $content) {
+            $xml = ltrim(str_starts_with($content, "\xEF\xBB\xBF") ? substr($content, 3) : $content);
+            if (! str_starts_with($xml, '<?xml') || ! str_contains($xml, '<Invoice')) {
+                continue;
+            }
+            // Too large to read here or in the library, yet it may be the invoice that the printed pages show.
+            if (strlen($content) >= self::ATTACHED_XML_BYTES) {
+                return null;
+            }
+            if (! str_starts_with($content, '<?xml')) {
+                $candidates[] = $xml;
+            }
+        }
+        // Two documents do not say which of them the printed pages show.
+        if (count($candidates) !== 1) {
+            return null;
+        }
+        try {
+            return Manager::create()->getReader()->xml($candidates[0]);
+        } catch (ReaderException) {
+            return null;
+        }
+    }
+
     protected function readInvoice(string $path, ?string $clientExtension = null): IsdocInvoiceSchema
     {
         $reader = Manager::create()->getReader();
@@ -96,7 +159,7 @@ class BusinessExpenseIsdocImportService
             return 'No ISDOC data found in this PDF. Use a PDF with embedded ISDOC or upload .isdoc / XML.';
         }
 
-        return 'Could not read ISDOC from this file. Use .isdoc, ISDOC XML, or PDF with embedded ISDOC.';
+        return 'Could not read ISDOC from this file. Use .isdoc, .isdocx, ISDOC XML, or PDF with embedded ISDOC.';
     }
 
     /**

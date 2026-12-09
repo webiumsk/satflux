@@ -1,5 +1,12 @@
 # Development roadmap
 
+## ISDOCX packages and marked ISDOC in expense PDFs - 2026-12-09
+
+Next is owner review of `feat/expense-isdoc-additions`. The owner also favours two
+further steps, each as its own change: standalone CII and UBL XML uploads, then
+payment QR codes (PAY by square, QR Platba, EPC). The byte order mark limit sits
+in the ISDOC library and could be reported upstream.
+
 ## Factur-X / ZUGFeRD data in expense PDFs - 2026-12-09
 
 Next is owner review of `feat/expense-facturx-import`, which merges after
