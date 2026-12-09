@@ -2184,7 +2184,9 @@
     "expense_pdf_text_review_save": "Extrahierte Werte speichern",
     "expense_pdf_text_review_skip": "Nur Anhang behalten",
     "expense_pdf_text_review_empty": "Keine unterstützten Felder gefunden. Behalten Sie den Anhang und geben Sie die Daten manuell ein.",
-    "expense_pdf_text_supplier_inferred": "Das Dokument kennzeichnet den Lieferanten nicht ausdrücklich, sein Name ist daher geschätzt. Prüfen Sie ihn anhand des Originaldokuments."
+    "expense_pdf_text_supplier_inferred": "Das Dokument kennzeichnet den Lieferanten nicht ausdrücklich, sein Name ist daher geschätzt. Prüfen Sie ihn anhand des Originaldokuments.",
+    "expense_pdf_text_title_inferred": "Das Dokument kennzeichnet den Lieferanten nicht ausdrücklich, der vorgeschlagene Titel ist daher ein geschätzter Lieferantenname. Prüfen Sie ihn anhand des Originaldokuments.",
+    "expense_pdf_text_estimated": "geschätzt"
   },
   "common": {
     "danger_type_word_label": "Geben Sie {word} zur Bestätigung ein",

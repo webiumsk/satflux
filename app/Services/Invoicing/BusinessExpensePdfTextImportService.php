@@ -43,8 +43,8 @@ class BusinessExpensePdfTextImportService
     private const COMPANY_ROW = '/^[ ]*((?=[\p{Lu}\p{N}])[^\n\t:]{1,80}?[, ]\h*(?:(?i:s\.\h?r\.\h?o\.|spol\.\h+s\h+r\.\h?o\.|a\.\h?s\.|k\.\h?s\.|v\.\h?o\.\h?s\.|LLC|L\.L\.C\.|Ltd\.?|Limited|Inc\.?|Incorporated|Corp\.?|Corporation'
         .'|PLC|LLP|GmbH|S\.r\.l\.|SRL|S\.p\.A\.|SARL|S\.A\.|S\.L\.|B\.V\.|N\.V\.|ApS|Sp\.\h+z\h+o\.\h?o\.|Kft\.?|Zrt\.?|d\.o\.o\.|OÜ|UAB)|AG|UG|KG|SE|SA|SL|BV|NV|AB|AS|Oy))[ ]*$/uD';
 
-    // A tax or company registration printed with its number.
-    private const TAX_REGISTRATION = '/(?<!\p{L})(?i:VAT|TVA|IVA|GST|USt\.?\h?\p{Pd}?\h?Id(?:Nr)?\.?|UID|Steuernummer|Tax\h+(?:ID|no\.?|number|registration)|EIN|DI[ČC]|I[ČC]\h*DPH|I[ČC]O|NIP|CIF|NIF)(?!\p{Ll})[^\n]{0,24}?\d{5}/u';
+    // A tax or company registration printed with its number. A percentage or a decimal amount after the word is a tax row.
+    private const TAX_REGISTRATION = '/(?<!\p{L})(?i:VAT|TVA|IVA|GST|USt\.?\h?\p{Pd}?\h?Id(?:Nr)?\.?|UID|Steuernummer|Tax\h+(?:ID|no\.?|number|registration)|EIN|DI[ČC]|I[ČC]\h*DPH|I[ČC]O|NIP|CIF|NIF)(?!\p{Ll})(?![^\n]*%)[^\n]{0,24}?\d{5,}+(?![.,]\d)/u';
 
     private const NUMBER_LABELS = self::INVOICE_NUMBER_LABELS.'|'.self::CREDIT_NUMBER_LABELS;
 
@@ -215,14 +215,15 @@ class BusinessExpensePdfTextImportService
         // Bring the layouts that text extraction produces for one field table to "label: value" rows.
         $text = ExpensePdfTextLayout::separateJoinedIdentifiers($text, self::INVOICE_NUMBER_LABELS);
         // In a credit document, an invoice heading with a number refers to the corrected invoice.
-        if (! in_array('credit_note', $this->documentTypes($text), true) && ! preg_match(self::UNLABELLED_CREDIT, $text)) {
+        // A credit heading on a marked annex is a reference too and does not decide this.
+        $retained = implode("\n\f\n", $this->documentPages($text));
+        if (! in_array('credit_note', $this->documentTypes($retained), true) && ! preg_match(self::UNLABELLED_CREDIT, $retained)) {
             $text = ExpensePdfTextLayout::labelHeadingIdentifiers($text, self::INVOICE_HEADING, fn (string $value): bool => $this->date($value) !== null);
         }
         $text = ExpensePdfTextLayout::moveLabelCurrencies($text, self::CURRENCIES);
         $text = ExpensePdfTextLayout::pairLabelColumns($text, $this->acceptsLabelledValue(...));
         // Annex numbers, dates and payees are references, even when the invoice itself is unnumbered.
-        $pages = array_values(array_filter(explode("\f", $text), static fn (string $page): bool => trim($page) !== ''
-            && ! preg_match('/^\s*(?:service\h+details?|annex|appendix|príloha|příloha)(?:\h+\d+)?\h*:?\h*(?=\n|$)/iu', $page)));
+        $pages = $this->documentPages($text);
         $text = implode("\n\f\n", $pages);
         if (! preg_match(self::DOCUMENT_MARKER, $text)) {
             return [];
@@ -397,6 +398,13 @@ class BusinessExpensePdfTextImportService
         return $fields;
     }
 
+    /** @return list<string> Non-empty pages without marked annexes. */
+    private function documentPages(string $text): array
+    {
+        return array_values(array_filter(explode("\f", $text), static fn (string $page): bool => trim($page) !== ''
+            && ! preg_match('/^\s*(?:service\h+details?|annex|appendix|príloha|příloha)(?:\h+\d+)?\h*:?\h*(?=\n|$)/iu', $page)));
+    }
+
     private function hasUnreadableTotal(string $text): bool
     {
         $totals = array_merge(
@@ -455,9 +463,10 @@ class BusinessExpensePdfTextImportService
      */
     private function hasLargerQualifiedTotal(string $summary, string $amount): bool
     {
-        preg_match_all('/(?:^|\n|\t)\h*total\h+[^\n\t\d]{1,40}?\h*:?\h*((?:'.self::MONEY_START.')[^\n\t]*)/iu', $summary, $rows);
-        foreach ($rows[1] as $value) {
-            $qualified = $this->amount(trim($value));
+        // A colon marks the row as a field, so its value counts even when it is missing or not an amount.
+        preg_match_all('/(?:^|\n|\t)\h*total\h+[^\n\t\d:]{1,40}?\h*(?::\h*(?:\n\h*)?([^\n\t]*)|((?:'.self::MONEY_START.')[^\n\t]*))/iu', $summary, $rows, PREG_SET_ORDER);
+        foreach ($rows as $row) {
+            $qualified = $this->amount(trim($row[2] ?? $row[1]));
             if ($qualified === null || (float) $qualified > (float) $amount) {
                 return true;
             }

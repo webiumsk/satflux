@@ -39,7 +39,7 @@ vi.mock('@/evolu/companyShareRegistry', () => ({ ownerIdForCompany: () => undefi
 vi.mock('@/evolu/flags', () => ({ isInvoicingLocalFirst: () => mocks.local }));
 vi.mock('@/evolu/client', () => ({ expenseByIdIncludingDeletedQuery: vi.fn() }));
 vi.mock('@/composables/useInvoicingLayout', () => ({ useInvoicingLayout: () => ({ companyId, rememberCompany: vi.fn() }) }));
-vi.mock('@/composables/useInvoicingCompanySummary', () => ({ useInvoicingCompanySummary: () => ({ defaultCurrency: ref('EUR'), companyNames: ref(['Own Synthetic s.r.o.']) }) }));
+vi.mock('@/composables/useInvoicingCompanySummary', () => ({ useInvoicingCompanySummary: () => ({ defaultCurrency: ref('EUR'), companyNames: ref(['Own Synthetic s.r.o.']), summaryLoaded: ref(true) }) }));
 vi.mock('@/composables/useInvoicingExpenses', () => ({ useInvoicingExpense: () => ({
   evolu: { loadQuery: mocks.lookup, appOwner: Promise.resolve({ id: 'synthetic-owner' }) }, expense: ref(existingExpense), expenseRows: ref([]), refresh: mocks.refresh,
 }) }));
@@ -518,6 +518,29 @@ describe('structured supplier snapshots and received credit notes', () => {
     expect(wrapper!.text()).toContain(en.invoicing.expense_pdf_text_supplier_inferred);
     await extract({ source: 'pdf_text', supplier_name: 'Labelled Supplier Ltd.' });
     expect(wrapper!.text()).not.toContain(en.invoicing.expense_pdf_text_supplier_inferred);
+  });
+
+  it('keeps the estimate marked until the supplier and title are replaced', async () => {
+    await render();
+    await extract({ source: 'pdf_text', supplier_name: 'Synthetic Hosting LLC', title: 'Synthetic Hosting LLC', supplier_inferred: true });
+    // A later draft that names no supplier leaves the estimate in the form.
+    await extract({ source: 'pdf_text', external_number: 'TEXT-03' });
+    expect(value('#expense-supplier-name')).toBe('Synthetic Hosting LLC');
+    expect(wrapper!.text()).toContain(en.invoicing.expense_pdf_text_supplier_inferred);
+    // The title still holds the estimate after the supplier is typed over.
+    await wrapper!.get('#expense-supplier-name').setValue('Typed supplier');
+    expect(wrapper!.text()).toContain(en.invoicing.expense_pdf_text_supplier_inferred);
+    await field('expense_col_title').setValue('Typed title');
+    expect(wrapper!.text()).not.toContain(en.invoicing.expense_pdf_text_supplier_inferred);
+  });
+
+  it('marks an estimate that reaches only the title beside a manually entered supplier', async () => {
+    await render();
+    await wrapper!.get('#expense-supplier-name').setValue('Typed supplier');
+    await extract({ source: 'pdf_text', supplier_name: 'Synthetic Hosting LLC', title: 'Synthetic Hosting LLC', supplier_inferred: true });
+    expect(value('#expense-supplier-name')).toBe('Typed supplier');
+    expect((field('expense_col_title').element as HTMLInputElement).value).toBe('Synthetic Hosting LLC');
+    expect(wrapper!.text()).toContain(en.invoicing.expense_pdf_text_supplier_inferred);
   });
 
   it('ignores an estimated supplier that is the own company', async () => {

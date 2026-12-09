@@ -55,9 +55,15 @@ The draft then carries `supplier_inferred: true` with the name and title. It
 never carries `supplier_iban`: an account stays tied to a labelled seller. The
 browser drops an estimate that equals the legal or trade name of the user's own
 company, because a postal addressee with its registration can precede the buyer
-label. That check runs in the browser so the ephemeral endpoint still receives no
-identity. The form and the detail preview mark the estimate. The detail page keeps
-its saved supplier as before and only proposes the title.
+label. It also drops every estimate while those names are not loaded, and the
+names are reloaded after the company is saved. That check runs in the browser so
+the ephemeral endpoint still receives no identity. A differently spelled own name
+is not recognized. The form marks the estimate while its supplier field or title
+still holds it. The detail page keeps its saved supplier as before, proposes the
+estimated name only as the title and marks that row.
+
+A row with a percentage, or a decimal amount after the tax word, is a tax row and
+not registration evidence.
 
 Known residual risk: a third company with a registration before the buyer label,
 such as a delivery recipient, is estimated as the supplier. The mark, the

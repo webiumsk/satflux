@@ -10,12 +10,15 @@
         <p :id="bodyId" class="mt-3 text-sm leading-relaxed text-gray-600">{{ t('invoicing.expense_pdf_text_review_body') }}</p>
         <dl v-if="rows.length" class="mt-4 divide-y divide-gray-100 text-sm">
           <div v-for="row in rows" :key="row.field" class="grid gap-1 py-2 sm:grid-cols-2 sm:gap-4">
-            <dt class="text-gray-500">{{ t(row.label) }}</dt>
+            <dt class="text-gray-500">
+              {{ t(row.label) }}
+              <span v-if="titleInferred && row.field === 'title'" class="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-900">{{ t('invoicing.expense_pdf_text_estimated') }}</span>
+            </dt>
             <dd class="whitespace-pre-wrap break-words text-gray-900">{{ row.value }}</dd>
           </div>
         </dl>
         <p v-else class="mt-4 text-sm text-gray-600">{{ t('invoicing.expense_pdf_text_review_empty') }}</p>
-        <p v-if="supplierInferred && rows.length" class="mt-4 rounded-md bg-amber-50 p-3 text-sm text-amber-900">{{ t('invoicing.expense_pdf_text_supplier_inferred') }}</p>
+        <p v-if="titleEstimated" class="mt-4 rounded-md bg-amber-50 p-3 text-sm text-amber-900">{{ t('invoicing.expense_pdf_text_title_inferred') }}</p>
         <div v-if="needsCurrency" class="mt-4">
           <label :for="currencyId" class="invoicing-sf-label">{{ t('invoicing.expense_import_field_currency') }}</label>
           <ExpenseCurrencySelect :id="currencyId" v-model="selectedCurrency" :previous-invoice-currency="previousCurrency || ''" />
@@ -39,7 +42,7 @@ import type { ExpenseSavePayload } from '../../evolu/expenseCrud';
 export type ExpenseTextPdfReviewValues = Pick<ExpenseSavePayload,
   'supplier_name' | 'supplier_iban' | 'title' | 'external_number' | 'variable_symbol' | 'constant_symbol' | 'specific_symbol'
   | 'issue_date' | 'delivery_date' | 'due_date' | 'total' | 'currency' | 'internal_note'>;
-const props = defineProps<{ open: boolean; values: ExpenseTextPdfReviewValues | null; previousCurrency?: string; supplierInferred?: boolean }>();
+const props = defineProps<{ open: boolean; values: ExpenseTextPdfReviewValues | null; previousCurrency?: string; titleInferred?: boolean }>();
 const emit = defineEmits<{ confirm: [currency?: string]; cancel: [] }>();
 const { t } = useI18n();
 const dialogRoot = ref<HTMLElement | null>(null);
@@ -62,6 +65,7 @@ const rows = computed(() => fields.flatMap(([field, label]) => {
   const value = props.values?.[field];
   return value == null || String(value).trim() === '' ? [] : [{ field, label, value: String(value) }];
 }));
+const titleEstimated = computed(() => Boolean(props.titleInferred) && rows.value.some(row => row.field === 'title'));
 function cancel() { if (props.open) emit('cancel'); }
 function confirm() {
   if (!props.open || !rows.value.length) return;

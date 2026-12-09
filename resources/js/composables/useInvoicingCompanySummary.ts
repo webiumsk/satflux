@@ -20,6 +20,11 @@ type CompanySummaryCache = {
 };
 
 const summaryByCompany = new Map<string, CompanySummaryCache>();
+
+/** Call after a company is saved: its cached names decide whether an estimated supplier is the own company. */
+export function invalidateInvoicingCompanySummary(companyId: string) {
+    summaryByCompany.delete(companyId);
+}
 let summaryRequestSeq = 0;
 
 function resetSummaryState(

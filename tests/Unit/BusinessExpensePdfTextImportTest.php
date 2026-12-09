@@ -899,6 +899,9 @@ class BusinessExpensePdfTextImportTest extends TestCase
             'company after the buyer label' => ["Bill to: Synthetic Person\nSynthetic Trading s.r.o.\nIČO: 12345678", null],
             'an unread seller label' => ["Supplier:\nInvoice\n".$seller.'Bill to: Synthetic Buyer LLC', null],
             'a sentence ending in a short word' => ["Ďakujeme, že ste sa\nIČO: 12345678\nBill to: Synthetic Buyer LLC", null],
+            'a tax rate row' => ["Synthetic Hosting LLC\nVAT 20%: 12345.00\nBill to: Synthetic Buyer LLC", null],
+            'a tax rate after the base' => ["Synthetic Hosting LLC\nVAT 61725 20 %\nBill to: Synthetic Buyer LLC", null],
+            'a tax amount row' => ["Synthetic Hosting LLC\nVAT 12345,00\nBill to: Synthetic Buyer LLC", null],
             'a row with a colon' => ["Note: Synthetic Hosting LLC\nVAT Number: EU100000000\nBill to: Synthetic Buyer LLC", null],
         ];
     }
@@ -971,6 +974,21 @@ class BusinessExpensePdfTextImportTest extends TestCase
         $this->assertSame(50.0, $draft['total']);
     }
 
+    #[Test]
+    public function a_credit_heading_on_a_marked_annex_does_not_hide_the_invoice_heading_number(): void
+    {
+        $service = new BusinessExpensePdfTextImportService;
+        foreach (["Annex 1\nCredit note\nCredit note no.: CN-7", "Príloha\nGutschrift"] as $annex) {
+            $draft = $service->extractFromText("Invoice 20260042\nTotal due: 50 EUR\n\f\n".$annex);
+            $this->assertSame('20260042', $draft['external_number'], $annex);
+            $this->assertSame(50.0, $draft['total'], $annex);
+        }
+        // On a retained page the credit heading still makes the invoice heading a reference.
+        $draft = $service->extractFromText("Invoice 20260042\nInvoice date: 2026-11-03\nTotal due: 50 EUR\n\f\nGutschrift\nSeite 2");
+        $this->assertSame('2026-11-03', $draft['issue_date']);
+        $this->assertArrayNotHasKey('external_number', $draft);
+    }
+
     /** @return array<string, array{string, ?float, ?string}> */
     public static function bareTotals(): array
     {
@@ -978,6 +996,10 @@ class BusinessExpensePdfTextImportTest extends TestCase
             'single total' => ["Subtotal $80.00\nTotal VAT $16.00\nTotal $96.00", 96.0, 'USD'],
             'net total before a larger qualified total' => ["Total $80.00\nTax $16.00\nTotal incl. tax $96.00", null, 'USD'],
             'unreadable qualified total' => ["Total $80.00\nTotal incl. tax $96.00 approx.", null, 'USD'],
+            'qualified total without a value' => ["Total $80.00\nTotal incl. tax:", null, 'USD'],
+            'qualified total with words for a value' => ["Total $80.00\nTotal incl. tax: see the last page", null, 'USD'],
+            'qualified total with its value on the next row' => ["Total $80.00\nTotal incl. tax:\n$96.00", null, 'USD'],
+            'qualified total that agrees' => ["Total $96.00\nTotal incl. tax: $96.00", 96.0, 'USD'],
             'conflicting totals' => ["Total $80.00\nTotal $96.00", null, 'USD'],
             'qualified total takes priority' => ["Total $80.00\nAmount due $96.00", null, 'USD'],
             'pound sign' => ['Total £12.50', 12.5, 'GBP'],

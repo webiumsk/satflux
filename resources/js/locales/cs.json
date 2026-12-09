@@ -2184,7 +2184,9 @@
     "expense_pdf_text_review_save": "Uložit vytěžené údaje",
     "expense_pdf_text_review_skip": "Ponechat pouze přílohu",
     "expense_pdf_text_review_empty": "Nebyla nalezena podporovaná pole. Ponechte přílohu a údaje doplňte ručně.",
-    "expense_pdf_text_supplier_inferred": "Doklad dodavatele výslovně neoznačuje, jeho název je proto odhadnutý. Zkontrolujte jej podle původního dokladu."
+    "expense_pdf_text_supplier_inferred": "Doklad dodavatele výslovně neoznačuje, jeho název je proto odhadnutý. Zkontrolujte jej podle původního dokladu.",
+    "expense_pdf_text_title_inferred": "Doklad dodavatele výslovně neoznačuje, navrhovaný název je proto odhadnutý název dodavatele. Zkontrolujte jej podle původního dokladu.",
+    "expense_pdf_text_estimated": "odhad"
   },
   "common": {
     "danger_type_word_label": "Napište {word} pro potvrzení",

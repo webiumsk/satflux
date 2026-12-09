@@ -16,7 +16,7 @@ final class ExpensePdfTextLayout
     // Upper case only: a lower-case word after a heading is prose or a glued label, not a document number.
     private const IDENTIFIER = '(?-i:[A-Z0-9][A-Z0-9\/._*-]{0,63})';
 
-    // Bounds the work on a document that consists of label-like rows.
+    // A longer run of label rows is not one field table. It is left unpaired as a whole, which also bounds the work.
     private const MAX_LABEL_ROWS = 12;
 
     /** "Invoice numberAB12-0042" and "Invoice #0042": separate the label from the identifier. */
@@ -73,8 +73,7 @@ final class ExpensePdfTextLayout
         $result = [];
         for ($index = 0; $index < $count; $index++) {
             $labels = [];
-            while (count($labels) < self::MAX_LABEL_ROWS && $index + count($labels) < $count
-                && ($name = $label($lines[$index + count($labels)])) !== null) {
+            while ($index + count($labels) < $count && ($name = $label($lines[$index + count($labels)])) !== null) {
                 $labels[] = $name;
             }
             $rows = count($labels);
@@ -84,7 +83,7 @@ final class ExpensePdfTextLayout
                 continue;
             }
             $paired = null;
-            for ($skip = 0; $rows - $skip >= 2 && $paired === null && ($skip === 0 || ! $typed($labels[$skip - 1])); $skip++) {
+            for ($skip = 0; $rows <= self::MAX_LABEL_ROWS && $rows - $skip >= 2 && $paired === null && ($skip === 0 || ! $typed($labels[$skip - 1])); $skip++) {
                 $paired = self::pairedRows(array_slice($labels, $skip), array_slice($lines, $index + $rows, $rows - $skip), $accepts);
                 if ($paired !== null) {
                     array_push($result, ...array_slice($lines, $index, $skip), ...$paired);

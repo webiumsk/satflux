@@ -70,4 +70,16 @@ class ExpensePdfTextLayoutTest extends TestCase
         $this->assertSame("Issue date:\nDue date:\nSeller:\nFirst Ltd.\nStreet 1\nTown", $this->pair("Issue date:\nDue date:\nSeller:\nFirst Ltd.\nStreet 1\nTown"));
         $this->assertSame("Issue date: 2026-11-01\nTotal", $this->pair("Issue date: 2026-11-01\nTotal"));
     }
+
+    #[Test]
+    public function a_label_run_over_the_limit_is_left_unpaired_as_a_whole(): void
+    {
+        $labels = static fn (int $untyped): string => str_repeat("Note:\n", $untyped)."Issue date:\nDue date:\n";
+        $values = static fn (int $untyped): string => str_repeat("text\n", $untyped)."2026-11-01\n2026-11-15";
+        // Twelve rows are still one table.
+        $this->assertSame(str_repeat("Note: text\n", 10)."Issue date: 2026-11-01\nDue date: 2026-11-15", $this->pair($labels(10).$values(10)));
+        // The labels past the limit must not start a column of their own and take the first values.
+        $this->assertSame($labels(11)."\n".$values(11), $this->pair($labels(11).$values(11)));
+        $this->assertSame($labels(11)."\n2026-11-01\n2026-11-15", $this->pair($labels(11)."2026-11-01\n2026-11-15"));
+    }
 }

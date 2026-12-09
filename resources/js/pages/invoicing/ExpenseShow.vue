@@ -15,7 +15,7 @@
       @purchase="purchasePack"
     />
     <ExpenseTextPdfReviewModal :open="textPdfReviewValues !== null" :values="textPdfReviewValues" :previous-currency="previousReviewCurrency"
-      :supplier-inferred="textPdfReviewSupplierInferred"
+      :title-inferred="textPdfReviewTitleInferred"
       @confirm="confirmTextPdfReview" @cancel="resolveTextPdfReview(null)" />
     <template #header>
       <InvoicingAppHeader :show-filter-bar="false" />
@@ -458,8 +458,8 @@ const uploading = ref(false);
 const processingExtraction = ref(false);
 const textPdfReviewValues = ref<ReturnType<typeof draftToPayload> | null>(null);
 const previousReviewCurrency = ref('');
-const textPdfReviewSupplierInferred = ref(false);
-const { companyNames } = useInvoicingCompanySummary();
+const textPdfReviewTitleInferred = ref(false);
+const { companyNames, summaryLoaded } = useInvoicingCompanySummary();
 let textPdfReviewRevision = 0;
 let resolvePendingTextPdfReview: ((currency: string | null) => void) | null = null;
 function resolveTextPdfReview(currency: string | null) {
@@ -478,10 +478,10 @@ function invalidateTextPdfReview() {
   textPdfReviewRevision++;
   resolveTextPdfReview(null);
 }
-function reviewTextPdfValues(values: ReturnType<typeof draftToPayload>, currentCurrency: string, supplierInferred = false): Promise<string | null> {
+function reviewTextPdfValues(values: ReturnType<typeof draftToPayload>, currentCurrency: string, titleInferred = false): Promise<string | null> {
   resolveTextPdfReview(null);
   previousReviewCurrency.value = currentCurrency;
-  textPdfReviewSupplierInferred.value = supplierInferred;
+  textPdfReviewTitleInferred.value = titleInferred;
   textPdfReviewValues.value = Object.freeze({ ...values });
   return new Promise(resolve => { resolvePendingTextPdfReview = resolve; });
 }
@@ -1109,7 +1109,7 @@ async function onConfirmExtract() {
     const extracted = await confirmExtract();
     if (!stillCurrent()) return;
     if (!extracted) return;
-    const draft = withoutOwnInferredSupplier(extracted, companyNames?.value ?? []);
+    const draft = withoutOwnInferredSupplier(extracted, summaryLoaded?.value ? companyNames?.value : null);
     let approvedPayload: ReturnType<typeof draftToPayload> | null = null;
     let reviewBaseline: Expense | null = null;
     let localReviewBaseline: Readonly<EvoluExpenseRow> | undefined;
@@ -1126,7 +1126,9 @@ async function onConfirmExtract() {
       if (reviewBaseline.id !== requestedExpense) throw new Error(t('errors.generic'));
       approvedPayload = draftToPayload(draft, reviewBaseline);
       const reviewRevision = textPdfReviewRevision;
-      const approvedCurrency = await reviewTextPdfValues(approvedPayload, reviewBaseline.currency, Boolean(draft.supplier_inferred && draft.title));
+      // The saved supplier is kept here. The estimated supplier name is only proposed as the title.
+      const approvedCurrency = await reviewTextPdfValues(approvedPayload, reviewBaseline.currency,
+        Boolean(draft.supplier_inferred && draft.title && approvedPayload.title === draft.title));
       if (!stillCurrent() || reviewRevision !== textPdfReviewRevision) return;
       if (approvedCurrency === null) {
         await uploadAttachmentOnly();

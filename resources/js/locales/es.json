@@ -5227,7 +5227,9 @@
     "expense_pdf_text_review_save": "Guardar valores extraídos",
     "expense_pdf_text_review_skip": "Conservar solo el adjunto",
     "expense_pdf_text_review_empty": "No se encontraron campos compatibles. Conserve el adjunto e introduzca los datos manualmente.",
-    "expense_pdf_text_supplier_inferred": "El documento no indica expresamente al proveedor, por lo que su nombre es una estimación. Compruébelo con el documento original."
+    "expense_pdf_text_supplier_inferred": "El documento no indica expresamente al proveedor, por lo que su nombre es una estimación. Compruébelo con el documento original.",
+    "expense_pdf_text_title_inferred": "El documento no indica expresamente al proveedor, por lo que el título propuesto es un nombre de proveedor estimado. Compruébelo con el documento original.",
+    "expense_pdf_text_estimated": "estimado"
   },
   "settings": {
     "title": "Ajustes de la tienda",

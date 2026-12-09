@@ -11,8 +11,8 @@ const values: ExpenseTextPdfReviewValues = {
 };
 let wrapper: VueWrapper | undefined;
 let trigger: HTMLButtonElement | undefined;
-function render(input: ExpenseTextPdfReviewValues | null = values, supplierInferred = false) {
-  wrapper = mount(ExpenseTextPdfReviewModal, { props: { open: true, values: input, supplierInferred }, attachTo: document.body,
+function render(input: ExpenseTextPdfReviewValues | null = values, titleInferred = false) {
+  wrapper = mount(ExpenseTextPdfReviewModal, { props: { open: true, values: input, titleInferred }, attachTo: document.body,
     global: { plugins: [createI18n({ legacy: false, locale: 'en', messages: { en } })], stubs: { Teleport: true } },
   });
   return wrapper;
@@ -34,12 +34,18 @@ describe('text-PDF expense value review', () => {
     expect(values.total).toBe('12.00');
   });
 
-  it('marks an estimated supplier only when the draft says so', () => {
-    expect(render().text()).not.toContain(en.invoicing.expense_pdf_text_supplier_inferred);
+  it('marks the title, not the retained supplier, as estimated only when the draft says so', () => {
+    const marked = (modal: VueWrapper) => modal.findAll('dt').filter(label => label.text().includes(en.invoicing.expense_pdf_text_estimated)).map(label => label.text());
+    expect(render().text()).not.toContain(en.invoicing.expense_pdf_text_title_inferred);
+    expect(marked(wrapper!)).toEqual([]);
     wrapper!.unmount();
-    expect(render(values, true).text()).toContain(en.invoicing.expense_pdf_text_supplier_inferred);
+    expect(render(values, true).text()).toContain(en.invoicing.expense_pdf_text_title_inferred);
+    expect(marked(wrapper!)).toEqual([`${en.invoicing.expense_col_title} ${en.invoicing.expense_pdf_text_estimated}`]);
     wrapper!.unmount();
-    expect(render(null, true).text()).not.toContain(en.invoicing.expense_pdf_text_supplier_inferred);
+    // Without a proposed title there is nothing estimated to mark.
+    expect(render({ ...values, title: '' }, true).text()).not.toContain(en.invoicing.expense_pdf_text_title_inferred);
+    wrapper!.unmount();
+    expect(render(null, true).text()).not.toContain(en.invoicing.expense_pdf_text_title_inferred);
   });
 
   it('escapes document content as text rather than rendering markup', () => {
