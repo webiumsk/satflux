@@ -248,8 +248,6 @@ class ExpenseReconciliationTest extends TestCase
     #[TestWith(['match_status', 'ignored'])]
     #[TestWith(['reference', 'Stav na ucte'])]
     #[TestWith(['counterparty_name', 'Stav na účte'])]
-    #[TestWith(['variable_symbol', 'invalid'])]
-    #[TestWith(['variable_symbol', '9999'])]
     public function ineligible_movements_cannot_pay_an_expense(string $field, string $value): void
     {
         $expense = $this->expense();
@@ -272,18 +270,108 @@ class ExpenseReconciliationTest extends TestCase
         $this->postJson($this->bankUrl($transaction, 'match-expense'), ['expense_id' => $expense->id])->assertUnprocessable();
     }
 
-    /** Require complete fallback references and preserve the precedence of a supplied bank symbol. */
+    /** A complete reference still ranks as strong evidence; anything weaker is reported as amount-only. */
     #[Test]
     public function full_reference_fallback_does_not_accept_partial_reference_or_override_a_different_bank_symbol(): void
     {
-        $expense = $this->expense(['variable_symbol' => null]);
+        $this->expense(['variable_symbol' => null]);
         $transaction = $this->movement(['variable_symbol' => null, 'reference' => 'INV-001234']);
         $this->getJson($this->bankUrl($transaction, 'expense-suggestions'))->assertOk()
             ->assertJsonPath('data.0.reason', 'payment_reference');
         $transaction->update(['reference' => 'Payment INV-001234']);
-        $this->getJson($this->bankUrl($transaction, 'expense-suggestions'))->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson($this->bankUrl($transaction, 'expense-suggestions'))->assertOk()
+            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.reason', 'amount');
         $transaction->update(['reference' => 'INV-001234', 'variable_symbol' => '9999']);
-        $this->postJson($this->bankUrl($transaction, 'match-expense'), ['expense_id' => $expense->id])->assertUnprocessable();
+        $this->getJson($this->bankUrl($transaction, 'expense-suggestions'))->assertOk()
+            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.reason', 'amount');
+    }
+
+    /** Card payments carry no symbol or document reference; the user's explicit choice is the evidence. */
+    #[Test]
+    #[TestWith([null, 'Card transaction of 123.45 EUR issued by Synthetic Cloud example.test'])]
+    #[TestWith(['invalid', null])]
+    #[TestWith(['9999', null])]
+    public function an_exact_amount_expense_without_a_reference_hint_can_be_confirmed_explicitly(?string $symbol, ?string $reference): void
+    {
+        $expense = $this->expense(['supplier_name' => 'Synthetic Cloud']);
+        $transaction = $this->movement(['variable_symbol' => $symbol, 'reference' => $reference]);
+
+        $this->getJson($this->bankUrl($transaction, 'expense-suggestions'))->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.reason', 'amount')
+            ->assertJsonPath('data.0.expense.id', $expense->id)
+            ->assertJsonPath('data.0.expense.supplier_name', 'Synthetic Cloud');
+        $this->assertSame(BusinessExpenseStatus::Recorded, $expense->fresh()->status);
+
+        $this->postJson($this->bankUrl($transaction, 'match-expense'), ['expense_id' => $expense->id])
+            ->assertOk()->assertJsonPath('data.expense.status', 'paid');
+        $this->assertSame($expense->id, $transaction->fresh()->business_expense_id);
+        $this->assertSame('2026-11-03', $expense->fresh()->paid_at->toDateString());
+        $this->assertSame('amount', AuditLog::where('action', 'bank_transaction.expense_matched')->sole()->metadata['match_reason']);
+    }
+
+    /** Reference-backed candidates lead; amount-only ones follow by issue-date distance from the booking date. */
+    #[Test]
+    public function suggestions_rank_reference_evidence_before_amount_only_candidates_nearest_to_the_payment(): void
+    {
+        $far = $this->expense(['variable_symbol' => null, 'external_number' => 'FAR', 'issue_date' => '2026-08-01']);
+        $near = $this->expense(['variable_symbol' => null, 'external_number' => 'NEAR', 'issue_date' => '2026-11-05']);
+        $strong = $this->expense(['issue_date' => '2026-01-15']);
+        $transaction = $this->movement();
+
+        $response = $this->getJson($this->bankUrl($transaction, 'expense-suggestions'))->assertOk()->assertJsonCount(3, 'data');
+        $this->assertSame(
+            [[$strong->id, 'variable_symbol'], [$near->id, 'amount'], [$far->id, 'amount']],
+            array_map(fn (array $row): array => [$row['expense']['id'], $row['reason']], $response->json('data')),
+        );
+    }
+
+    /** Equal-distance candidates are ordered by internal number as text, never by numeric magnitude. */
+    #[Test]
+    public function equally_distant_candidates_are_ordered_by_internal_number_as_text(): void
+    {
+        foreach (['9', '10', '1e1', '2a'] as $number) {
+            $this->expense(['variable_symbol' => null, 'external_number' => 'DOC-'.$number, 'internal_number' => $number]);
+        }
+        $transaction = $this->movement(['variable_symbol' => null, 'reference' => 'Card transaction']);
+
+        $response = $this->getJson($this->bankUrl($transaction, 'expense-suggestions'))->assertOk()->assertJsonCount(4, 'data');
+        $this->assertSame(['10', '1e1', '2a', '9'], array_column(array_column($response->json('data'), 'expense'), 'internal_number'));
+    }
+
+    /** Keep the response bounded when many open expenses share one total. */
+    #[Test]
+    public function amount_only_suggestions_are_bounded_to_twenty(): void
+    {
+        foreach (range(1, 23) as $index) {
+            $this->expense(['variable_symbol' => null, 'external_number' => 'DOC-'.$index]);
+        }
+        $transaction = $this->movement(['variable_symbol' => null, 'reference' => 'Card transaction']);
+
+        $this->getJson($this->bankUrl($transaction, 'expense-suggestions'))->assertOk()->assertJsonCount(20, 'data');
+    }
+
+    /** The bound keeps the best-ordered candidates of each strength, not whichever rows the database returns first. */
+    #[Test]
+    #[TestWith(['001234', 'variable_symbol', 45])]
+    #[TestWith([null, 'amount', 405])]
+    public function bounded_suggestions_keep_the_candidates_nearest_to_the_payment(?string $symbol, string $reason, int $count): void
+    {
+        $nearest = [];
+        foreach (range($count, 1) as $days) {
+            $expense = $this->expense([
+                'variable_symbol' => $symbol, 'external_number' => 'DOC-'.$days,
+                'issue_date' => now()->setDate(2026, 11, 3)->subDays($days)->toDateString(),
+            ]);
+            if ($days <= 20) {
+                $nearest[$days] = $expense->id;
+            }
+        }
+        ksort($nearest);
+        $transaction = $this->movement(['variable_symbol' => $symbol ?? '', 'reference' => 'Card transaction']);
+
+        $response = $this->getJson($this->bankUrl($transaction, 'expense-suggestions'))->assertOk()->assertJsonCount(20, 'data');
+        $this->assertSame(array_values($nearest), array_column(array_column($response->json('data'), 'expense'), 'id'));
+        $this->assertSame([$reason], array_values(array_unique(array_column($response->json('data'), 'reason'))));
     }
 
     /** Revalidate financial evidence changed after a suggestion was displayed. */
@@ -343,12 +431,40 @@ class ExpenseReconciliationTest extends TestCase
         $this->assertSame(1, AuditLog::where('action', 'bank_transaction.expense_unmatched')->count());
     }
 
-    /** Exclude paid, cancelled and foreign-company expenses from eligible confirmations. */
+    /** An expense already paid by hand is only linked; its own paid date and history stay untouched. */
+    #[Test]
+    public function an_expense_already_paid_by_hand_is_linked_without_changing_its_paid_date(): void
+    {
+        $expense = $this->expense(['status' => 'paid', 'paid_at' => '2026-10-31']);
+        $transaction = $this->movement();
+
+        $this->getJson($this->bankUrl($transaction, 'expense-suggestions'))->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.expense.id', $expense->id)
+            ->assertJsonPath('data.0.expense.status', 'paid')
+            ->assertJsonPath('data.0.expense.paid_at', '2026-10-31');
+        $url = $this->bankUrl($transaction, 'match-expense');
+        $this->postJson($url, ['expense_id' => $expense->id])->assertOk()
+            ->assertJsonPath('data.transaction.expense.id', $expense->id);
+        $this->postJson($url, ['expense_id' => $expense->id])->assertOk();
+
+        $this->assertSame($expense->id, $transaction->fresh()->business_expense_id);
+        $this->assertSame(BusinessExpenseStatus::Paid, $expense->fresh()->status);
+        $this->assertSame('2026-10-31', $expense->fresh()->paid_at->toDateString());
+        $audit = AuditLog::where('action', 'bank_transaction.expense_matched')->sole();
+        $this->assertSame('kept', $audit->metadata['paid_date']);
+        $this->assertSame(0, AuditLog::where('action', 'business_expense.marked_paid')->count());
+
+        $this->postJson($this->bankUrl($transaction, 'unmatch'))->assertOk()->assertJsonPath('data.business_expense_id', null);
+        $this->assertSame('2026-10-31', $expense->fresh()->paid_at->toDateString());
+        $this->getJson($this->bankUrl($transaction, 'expense-suggestions'))->assertOk()->assertJsonCount(1, 'data');
+    }
+
+    /** Exclude inconsistently paid, cancelled and foreign-company expenses from eligible confirmations. */
     #[Test]
     public function paid_cancelled_and_foreign_expenses_are_not_match_candidates(): void
     {
         $transaction = $this->movement();
-        $paid = $this->expense(['status' => 'paid', 'paid_at' => now()]);
+        $paid = $this->expense(['status' => 'paid', 'paid_at' => null]);
         $cancelled = $this->expense(['status' => 'cancelled']);
         $foreignCompany = Company::create([
             'user_id' => User::factory()->create()->id, 'legal_name' => 'Other Synthetic Company',

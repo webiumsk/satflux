@@ -409,7 +409,11 @@
                       {{ bankAccountLabel || "-" }}
                     </td>
                     <td class="p-3 max-w-[240px]">
-                      <div class="truncate">{{ counterpartyDisplay(tx) }}</div>
+                      <BankTransactionDetails
+                        :transaction="tx"
+                        :label="counterpartyDisplay(tx)"
+                        :summary="`${formatSignedAmount(tx)} · ${formatDate(tx.booked_at)}`"
+                      />
                       <div
                         v-if="counterpartySubtext(tx)"
                         class="text-xs text-gray-500 truncate mt-0.5"
@@ -521,9 +525,13 @@
                       <p class="text-xs text-gray-500">
                         {{ formatDate(tx.booked_at) }}
                       </p>
-                      <p class="text-sm text-gray-700 truncate mt-1">
-                        {{ counterpartyDisplay(tx) }}
-                      </p>
+                      <BankTransactionDetails
+                        class="mt-1"
+                        trigger-class="text-sm text-gray-700"
+                        :transaction="tx"
+                        :label="counterpartyDisplay(tx)"
+                        :summary="`${formatSignedAmount(tx)} · ${formatDate(tx.booked_at)}`"
+                      />
                       <p v-if="tx.bank_match_conflict" class="text-xs text-amber-800 mt-1" role="status">
                         {{ t('invoicing.bank_expense_match_conflict') }}
                       </p>
@@ -803,6 +811,7 @@ import { normalizeBankListFilters, type BankListFilterOptions } from "../../evol
 import InvoicingMobileCard from "../../components/invoicing/InvoicingMobileCard.vue";
 import InvoicingRowActionsMenu from "../../components/invoicing/InvoicingRowActionsMenu.vue";
 import BankExpenseMatchModal from "../../components/invoicing/BankExpenseMatchModal.vue";
+import BankTransactionDetails from "../../components/invoicing/BankTransactionDetails.vue";
 import type { BankExpenseMatchSuggestion } from "../../evolu/bankExpenseManualMatching";
 import BankCreateExpenseModal, {
   type BankExpenseDraft,

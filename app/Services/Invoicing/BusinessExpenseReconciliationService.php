@@ -31,21 +31,47 @@ class BusinessExpenseReconciliationService
             return [];
         }
 
-        $suggestions = [];
+        // Reference-backed candidates come first; amount-only ones need the user's explicit confirmation.
+        $booked = $this->dayNumber($transaction->getRawOriginal('booked_at'));
+        // Numbers and IDs are text: loose comparison would rank numeric-looking values by magnitude and break transitivity.
+        $order = fn (array $a, array $b): int => ($a['distance'] <=> $b['distance'])
+            ?: strcmp((string) $a['expense']['internal_number'], (string) $b['expense']['internal_number'])
+            ?: strcmp((string) $a['expense']['id'], (string) $b['expense']['id']);
+        // Keep the best-ordered candidates of each strength in bounded memory, whatever order the rows stream in.
+        $limits = [20, 200];
+        $pools = [[], []];
         foreach ($this->candidateQuery($transaction, $amount, $currency)->cursor() as $expense) {
-            $reason = $this->matchReason($transaction, $expense);
-            if ($reason !== null) {
-                $suggestions[] = ['expense' => $this->expensePayload($expense), 'reason' => $reason];
-                if (count($suggestions) === 20) {
-                    break;
-                }
+            $reason = $this->matchReason($transaction, $expense) ?? 'amount';
+            $rank = $reason === 'amount' ? 1 : 0;
+            $issued = $this->dayNumber($expense->getRawOriginal('issue_date'));
+            $paid = $expense->getRawOriginal('status') === BusinessExpenseStatus::Paid->value;
+            $pools[$rank][] = [
+                'expense' => $this->expensePayload($expense) + [
+                    'supplier_name' => $expense->supplier_name,
+                    'paid_at' => $paid ? substr((string) $expense->getRawOriginal('paid_at'), 0, 10) : null,
+                ],
+                'reason' => $reason,
+                'distance' => $booked === null || $issued === null ? PHP_INT_MAX : abs($issued - $booked),
+            ];
+            if (count($pools[$rank]) >= 2 * $limits[$rank]) {
+                usort($pools[$rank], $order);
+                $pools[$rank] = array_slice($pools[$rank], 0, $limits[$rank]);
             }
         }
+        usort($pools[0], $order);
+        usort($pools[1], $order);
 
-        return $suggestions;
+        return array_map(
+            fn (array $row): array => ['expense' => $row['expense'], 'reason' => $row['reason']],
+            array_slice([...$pools[0], ...$pools[1]], 0, 20),
+        );
     }
 
-    /** Confirm one still-valid suggestion after reloading both records under locks. */
+    /**
+     * Confirm one still-valid suggestion after reloading both records under locks.
+     * The user's explicit choice replaces the reference hint; exact amount, currency and movement evidence stay required.
+     * An unpaid expense becomes paid on the bank booking date; an expense already paid by hand is only linked.
+     */
     public function match(Company $company, BankTransaction $transaction, string $expenseId, ?int $userId): BusinessExpense
     {
         $this->assertServerCompany($company);
@@ -67,7 +93,6 @@ class BusinessExpenseReconciliationService
                 || $amount === null || $currency === null
                 || $this->positiveCents($expense->getRawOriginal('total')) !== $amount
                 || $this->currency($expense->getRawOriginal('currency')) !== $currency
-                || $this->matchReason($locked, $expense) === null
                 || $expense->getRawOriginal('status') === BusinessExpenseStatus::Cancelled->value
                 || $expense->getRawOriginal('cancelled_at') !== null
                 || BankTransaction::on($connectionName)->where('business_expense_id', $expense->id)
@@ -84,17 +109,20 @@ class BusinessExpenseReconciliationService
                 return $expense;
             }
 
+            $status = $expense->getRawOriginal('status');
+            $alreadyPaid = $status === BusinessExpenseStatus::Paid->value && $expense->getRawOriginal('paid_at') !== null;
             if (! $this->eligibleMovement($locked)
-                || $expense->getRawOriginal('status') !== BusinessExpenseStatus::Recorded->value
-                || $expense->getRawOriginal('paid_at') !== null
+                || (! $alreadyPaid && ($status !== BusinessExpenseStatus::Recorded->value || $expense->getRawOriginal('paid_at') !== null))
                 || BankTransaction::on($connectionName)->where('business_expense_id', $expense->id)->exists()) {
                 $this->invalidMatch();
             }
 
-            $expense->update([
-                'status' => BusinessExpenseStatus::Paid,
-                'paid_at' => substr((string) $locked->getRawOriginal('booked_at'), 0, 10),
-            ]);
+            if (! $alreadyPaid) {
+                $expense->update([
+                    'status' => BusinessExpenseStatus::Paid,
+                    'paid_at' => substr((string) $locked->getRawOriginal('booked_at'), 0, 10),
+                ]);
+            }
             $locked->update([
                 'business_expense_id' => $expense->id,
                 'match_status' => BankTransactionMatchStatus::Matched,
@@ -108,19 +136,23 @@ class BusinessExpenseReconciliationService
                     'company_id' => $company->id,
                     'business_expense_id' => $expense->id,
                     'match_type' => 'manual',
+                    'match_reason' => $this->matchReason($locked, $expense) ?? 'amount',
+                    'paid_date' => $alreadyPaid ? 'kept' : 'bank_booking',
                 ],
             ]);
-            AuditLog::on($connectionName)->create([
-                'user_id' => $userId,
-                'action' => 'business_expense.marked_paid',
-                'target_type' => 'business_expense',
-                'target_id' => $expense->id,
-                'metadata' => [
-                    'company_id' => $company->id,
-                    'bank_transaction_id' => $locked->id,
-                    'match_type' => 'manual',
-                ],
-            ]);
+            if (! $alreadyPaid) {
+                AuditLog::on($connectionName)->create([
+                    'user_id' => $userId,
+                    'action' => 'business_expense.marked_paid',
+                    'target_type' => 'business_expense',
+                    'target_id' => $expense->id,
+                    'metadata' => [
+                        'company_id' => $company->id,
+                        'bank_transaction_id' => $locked->id,
+                        'match_type' => 'manual',
+                    ],
+                ]);
+            }
 
             return $expense->fresh();
         });
@@ -306,7 +338,10 @@ class BusinessExpenseReconciliationService
 
         return BusinessExpense::on($connectionName)
             ->where('company_id', $transaction->company_id)
-            ->where('status', BusinessExpenseStatus::Recorded)->whereNull('paid_at')->whereNull('cancelled_at')
+            ->where(fn (Builder $payment) => $payment
+                ->where(fn (Builder $unpaid) => $unpaid->where('status', BusinessExpenseStatus::Recorded)->whereNull('paid_at'))
+                ->orWhere(fn (Builder $paid) => $paid->where('status', BusinessExpenseStatus::Paid)->whereNotNull('paid_at')))
+            ->whereNull('cancelled_at')
             ->where('total', $this->decimalAmount($amount))
             ->whereRaw('UPPER(TRIM(currency)) = ?', [$currency])
             ->whereNotIn('id', BankTransaction::on($connectionName)->whereNotNull('business_expense_id')->select('business_expense_id'))
@@ -336,6 +371,17 @@ class BusinessExpenseReconciliationService
         return checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])
             && (! isset($parts[4]) || ((int) $parts[4] <= 23 && (int) $parts[5] <= 59 && (int) $parts[6] <= 59))
             && (! isset($parts[8]) || ((int) $parts[8] <= 23 && (int) $parts[9] <= 59));
+    }
+
+    /** Calendar day index of a persisted date or timestamp; null when it is not a real date. */
+    private function dayNumber(mixed $value): ?int
+    {
+        if (! is_string($value) || ! preg_match('/\A(\d{4})-(\d{2})-(\d{2})/', $value, $parts)
+            || ! checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])) {
+            return null;
+        }
+
+        return intdiv(gmmktime(0, 0, 0, (int) $parts[2], (int) $parts[3], (int) $parts[1]), 86400);
     }
 
     /** Match the existing bank-email matcher's strict VS precedence and complete-reference fallback. */

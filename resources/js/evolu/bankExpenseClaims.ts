@@ -109,7 +109,11 @@ export function bankExpenseClaimReason(transaction: EvoluBankTransactionRow, exp
     return reference && expense.externalNumber?.trim() === reference ? "payment_reference" : null;
 }
 
-/** A new payment association needs verified outgoing movement, exact cents/currency and full hints. */
+/**
+ * A new payment association needs verified outgoing movement and exact cents/currency.
+ * Automatic matching also needs a strong reference hint; an explicit manual confirmation does not,
+ * because card payments carry no variable symbol or document reference to compare.
+ */
 export function bankExpenseEvidenceMatches(transaction: EvoluBankTransactionRow, expense: EvoluExpenseRow, mode: BankExpenseClaim["mode"] = "manual"): boolean {
     const owner = Reflect.get(transaction, "ownerId");
     const amount = positiveBankAmount(transaction.amount);
@@ -126,7 +130,7 @@ export function bankExpenseEvidenceMatches(transaction: EvoluBankTransactionRow,
         && ![transaction.reference, transaction.counterpartyName].some((text) => text && /stav na (?:ucte|účte)/i.test(text))
         && Boolean(amount && currency && amount === positiveBankAmount(expense.total)
             && currency === bankPaymentCurrency(expense.currency) && bankPaymentBookingDate(transaction.bookedAt)
-            && bankExpenseClaimReason(transaction, expense))
+            && (mode === "manual" || bankExpenseClaimReason(transaction, expense)))
         && ["recorded", "paid"].includes(expense.status) && !expense.cancelledAt;
 }
 
@@ -136,10 +140,12 @@ export function createBankExpenseClaim(
     createIntent?: { paid: boolean; paidAt: string | null },
 ): string {
     if (!bankExpenseEvidenceMatches(transaction, expense, mode)) throw new Error("bank_expense_match_ineligible");
+    // A manual link to an expense already paid by hand records the association only; its own paid date stays authoritative.
+    const keepsOwnPayment = mode === "manual" && expense.status === "paid" && Boolean(expense.paidAt);
     const claim: BankExpenseClaim = {
         v: 1, state: "linked", token: crypto.randomUUID(), transactionId: transaction.id, expenseId: expense.id,
-        paidIntent: mode === "create" ? createIntent?.paid === true : true,
-        paidAt: mode === "create" ? createIntent?.paidAt ?? null : bankPaymentBookingDate(transaction.bookedAt)!,
+        paidIntent: mode === "create" ? createIntent?.paid === true : !keepsOwnPayment,
+        paidAt: mode === "create" ? createIntent?.paidAt ?? null : keepsOwnPayment ? null : bankPaymentBookingDate(transaction.bookedAt)!,
         bookedAt: transaction.bookedAt ?? null, amount: transaction.amount ?? null, currency: transaction.currency ?? null,
         direction: transaction.direction, total: expense.total!, expenseCurrency: expense.currency!,
         bankVs: transaction.variableSymbol ?? null, reference: transaction.reference ?? null,
@@ -163,7 +169,10 @@ export function activeBankExpenseClaim(
     const claim = parseBankExpenseClaim(transaction.bankPaymentClaimJson);
     if (!claim || claim.state !== "linked" || claim.transactionId !== transaction.id || claim.expenseId !== expense.id
         || !bankExpenseEvidenceMatches(transaction, expense, claim.mode)
-        || (claim.mode !== "create" && (!claim.paidIntent || claim.paidAt !== bankPaymentBookingDate(transaction.bookedAt)))) return null;
+        // A link-only manual claim is valid solely while the expense still carries its own payment.
+        || (claim.mode !== "create" && (claim.paidIntent
+            ? claim.paidAt !== bankPaymentBookingDate(transaction.bookedAt)
+            : claim.mode !== "manual" || expense.status !== "paid" || !expense.paidAt))) return null;
     const evidence: Record<string, unknown> = {
         bookedAt: transaction.bookedAt ?? null, amount: transaction.amount ?? null, currency: transaction.currency ?? null,
         direction: transaction.direction,

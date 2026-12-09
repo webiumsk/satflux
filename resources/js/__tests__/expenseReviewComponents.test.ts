@@ -12,6 +12,7 @@ vi.mock('@/evolu/ownerScope', () => ({ resolveMutationOwner: () => undefined }))
 import ExpenseDuplicateWarning from '@/components/invoicing/ExpenseDuplicateWarning.vue';
 import BankExpenseMatchModal from '@/components/invoicing/BankExpenseMatchModal.vue';
 import ExpenseShowSidebar from '@/components/invoicing/ExpenseShowSidebar.vue';
+import BankTransactionDetails from '@/components/invoicing/BankTransactionDetails.vue';
 
 const draft = { external_number: 'INV-001', title: 'Hosting', issue_date: '2026-11-05', total: '19.00', currency: 'EUR' };
 const expense = { id: 'expense-a', companyId: 'company-a', ownerId: 'owner-a', internalNumber: 'EXP001', externalNumber: 'INV-001',
@@ -91,5 +92,199 @@ describe('expense review components', () => {
     await wrapper.find('[role="dialog"]').trigger('keydown', { key: 'Escape' });
     expect(wrapper.emitted('close')).toBeUndefined();
     expect(wrapper.findAll('button').every((button) => button.attributes('disabled') !== undefined)).toBe(true);
+  });
+  it('labels an amount-only card-payment candidate as weaker evidence and shows what identifies it', async () => {
+    const reference = 'Card transaction of 19.00 EUR issued by Synthetic Cloud example.test';
+    wrapper = mount(BankExpenseMatchModal, { props: {
+      transaction: { id: 'tx-a', amount: '19.00', currency: 'EUR', booked_at: '2026-11-05T12:00:00Z', reference } as BankTxApiRow,
+      suggestions: [{ expense: { ...suggestion.expense, supplier_name: 'Synthetic Cloud' }, reason: 'amount' } as never],
+      loading: false, saving: false, error: '',
+    }, global: global(), attachTo: document.body });
+    await flushPromises();
+    expect(wrapper.text()).toContain(reference);
+    expect(wrapper.text()).toContain('Synthetic Cloud');
+    expect(wrapper.text()).toContain(en.invoicing.bank_expense_reason_amount);
+    expect(wrapper.text()).not.toContain(en.invoicing.bank_no_expense_suggestions);
+    await wrapper.find('button').trigger('click');
+    expect(wrapper.emitted('confirm')).toEqual([['expense-a']]);
+  });
+  it('keeps the calendar day of date-only values in a zone behind UTC and notes a kept paid date', async () => {
+    const zone = process.env.TZ;
+    process.env.TZ = 'America/Los_Angeles';
+    try {
+      wrapper = mount(BankExpenseMatchModal, { props: {
+        transaction: { id: 'tx-a', amount: '19.00', currency: 'EUR', booked_at: '2026-11-07T20:00:00Z' } as BankTxApiRow,
+        suggestions: [{ expense: { ...suggestion.expense, status: 'paid', paid_at: '2026-11-06' }, reason: 'amount' } as never],
+        loading: false, saving: false, error: '',
+      }, global: global(), attachTo: document.body });
+      await flushPromises();
+      expect(new Date('2026-11-05').getDate()).toBe(4);
+      expect(wrapper.text()).toMatch(/19\.00 EUR\s+· 11\/05\/2026/);
+      expect(wrapper.text()).toContain(en.invoicing.bank_expense_already_paid.replace('{date}', '11/06/2026'));
+      expect(wrapper.text()).toContain('19.00 EUR · 11/07/2026');
+    } finally {
+      if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone;
+    }
+  });
+  it('reveals the full bank movement text on hover or focus and hides it again', async () => {
+    const reference = 'Card transaction of 180.00 EUR issued by Synthetic Cloud example.test';
+    wrapper = mount(BankTransactionDetails, { props: {
+      transaction: { id: 'tx-a', amount: '180.00', currency: 'EUR', reference, counterparty_iban: 'SK0000000000000000000000' } as BankTxApiRow,
+      label: 'Card transaction of 180.00 EUR issued by ...', summary: '-180.00 EUR · 06.12.2026',
+    }, global: global(), attachTo: document.body });
+    const tooltip = () => document.body.querySelector('[role="tooltip"]');
+    expect(tooltip()).toBeNull();
+    await wrapper.trigger('mouseenter');
+    expect(tooltip()?.textContent).toContain(reference);
+    expect(tooltip()?.textContent).toContain('SK0000000000000000000000');
+    expect(tooltip()?.textContent).toContain('-180.00 EUR · 06.12.2026');
+    expect(wrapper.find('button').attributes('aria-describedby')).toBe(tooltip()?.id);
+    await wrapper.trigger('mouseleave');
+    await vi.advanceTimersByTimeAsync(200);
+    expect(tooltip()).toBeNull();
+    await wrapper.find('button').trigger('focus');
+    expect(tooltip()).not.toBeNull();
+    await wrapper.find('button').trigger('keydown', { key: 'Escape' });
+    expect(tooltip()).toBeNull();
+    await wrapper.find('button').trigger('click');
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await flushPromises();
+    expect(tooltip()).toBeNull();
+  });
+  it('bounds the panel to the viewport, scrolls inside it and closes only on outside scrolling', async () => {
+    wrapper = mount(BankTransactionDetails, { props: {
+      transaction: { id: 'tx-a', amount: '180.00', currency: 'EUR', reference: 'Long synthetic description '.repeat(80) } as BankTxApiRow,
+      label: 'Long synthetic description ...', summary: '-180.00 EUR',
+    }, global: global(), attachTo: document.body });
+    const tooltip = () => document.body.querySelector<HTMLElement>('[role="tooltip"]');
+    vi.spyOn(wrapper.find('button').element, 'getBoundingClientRect').mockReturnValue({ left: 20, top: 100, bottom: 120 } as DOMRect);
+    await wrapper.trigger('mouseenter');
+    expect(tooltip()!.style.top).toBe('126px');
+    expect(tooltip()!.style.maxHeight).toBe(`${window.innerHeight - 120 - 14}px`);
+    expect(tooltip()!.className).toContain('overflow-y-auto');
+    tooltip()!.dispatchEvent(new Event('scroll'));
+    await flushPromises();
+    expect(tooltip()).not.toBeNull();
+    document.body.dispatchEvent(new Event('scroll'));
+    await flushPromises();
+    expect(tooltip()).toBeNull();
+    vi.spyOn(wrapper.find('button').element, 'getBoundingClientRect')
+      .mockReturnValue({ left: 20, top: window.innerHeight - 60, bottom: window.innerHeight - 40 } as DOMRect);
+    await wrapper.trigger('mouseenter');
+    expect(tooltip()!.style.bottom).toBe('66px');
+    expect(tooltip()!.style.maxHeight).toBe(`${window.innerHeight - 60 - 14}px`);
+  });
+  it('makes an overflowing panel keyboard reachable and keeps it open while focus is inside', async () => {
+    wrapper = mount(BankTransactionDetails, { props: {
+      transaction: { id: 'tx-a', amount: '180.00', currency: 'EUR', reference: 'Long synthetic description '.repeat(80) } as BankTxApiRow,
+      label: 'Long synthetic description ...', summary: '-180.00 EUR',
+    }, global: global(), attachTo: document.body });
+    const tooltip = () => document.body.querySelector<HTMLElement>('[role="tooltip"]');
+    const button = wrapper.find('button').element;
+    const heights = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(900);
+    const client = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300);
+    button.focus();
+    await flushPromises();
+    expect(tooltip()!.getAttribute('tabindex')).toBe('0');
+    const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    button.dispatchEvent(tab);
+    expect(tab.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(tooltip());
+    await wrapper.trigger('mouseleave');
+    await vi.advanceTimersByTimeAsync(400);
+    expect(tooltip()).not.toBeNull();
+    const back = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true });
+    tooltip()!.dispatchEvent(back);
+    expect(back.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(button);
+    await vi.advanceTimersByTimeAsync(400);
+    expect(tooltip()).not.toBeNull();
+    tooltip()!.focus();
+    const forward = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    tooltip()!.dispatchEvent(forward);
+    expect(forward.defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(button);
+    tooltip()!.focus();
+    tooltip()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await flushPromises();
+    expect(tooltip()).toBeNull();
+    expect(document.activeElement).toBe(button);
+    button.blur();
+    button.focus();
+    await flushPromises();
+    tooltip()!.focus();
+    tooltip()!.blur();
+    await vi.advanceTimersByTimeAsync(400);
+    expect(tooltip()).toBeNull();
+    heights.mockReturnValue(100);
+    button.blur();
+    button.focus();
+    await flushPromises();
+    expect(tooltip()!.hasAttribute('tabindex')).toBe(false);
+    const plain = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    button.dispatchEvent(plain);
+    expect(plain.defaultPrevented).toBe(false);
+    heights.mockRestore(); client.mockRestore();
+  });
+  it('returns focus to the trigger when a resize or page scroll closes a focused panel, and leaves other focus alone', async () => {
+    const other = document.createElement('input');
+    document.body.appendChild(other);
+    wrapper = mount(BankTransactionDetails, { props: {
+      transaction: { id: 'tx-a', amount: '180.00', currency: 'EUR', reference: 'Long synthetic description '.repeat(80) } as BankTxApiRow,
+      label: 'Long synthetic description ...', summary: '-180.00 EUR',
+    }, global: global(), attachTo: document.body });
+    const tooltip = () => document.body.querySelector<HTMLElement>('[role="tooltip"]');
+    const button = wrapper.find('button').element;
+    const heights = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(900);
+    const client = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300);
+    try {
+      for (const closing of [() => window.dispatchEvent(new Event('resize')), () => document.body.dispatchEvent(new Event('scroll'))]) {
+        button.focus();
+        await flushPromises();
+        tooltip()!.focus();
+        expect(document.activeElement).toBe(tooltip());
+        closing();
+        await flushPromises();
+        expect(tooltip()).toBeNull();
+        expect(document.activeElement).toBe(button);
+        await vi.advanceTimersByTimeAsync(400);
+        expect(tooltip()).toBeNull();
+        button.blur();
+      }
+      await wrapper.trigger('mouseenter');
+      other.focus();
+      window.dispatchEvent(new Event('resize'));
+      await flushPromises();
+      expect(tooltip()).toBeNull();
+      expect(document.activeElement).toBe(other);
+    } finally {
+      heights.mockRestore(); client.mockRestore(); other.remove();
+    }
+  });
+  it('keeps Enter and Space on the details trigger away from a surrounding keyboard-activated card', async () => {
+    const onKeydown = vi.fn((event: KeyboardEvent) => event.preventDefault());
+    const host = document.createElement('div');
+    host.addEventListener('keydown', onKeydown);
+    document.body.appendChild(host);
+    wrapper = mount(BankTransactionDetails, { props: {
+      transaction: { id: 'tx-a', amount: '180.00', currency: 'EUR', reference: 'Synthetic description' } as BankTxApiRow,
+      label: 'Synthetic description', summary: '-180.00 EUR',
+    }, global: global(), attachTo: host });
+    for (const key of ['Enter', ' ']) {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      wrapper.find('button').element.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+    }
+    expect(onKeydown).not.toHaveBeenCalled();
+    wrapper.find('button').element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+    expect(onKeydown).toHaveBeenCalledTimes(1);
+    wrapper.unmount(); wrapper = undefined; host.remove();
+  });
+  it('renders plain text when a movement has nothing more to show', () => {
+    wrapper = mount(BankTransactionDetails, { props: {
+      transaction: { id: 'tx-a', amount: '100.00', currency: 'EUR' } as BankTxApiRow, label: '-', summary: '-100.00 EUR',
+    }, global: global() });
+    expect(wrapper.find('button').exists()).toBe(false);
+    expect(wrapper.text()).toBe('-');
   });
 });
