@@ -10,6 +10,7 @@ use Illuminate\Validation\ValidationException;
 use Smalot\PdfParser\Config;
 use Smalot\PdfParser\Element\ElementArray;
 use Smalot\PdfParser\Header;
+use Smalot\PdfParser\PDFObject;
 use Throwable;
 
 class BusinessExpensePdfTextImportService
@@ -128,9 +129,18 @@ class BusinessExpensePdfTextImportService
             }
             $attachments = $pdf->getObjectsByType('EmbeddedFile');
             if ($attachments !== []) {
+                $complete = count($attachments) <= self::MAX_EMBEDDED_FILES;
+                foreach ($complete ? $pdf->getObjects() : [] as $object) {
+                    $header = $object->getHeader();
+                    // An attachment whose stream omits the type would stay unseen beside the typed ones.
+                    if ($header !== null && $this->hasEmbeddedFileReference($header, array_values($attachments))) {
+                        $complete = false;
+                        break;
+                    }
+                }
                 $files = [];
-                // Past either limit nothing is handed over: a partial list could hide a second invoice.
-                foreach (count($attachments) > self::MAX_EMBEDDED_FILES ? [] : $attachments as $attachment) {
+                // An incomplete list is not handed over: it could hide a second invoice. The same holds past the size limit.
+                foreach ($complete ? $attachments : [] as $attachment) {
                     $content = (string) $attachment->getContent();
                     if (strlen($content) > self::MAX_EMBEDDED_BYTES) {
                         $files = [];
@@ -171,16 +181,30 @@ class BusinessExpensePdfTextImportService
         }
     }
 
-    private function hasEmbeddedFileReference(Header|ElementArray $container): bool
+    /**
+     * Whether the container names an attachment stream that is not among the collected ones.
+     *
+     * @param  list<PDFObject>  $collected
+     */
+    private function hasEmbeddedFileReference(Header|ElementArray $container, array $collected = []): bool
     {
         // /EF also identifies attachments whose streams omit optional /Type headers.
         if ($container instanceof Header && $container->has('EF')) {
-            return true;
+            $streams = $container->get('EF');
+            $streams = $streams instanceof PDFObject ? $streams->getHeader() : $streams;
+            if ($collected === [] || ! $streams instanceof Header) {
+                return true;
+            }
+            foreach ($streams->getElements() as $stream) {
+                if (! in_array($stream, $collected, true)) {
+                    return true;
+                }
+            }
         }
         $elements = $container instanceof Header ? $container->getElements() : $container->getRawContent();
         foreach ($elements as $element) {
             // Referenced objects are inspected separately; do not follow cyclic PDF links.
-            if (($element instanceof Header || $element instanceof ElementArray) && $this->hasEmbeddedFileReference($element)) {
+            if (($element instanceof Header || $element instanceof ElementArray) && $this->hasEmbeddedFileReference($element, $collected)) {
                 return true;
             }
         }

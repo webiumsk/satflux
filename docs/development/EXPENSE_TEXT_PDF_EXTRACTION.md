@@ -90,8 +90,9 @@ Invoice XML as a second structured source. ISDOC keeps its priority, and an
 unreadable attachment still never downgrades to the visible text.
 
 - The bounded PDF inspection hands over the contents of typed attachments, so the
-  PDF is not parsed again. With more than 8 attachments, or one over 2 MiB, it
-  hands over none, because a partial list could hide a second invoice. The XML is loaded with
+  PDF is not parsed again. With more than 8 attachments, one over 2 MiB, or an
+  attachment whose stream omits the optional type, it hands over none, because a
+  partial list could hide a second invoice. The XML is loaded with
   `LIBXML_NONET`, and a document type declaration is refused.
 - Only header fields are read by XPath, which covers every profile from MINIMUM to
   EXTENDED and XRechnung without a profile-specific model: number, type, issue

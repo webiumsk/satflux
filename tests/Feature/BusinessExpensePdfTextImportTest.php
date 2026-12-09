@@ -106,7 +106,8 @@ class BusinessExpensePdfTextImportTest extends TestCase
             $names = '';
             foreach ($embedded as $index => $attachment) {
                 $stream = count($objects) + 1;
-                $objects[$stream] = '<< /Type /EmbeddedFile /Subtype /application#2Fxml /Length '.strlen($attachment)." >>\nstream\n{$attachment}\nendstream";
+                // Without the type flag only the first of several attachment streams carries the optional type.
+                $objects[$stream] = '<< '.($embeddedType || $index === 0 ? '/Type /EmbeddedFile ' : '').'/Subtype /application#2Fxml /Length '.strlen($attachment)." >>\nstream\n{$attachment}\nendstream";
                 $objects[$stream + 1] = "<< /Type /Filespec /F (attachment-{$index}.xml) /EF << /F {$stream} 0 R >> >>";
                 $names .= "(attachment-{$index}.xml) ".($stream + 1).' 0 R ';
             }
@@ -414,6 +415,23 @@ class BusinessExpensePdfTextImportTest extends TestCase
         // Two attachments within the limit are both handed over, and one invoice among them is read.
         $this->postJson($this->root(true).'detect-isdoc', ['file' => $this->pdf($this->invoice(), ['synthetic terms and conditions', SyntheticFacturX::xml()])])
             ->assertOk()->assertJsonPath('data.extraction_source', 'facturx');
+        $this->assertDatabaseCount('audit_logs', 0);
+        $this->assertNoExpenseStored();
+    }
+
+    #[Test]
+    public function an_attachment_without_the_stream_type_leaves_the_typed_attachments_unread(): void
+    {
+        // The untyped stream cannot be handed over, and it may be the invoice that the pages show.
+        $attachments = [SyntheticFacturX::xml(), SyntheticFacturX::xml(['number' => 'FX-2026-0043'])];
+        $this->actingAs($this->user);
+        $this->postJson($this->root(true).'detect-isdoc', ['file' => $this->pdf($this->invoice(), $attachments, 1, false)])
+            ->assertOk()->assertJsonPath('data.has_isdoc', false)->assertJsonPath('data.extraction_source', null);
+        $this->postJson($this->root(true).'extract', ['file' => $this->pdf($this->invoice(), $attachments, 1, false)])
+            ->assertUnprocessable()->assertJsonValidationErrors('file');
+        // With every stream typed, the same two invoices are both seen and stay ambiguous.
+        $this->postJson($this->root(true).'detect-isdoc', ['file' => $this->pdf($this->invoice(), $attachments)])
+            ->assertOk()->assertJsonPath('data.extraction_source', null);
         $this->assertDatabaseCount('audit_logs', 0);
         $this->assertNoExpenseStored();
     }
