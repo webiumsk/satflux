@@ -158,8 +158,31 @@ describe("expense attachment bridge", () => {
         expect(mocks.upload).not.toHaveBeenCalled();
     });
 
+    it.each([true, false])("offers the attached Factur-X data as a found document that still needs payment review (local=%s)", async local => {
+        const detect = local ? mocks.localDetect : mocks.detect;
+        const extract = local ? mocks.localExtract : mocks.extract;
+        detect.mockResolvedValue({ has_isdoc: false, extraction_source: "facturx", quota });
+        extract.mockResolvedValue({ data: { ...draft, source: "facturx", payment_review_required: false }, quota });
+        render(local); await choose(pdf());
+        expect(resource.lastDetectHasIsdoc.value).toBe(false);
+        expect(resource.detectionStatus.value).toBe("facturx_found");
+        expect(resource.extractionSource.value).toBe("facturx");
+        expect(resource.showExtractModal.value).toBe(true);
+        expect(await resource.confirmExtract()).toEqual({ ...draft, source: "facturx", payment_review_required: true });
+        expect(extract).toHaveBeenCalledOnce();
+    });
+
+    it("rejects a Factur-X source claim for a file that is not a PDF", async () => {
+        mocks.localDetect.mockResolvedValue({ has_isdoc: false, extraction_source: "facturx", quota });
+        render(); await choose(new File(["synthetic image"], "synthetic.png", { type: "image/png" }));
+        expect(resource.detectionStatus.value).toBe("error");
+        expect(resource.showExtractModal.value).toBe(false);
+        expect(mocks.localExtract).not.toHaveBeenCalled();
+    });
+
     it.each([
         { has_isdoc: true, extraction_source: "pdf_text" },
+        { has_isdoc: true, extraction_source: "facturx" },
         { has_isdoc: false, extraction_source: "isdoc" },
         { has_isdoc: true, extraction_source: null },
         { has_isdoc: false, extraction_source: "unknown" },

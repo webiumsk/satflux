@@ -11,6 +11,7 @@ class BusinessExpenseImportService
     public function __construct(
         protected BusinessExpenseIsdocImportService $isdoc,
         protected BusinessExpensePdfTextImportService $pdfText,
+        protected BusinessExpenseFacturXImportService $facturX,
     ) {}
 
     /** @return array{has_isdoc: bool, extraction_source: ?string} */
@@ -20,6 +21,7 @@ class BusinessExpenseImportService
         if (! in_array($extension, ['pdf', 'isdoc', 'xml'], true)) {
             return ['has_isdoc' => false, 'extraction_source' => null];
         }
+        $embedded = [];
         if ($extension === 'pdf') {
             $inspection = $this->pdfText->inspectFromPath($this->path($file));
             if (! $inspection['has_embedded_files']) {
@@ -28,11 +30,16 @@ class BusinessExpenseImportService
                     'extraction_source' => $this->pdfText->hasExtractableFields($inspection['text']) ? 'pdf_text' : null,
                 ];
             }
+            $embedded = $inspection['embedded_files'];
         }
         try {
             $hasIsdoc = $this->isdoc->hasIsdocInUpload($file);
         } catch (Throwable) {
             $this->invalidStructuredData();
+        }
+        // ISDOC keeps its priority; the second structured format is read only when there is none.
+        if (! $hasIsdoc && $this->facturX->hasInvoice($embedded)) {
+            return ['has_isdoc' => false, 'extraction_source' => 'facturx'];
         }
 
         return ['has_isdoc' => $hasIsdoc, 'extraction_source' => $hasIsdoc ? 'isdoc' : null];
@@ -41,14 +48,21 @@ class BusinessExpenseImportService
     /** @return array<string, mixed> */
     public function extractFromUpload(UploadedFile $file): array
     {
+        $embedded = [];
         if (strtolower($file->getClientOriginalExtension()) === 'pdf') {
             $inspection = $this->pdfText->inspectFromPath($this->path($file));
             if (! $inspection['has_embedded_files']) {
                 return $this->pdfText->extractFromText($inspection['text']);
             }
+            $embedded = $inspection['embedded_files'];
         }
 
         try {
+            // The same order as detection, so that both name the same source for one file.
+            if ($this->facturX->hasInvoice($embedded) && ! $this->isdoc->hasIsdocInUpload($file)) {
+                return $this->facturX->extract($embedded);
+            }
+
             return $this->isdoc->extractFromUpload($file);
         } catch (Throwable) {
             $this->invalidStructuredData();
@@ -68,7 +82,7 @@ class BusinessExpenseImportService
     private function invalidStructuredData(): never
     {
         throw ValidationException::withMessages([
-            'file' => ['Could not read structured invoice data. Use valid ISDOC XML or another PDF.'],
+            'file' => ['Could not read structured invoice data. Use valid ISDOC XML, a Factur-X / ZUGFeRD PDF or another PDF.'],
         ]);
     }
 }

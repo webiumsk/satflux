@@ -1,5 +1,14 @@
 # Development roadmap
 
+## Factur-X / ZUGFeRD data in expense PDFs - 2026-12-09
+
+Next is owner review of `feat/expense-facturx-import`, which merges after
+`feat/expense-pdf-universal-extraction`. Open owner decisions: whether this source
+may follow the ISDOC payment rules instead of always requiring payment review, and
+whether a PDF whose attachments are not invoice data may fall back to its text.
+Standalone CII or UBL XML uploads and the ISDOC documents that the ISDOC reader
+rejects are separate follow-ups.
+
 ## General text-PDF expense layouts - 2026-12-09
 
 Next is owner review of the local branch, including the approved supplier

@@ -10,6 +10,7 @@ use Illuminate\Validation\ValidationException;
 use Smalot\PdfParser\Config;
 use Smalot\PdfParser\Element\ElementArray;
 use Smalot\PdfParser\Header;
+use Smalot\PdfParser\PDFObject;
 use Throwable;
 
 class BusinessExpensePdfTextImportService
@@ -23,6 +24,10 @@ class BusinessExpensePdfTextImportService
     private const MAX_TEXT_BYTES = 200000;
 
     private const DECODE_BYTES = 16 * 1024 * 1024;
+
+    private const MAX_EMBEDDED_FILES = 8;
+
+    private const MAX_EMBEDDED_BYTES = 2 * 1024 * 1024;
 
     private const DOCUMENT_MARKER = '/\b(?:fakt[úu]ra|faktury|invoice|credit\h+note|dobropis|rechnung(?:s\p{L}+)?|factura)\b/iu';
 
@@ -102,9 +107,10 @@ class BusinessExpensePdfTextImportService
 
     /**
      * Internal inspection only. The orchestration service never exposes raw text.
-     * Any embedded file keeps the document on the existing structured reader path.
+     * Any embedded file keeps the document on the structured reader path; the contents of
+     * the typed attachments are passed on so that a structured reader need not parse the PDF again.
      *
-     * @return array{has_embedded_files: bool, text: string}
+     * @return array{has_embedded_files: bool, text: string, embedded_files: list<string>}
      */
     public function inspectFromPath(string $path): array
     {
@@ -121,13 +127,36 @@ class BusinessExpensePdfTextImportService
             if (count($pdf->getObjects()) > self::MAX_OBJECTS) {
                 $this->invalidPdf();
             }
-            if ($pdf->getObjectsByType('EmbeddedFile') !== []) {
-                return ['has_embedded_files' => true, 'text' => ''];
+            $attachments = $pdf->getObjectsByType('EmbeddedFile');
+            if ($attachments !== []) {
+                $complete = count($attachments) <= self::MAX_EMBEDDED_FILES;
+                foreach ($complete ? $pdf->getObjects() : [] as $object) {
+                    $header = $object->getHeader();
+                    // An attachment whose stream omits the type would stay unseen beside the typed ones.
+                    if ($header !== null && $this->hasEmbeddedFileReference($header, array_values($attachments))) {
+                        $complete = false;
+                        break;
+                    }
+                }
+                $files = [];
+                // An incomplete list is not handed over: it could hide a second invoice. The same holds past the size limit.
+                foreach ($complete ? $attachments : [] as $attachment) {
+                    $content = (string) $attachment->getContent();
+                    if (strlen($content) > self::MAX_EMBEDDED_BYTES) {
+                        $files = [];
+                        break;
+                    }
+                    if ($content !== '') {
+                        $files[] = $content;
+                    }
+                }
+
+                return ['has_embedded_files' => true, 'text' => '', 'embedded_files' => $files];
             }
             foreach ($pdf->getObjects() as $object) {
                 $header = $object->getHeader();
                 if ($header !== null && $this->hasEmbeddedFileReference($header)) {
-                    return ['has_embedded_files' => true, 'text' => ''];
+                    return ['has_embedded_files' => true, 'text' => '', 'embedded_files' => []];
                 }
             }
 
@@ -145,23 +174,37 @@ class BusinessExpensePdfTextImportService
                 $text .= $part."\n\f\n";
             }
 
-            return ['has_embedded_files' => false, 'text' => $text];
+            return ['has_embedded_files' => false, 'text' => $text, 'embedded_files' => []];
         } catch (Throwable) {
             // Parser messages can contain document text or local paths.
             $this->invalidPdf();
         }
     }
 
-    private function hasEmbeddedFileReference(Header|ElementArray $container): bool
+    /**
+     * Whether the container names an attachment stream that is not among the collected ones.
+     *
+     * @param  list<PDFObject>  $collected
+     */
+    private function hasEmbeddedFileReference(Header|ElementArray $container, array $collected = []): bool
     {
         // /EF also identifies attachments whose streams omit optional /Type headers.
         if ($container instanceof Header && $container->has('EF')) {
-            return true;
+            $streams = $container->get('EF');
+            $streams = $streams instanceof PDFObject ? $streams->getHeader() : $streams;
+            if ($collected === [] || ! $streams instanceof Header) {
+                return true;
+            }
+            foreach ($streams->getElements() as $stream) {
+                if (! in_array($stream, $collected, true)) {
+                    return true;
+                }
+            }
         }
         $elements = $container instanceof Header ? $container->getElements() : $container->getRawContent();
         foreach ($elements as $element) {
             // Referenced objects are inspected separately; do not follow cyclic PDF links.
-            if (($element instanceof Header || $element instanceof ElementArray) && $this->hasEmbeddedFileReference($element)) {
+            if (($element instanceof Header || $element instanceof ElementArray) && $this->hasEmbeddedFileReference($element, $collected)) {
                 return true;
             }
         }

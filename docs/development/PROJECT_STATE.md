@@ -1,5 +1,15 @@
 # Project state
 
+## Factur-X / ZUGFeRD data in expense PDFs - 2026-12-09
+
+Branch `feat/expense-facturx-import` is stacked on
+`feat/expense-pdf-universal-extraction` (`798c8d15`). A PDF with attached Factur-X / ZUGFeRD
+invoice data is detected as `facturx` and prefills supplier, number, dates, total
+and currency from the XML header. Of 441 local PDFs, 2 are newly read and the 49
+ISDOC documents are unchanged. Focused PHP and JavaScript suites, lint, typecheck
+and locale parity pass locally. Nothing is merged or deployed. See
+[the extraction notes](EXPENSE_TEXT_PDF_EXTRACTION.md).
+
 ## General text-PDF expense layouts - 2026-12-09
 
 Local branch `feat/expense-pdf-universal-extraction` is based on `f6160633`. Expense

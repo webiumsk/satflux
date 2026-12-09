@@ -81,6 +81,45 @@ Remaining limits: a supplier printed only as a logo image or far from any buyer
 label, and tables whose labels and values are extracted far apart. Image-only
 scans still require OCR. An external AI extraction step is not planned now.
 
+### Attached Factur-X / ZUGFeRD data - 2026-12-09
+
+A hosting invoice reported the same day yielded nothing: it carries a `factur-x.xml`
+attachment, any attachment keeps a PDF off the text path, and the structured path
+read ISDOC only. `BusinessExpenseFacturXImportService` now reads the Cross Industry
+Invoice XML as a second structured source. ISDOC keeps its priority, and an
+unreadable attachment still never downgrades to the visible text.
+
+- The bounded PDF inspection hands over the contents of typed attachments, so the
+  PDF is not parsed again. With more than 8 attachments, one over 2 MiB, or an
+  attachment whose stream omits the optional type, it hands over none, because a
+  partial list could hide a second invoice. The XML is loaded with
+  `LIBXML_NONET`, and a document type declaration is refused.
+- Only header fields are read by XPath, which covers every profile from MINIMUM to
+  EXTENDED and XRechnung without a profile-specific model: number, type, issue
+  date, seller name, currency, grand total and amount due. A document that lacks
+  one of the mandatory fields is not read in part. Two invoices in one PDF are
+  ambiguous and read as none.
+- Types 326, 380, 384, 386 and 751 are invoices and 381 is a credit note with a
+  negated total. Other types, including self-billing, are not read.
+- The total is the amount due, or the grand total when nothing is due; a credit
+  note negates the result. The delivery date is the delivery event, then the end of the
+  header billing period, then the issue date.
+- The IBAN is offered only for a single transfer payment means (30, 42, 58) with
+  no separate payee and nothing prepaid: the prepaid amount is absent or one
+  readable zero. A payment reference becomes the variable
+  symbol only when it is a number of at most 10 digits.
+- `payment_review_required` is always true for this source. The printed pages are
+  what the buyer sees, so the attached data is confirmed against them. Relaxing
+  this to the ISDOC rules is an owner decision.
+- Detection reports `extraction_source=facturx` with `has_isdoc=false`. The
+  legacy direct import endpoint stays ISDOC-only. Quota, routes and schema are unchanged.
+
+On 441 local PDFs, 57 carry attachments: 49 are read as ISDOC as before, 2 are now
+read as Factur-X, and 6 stay unread. Four of the six are ISDOC documents that the
+ISDOC reader rejects, which is a separate, earlier limit. A standalone CII or UBL
+XML upload and a text fallback for PDFs whose attachments are not invoice data
+are not part of this change.
+
 **Supplier validation correction (2026-11-18).** The earlier nine-field probe accepted any company name found before the buyer heading. The postal window in the supplied invoice contains the buyer. The supplier and title checks below are historical presence checks. Comparing the actual parties reproduces the wrong attribution on PR456. A fresh draft now leaves both names empty for this invoice and retains the eight other fields.
 
 ## Authorization and acceptance contract - 2026-11-17
