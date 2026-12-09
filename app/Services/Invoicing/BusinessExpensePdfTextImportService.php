@@ -43,8 +43,8 @@ class BusinessExpensePdfTextImportService
     private const COMPANY_ROW = '/^[ ]*((?=[\p{Lu}\p{N}])[^\n\t:]{1,80}?[, ]\h*(?:(?i:s\.\h?r\.\h?o\.|spol\.\h+s\h+r\.\h?o\.|a\.\h?s\.|k\.\h?s\.|v\.\h?o\.\h?s\.|LLC|L\.L\.C\.|Ltd\.?|Limited|Inc\.?|Incorporated|Corp\.?|Corporation'
         .'|PLC|LLP|GmbH|S\.r\.l\.|SRL|S\.p\.A\.|SARL|S\.A\.|S\.L\.|B\.V\.|N\.V\.|ApS|Sp\.\h+z\h+o\.\h?o\.|Kft\.?|Zrt\.?|d\.o\.o\.|OÜ|UAB)|AG|UG|KG|SE|SA|SL|BV|NV|AB|AS|Oy))[ ]*$/uD';
 
-    // A tax or company registration printed with its number. A percentage or a decimal amount after the word is a tax row.
-    private const TAX_REGISTRATION = '/(?<!\p{L})(?i:VAT|TVA|IVA|GST|USt\.?\h?\p{Pd}?\h?Id(?:Nr)?\.?|UID|Steuernummer|Tax\h+(?:ID|no\.?|number|registration)|EIN|DI[ČC]|I[ČC]\h*DPH|I[ČC]O|NIP|CIF|NIF)(?!\p{Ll})(?![^\n]*%)[^\n]{0,24}?\d{5,}+(?![.,]\d)/u';
+    // A tax or company registration printed with its number. A decimal amount after the word is a tax row.
+    private const TAX_REGISTRATION = '/(?<!\p{L})(?i:VAT|TVA|IVA|GST|USt\.?\h?\p{Pd}?\h?Id(?:Nr)?\.?|UID|Steuernummer|Tax\h+(?:ID|no\.?|number|registration)|EIN|DI[ČC]|I[ČC]\h*DPH|I[ČC]O|NIP|CIF|NIF)(?!\p{Ll})[^\n]{0,24}?\d{5,}+(?![.,]\d)/u';
 
     private const NUMBER_LABELS = self::INVOICE_NUMBER_LABELS.'|'.self::CREDIT_NUMBER_LABELS;
 
@@ -212,17 +212,17 @@ class BusinessExpensePdfTextImportService
         $text = str_replace(["\r\n", "\r", "\xc2\xa0", "\xe2\x80\xaf"], ["\n", "\n", ' ', ' '], $text);
         $text = preg_replace('/\n?\f\n?/u', "\n\f\n", $text);
         $this->dollarIsUsd = ! preg_match(self::OTHER_DOLLARS, $text);
+        // Annex numbers, dates and payees are references, even when the invoice itself is unnumbered.
+        // Annexes are told from the raw pages, before a layout rule can rewrite a marker row or read an annex row.
+        $text = implode("\f", $this->documentPages($text));
         // Bring the layouts that text extraction produces for one field table to "label: value" rows.
         $text = ExpensePdfTextLayout::separateJoinedIdentifiers($text, self::INVOICE_NUMBER_LABELS);
         // In a credit document, an invoice heading with a number refers to the corrected invoice.
-        // A credit heading on a marked annex is a reference too and does not decide this.
-        $retained = implode("\n\f\n", $this->documentPages($text));
-        if (! in_array('credit_note', $this->documentTypes($retained), true) && ! preg_match(self::UNLABELLED_CREDIT, $retained)) {
+        if (! in_array('credit_note', $this->documentTypes($text), true) && ! preg_match(self::UNLABELLED_CREDIT, $text)) {
             $text = ExpensePdfTextLayout::labelHeadingIdentifiers($text, self::INVOICE_HEADING, fn (string $value): bool => $this->date($value) !== null);
         }
         $text = ExpensePdfTextLayout::moveLabelCurrencies($text, self::CURRENCIES);
         $text = ExpensePdfTextLayout::pairLabelColumns($text, $this->acceptsLabelledValue(...));
-        // Annex numbers, dates and payees are references, even when the invoice itself is unnumbered.
         $pages = $this->documentPages($text);
         $text = implode("\n\f\n", $pages);
         if (! preg_match(self::DOCUMENT_MARKER, $text)) {
@@ -689,7 +689,8 @@ class BusinessExpensePdfTextImportService
             }
             // The registration belongs to the company only up to the next company row.
             for ($next = $index + 1; $next <= $index + 8 && isset($rows[$next]) && ! preg_match(self::COMPANY_ROW, $rows[$next]); $next++) {
-                if (preg_match(self::TAX_REGISTRATION, $rows[$next])) {
+                // A row with a percentage is a tax rate row.
+                if (! str_contains($rows[$next], '%') && preg_match(self::TAX_REGISTRATION, $rows[$next])) {
                     $companies[$this->partyKey($company[1])] = trim($company[1]);
                     break;
                 }

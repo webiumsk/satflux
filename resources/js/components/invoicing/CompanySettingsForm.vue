@@ -1103,7 +1103,7 @@ async function saveBank() {
       return;
     }
 
-    const updated = (await invoicingApi.companies.update(props.companyId, payload)) as Record<string, any>;
+    const updated: Parameters<typeof emit>[1] = await invoicingApi.companies.update(props.companyId, payload);
     invalidateInvoicingCompanySummary(props.companyId);
     emit('updated', updated);
     notifySaved();

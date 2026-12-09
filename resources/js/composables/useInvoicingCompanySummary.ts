@@ -25,7 +25,6 @@ const summaryByCompany = new Map<string, CompanySummaryCache>();
 export function invalidateInvoicingCompanySummary(companyId: string) {
     summaryByCompany.delete(companyId);
 }
-let summaryRequestSeq = 0;
 
 function resetSummaryState(
     companyName: { value: string },
@@ -51,6 +50,8 @@ function useServerInvoicingCompanySummary() {
     const bankAccountLabel = ref("");
     const defaultCurrency = ref("EUR");
     const summaryLoaded = ref(false);
+    // Per instance: a request of another component must not discard the answer to this one.
+    let summaryRequestSeq = 0;
 
     async function loadSummary(id?: string) {
         const cid = id || companyId.value;
@@ -74,6 +75,9 @@ function useServerInvoicingCompanySummary() {
             return;
         }
 
+        // Until the answer arrives, the names of the previous company must not stand in for this one.
+        companyNames.value = [];
+        summaryLoaded.value = false;
         try {
             const summary = await invoicingApi.companies.summary(cid);
             if (requestId !== summaryRequestSeq) return;

@@ -1129,6 +1129,28 @@ class BusinessExpensePdfTextImportTest extends TestCase
     }
 
     #[Test]
+    public function layout_rules_cannot_merge_annex_rows_into_the_invoice(): void
+    {
+        $service = new BusinessExpensePdfTextImportService;
+        $invoice = "Invoice\nIssue date: 2026-11-03\nTotal due: 50 EUR";
+        // Pairing the annex marker with a value would hide the marker and keep the annex as a second dated page.
+        $draft = $service->extractFromText($invoice."\n\f\nAnnex:\nDue date:\nsee the invoice\n2026-01-15");
+        $this->assertSame($service->extractFromText($invoice), $draft);
+        $this->assertSame('2026-11-03', $draft['issue_date']);
+        $this->assertSame(50.0, $draft['total']);
+    }
+
+    #[Test]
+    public function a_long_row_of_tax_words_is_processed_in_bounded_time(): void
+    {
+        $started = microtime(true);
+        $draft = (new BusinessExpensePdfTextImportService)->extractFromText(
+            "Synthetic Hosting LLC\n".str_repeat('VAT ', 40000)."\nBill to: Synthetic Buyer LLC\nInvoice no.: INV-001\nTotal due: 19.50 EUR");
+        $this->assertLessThan(5.0, microtime(true) - $started);
+        $this->assertArrayNotHasKey('supplier_name', $draft);
+    }
+
+    #[Test]
     public function many_label_like_rows_are_processed_in_bounded_time(): void
     {
         $started = microtime(true);
