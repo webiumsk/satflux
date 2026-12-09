@@ -20,10 +20,13 @@ type CompanySummaryCache = {
 };
 
 const summaryByCompany = new Map<string, CompanySummaryCache>();
+// Counts the invalidations of a company, so that an answer requested before one is recognised.
+const invalidationsByCompany = new Map<string, number>();
 
 /** Call after a company is saved: its cached names decide whether an estimated supplier is the own company. */
 export function invalidateInvoicingCompanySummary(companyId: string) {
     summaryByCompany.delete(companyId);
+    invalidationsByCompany.set(companyId, (invalidationsByCompany.get(companyId) ?? 0) + 1);
 }
 
 function resetSummaryState(
@@ -78,9 +81,12 @@ function useServerInvoicingCompanySummary() {
         // Until the answer arrives, the names of the previous company must not stand in for this one.
         companyNames.value = [];
         summaryLoaded.value = false;
+        const invalidations = invalidationsByCompany.get(cid) ?? 0;
         try {
             const summary = await invoicingApi.companies.summary(cid);
             if (requestId !== summaryRequestSeq) return;
+            // Saved meanwhile: the answer may predate the save, so it is neither shown nor cached.
+            if (invalidations !== (invalidationsByCompany.get(cid) ?? 0)) return loadSummary(cid);
 
             const name = summary.trade_name || summary.legal_name || "";
             const bank = !!summary.has_bank_account;
@@ -103,7 +109,7 @@ function useServerInvoicingCompanySummary() {
     }
 
     function invalidateSummary(id?: string) {
-        summaryByCompany.delete(id || companyId.value);
+        invalidateInvoicingCompanySummary(id || companyId.value);
     }
 
     watch(companyId, (id) => void loadSummary(id || undefined), { immediate: true });

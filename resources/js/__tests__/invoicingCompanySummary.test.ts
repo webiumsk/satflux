@@ -69,4 +69,18 @@ describe('server company summary', () => {
     slow.resolve({ legal_name: 'Company A s.r.o.' }); await settle();
     expect(instance.companyNames.value).toEqual(['Company B a.s.']);
   });
+
+  it('does not show or cache an answer that was requested before the company was saved', async () => {
+    const beforeSave = deferred();
+    summary.mockReturnValueOnce(beforeSave.promise).mockResolvedValueOnce({ legal_name: 'Renamed s.r.o.' });
+    const instance = use(); await nextTick();
+    invalidateInvoicingCompanySummary('company-a');
+    beforeSave.resolve({ legal_name: 'Old Name s.r.o.' }); await settle();
+    expect(instance.summaryLoaded.value).toBe(true);
+    expect(instance.companyNames.value).toEqual(['Renamed s.r.o.']);
+    // The cache holds the answer requested after the save.
+    const later = use(); await settle();
+    expect(later.companyNames.value).toEqual(['Renamed s.r.o.']);
+    expect(summary).toHaveBeenCalledTimes(2);
+  });
 });
