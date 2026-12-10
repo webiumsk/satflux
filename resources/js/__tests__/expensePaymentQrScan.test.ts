@@ -143,6 +143,39 @@ describe('payment QR scan of a PDF', () => {
         expect(pdf.getPage).not.toHaveBeenCalled();
     });
 
+    it('gives up when reading the file or drawing outlasts the budget, and stops the work behind it', async () => {
+        vi.useFakeTimers();
+        try {
+            const stuck = { size: 2048, arrayBuffer: () => new Promise<ArrayBuffer>(() => {}) } as unknown as Blob;
+            const reading = scanPdfForPaymentQr(stuck);
+            await vi.advanceTimersByTimeAsync(20_000);
+            await expect(reading).resolves.toBeNull();
+            expect(reader.readIsolatedPdf).not.toHaveBeenCalled();
+
+            let inner: AbortSignal | undefined;
+            reader.readIsolatedPdf.mockImplementation((_bytes: Uint8Array, _read: unknown, signal: AbortSignal) => {
+                inner = signal;
+                return new Promise(() => {});
+            });
+            const drawing = scanPdfForPaymentQr(file());
+            await vi.advanceTimersByTimeAsync(19_999);
+            expect(inner?.aborted).toBe(false);
+            await vi.advanceTimersByTimeAsync(1);
+            await expect(drawing).resolves.toBeNull();
+            expect(inner?.aborted).toBe(true);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('releases the caller as soon as a scan that is still loading is no longer wanted', async () => {
+        const stopped = new AbortController();
+        const reading = scanPdfForPaymentQr({ size: 2048, arrayBuffer: () => new Promise<ArrayBuffer>(() => {}) } as unknown as Blob, stopped.signal);
+        stopped.abort();
+        await expect(reading).resolves.toBeNull();
+        expect(reader.readIsolatedPdf).not.toHaveBeenCalled();
+    });
+
     it('reads nothing from an empty, oversized or unreadable file', async () => {
         await expect(scanPdfForPaymentQr(file(0))).resolves.toBeNull();
         await expect(scanPdfForPaymentQr({ size: 10 * 1024 * 1024 + 1 } as Blob)).resolves.toBeNull();

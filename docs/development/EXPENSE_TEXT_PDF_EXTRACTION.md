@@ -203,8 +203,13 @@ and added to its draft.
   pages with the pinned PDF.js in the owned worker that the migration import
   already uses (`readIsolatedPdf`, now exported with an adjustable time budget),
   converts the drawing to grayscale and searches it with the ZXing build that
-  `html5-qrcode` ships. No dependency, route, schema or quota change is made, and
-  the server learns nothing about the code. The decoder is a lazily loaded chunk.
+  `html5-qrcode` ships. No dependency, route, schema or quota change is made. The
+  server holds the PDF, with its printed code, from the text extraction request,
+  but does not decode the code, and neither the drawing nor the decoded values
+  are sent for the scan. The decoder is a lazily loaded chunk. One budget of 20
+  seconds covers loading the readers, reading the file and drawing: when it ends
+  or the caller cancels, the caller gets no code at once, even if a step never
+  settles, and the work behind it is aborted.
 - The decoder reports one code per image and usually none when a page shows
   several, which is common (a payment code beside a link or a second standard).
   `decodeQrCodes` therefore blanks each found code and then searches overlapping
@@ -238,7 +243,11 @@ and added to its draft.
   (several currencies, an unknown one, an ambiguous dollar, one outside the rows
   read); such a draft takes neither amount nor currency from a code, so the
   amount is taken only where the text is known to name no currency or names the
-  one of the code. The date of a code is not taken, see the measurement below. A different account or variable
+  one of the code. In the same way the reader marks a draft without a total as
+  `total_unresolved` when the text states a readable amount that it withheld
+  (totals that disagree, or a type that does not tell the sign); such a draft
+  takes no total from a code, so the amount stands in only for a total that the
+  text is known not to state. The date of a code is not taken, see the measurement below. A different account or variable
   symbol in text and code clears that field of the draft and lists it in
   `payment_qr_conflicts`: a printed account that differs from the encoded one is
   a known sign of a tampered invoice. The beneficiary name of the code is not
@@ -252,7 +261,8 @@ and added to its draft.
   a disputed account is cleared when an extraction put it there, also under a
   contact selected since that has no account of its own, and a disputed symbol
   when it was derived from the document number and nothing has replaced it,
-  also after an extraction that brought no symbol; a selected contact's own
+  also after an extraction that brought no symbol or a change of company that
+  keeps the new form's symbol; a selected contact's own
   account, typed values and saved values stay. The expense detail
   keeps the saved supplier, account and a disputed saved symbol. Where a
   disputed field keeps an earlier value, the notice says so

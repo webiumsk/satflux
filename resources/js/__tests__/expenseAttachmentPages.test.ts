@@ -762,6 +762,20 @@ describe("expense attachment page integration", () => {
         expect(wrapper!.text()).toContain(en.invoicing.expense_payment_qr_conflict_kept);
     });
 
+    it("still treats a symbol as derived after the company of a new form changes, and clears it on a dispute", async () => {
+        consentChoice = true;
+        mocks.localDetect.mockResolvedValue({ has_isdoc: false, extraction_source: "pdf_text", quota });
+        disputedSymbol();
+        render("new", true); await flushPromises();
+        await type(en.invoicing.expense_col_external, "FV 2026/0009");
+        company.value = "different-local-company"; await flushPromises();
+        expect(formInput(en.invoicing.variable_symbol).value).toBe("20260009");
+        await select();
+        wrapper!.findComponent(ExpenseIsdocExtractModal).vm.$emit("confirm"); await flushPromises();
+        expect(formInput(en.invoicing.variable_symbol).value).toBe("");
+        expect(wrapper!.text()).toContain(en.invoicing.expense_payment_qr_conflict);
+    });
+
     it("still treats a symbol as derived after an extraction that brought none, and clears it on a later dispute", async () => {
         consentChoice = true;
         mocks.localDetect.mockResolvedValue({ has_isdoc: false, extraction_source: "pdf_text", quota });

@@ -31,6 +31,15 @@ refused code stands beside a readable payment code was not measured. The amount 
 code is refused whenever the text shows currency evidence that the reader could
 not resolve, which costs some totals but never contradicts the document.
 
+Third review round, same day. A total that the text states but the reader
+withheld is treated like an unresolved currency: the text reader marks it
+(`total_unresolved`) and the code does not supply the amount, instead of
+documenting that a code may settle a disputed total. A document of unknown type
+still takes account and symbols from a code; the documentation now says so
+instead of refusing every code on such a document, which would also withhold
+account and symbol wherever the reader does not recognize the headers. How many
+of the local totals taken from a code the new mark removes was not measured.
+
 ## Standalone e-invoice XML for expenses - 2026-12-10
 
 The owner approves reading standalone UBL and Cross Industry Invoice XML uploads

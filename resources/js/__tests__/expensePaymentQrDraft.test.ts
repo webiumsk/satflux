@@ -68,6 +68,14 @@ describe('payment QR code added to a text PDF draft', () => {
         expect(withPaymentQr(text({ total: 120.5, currency_unresolved: true }), qr()).currency).toBeUndefined();
     });
 
+    it('leaves a total that the text states but could not settle to the reviewer', () => {
+        const merged = withPaymentQr(text({ total_unresolved: true }), qr());
+        expect(merged.total).toBeUndefined();
+        expect(merged.currency).toBeUndefined();
+        expect(merged).toMatchObject({ supplier_iban: IBAN, variable_symbol: '2026000007', payment_qr: 'bysquare' });
+        expect(withPaymentQr(text({ total_unresolved: true, currency: 'EUR' }), qr())).toMatchObject({ currency: 'EUR' });
+    });
+
     it('takes the amount as the total only of a document that the text identifies as an invoice', () => {
         for (const document_type of [undefined, null]) {
             const merged = withPaymentQr(text({ document_type }), qr());

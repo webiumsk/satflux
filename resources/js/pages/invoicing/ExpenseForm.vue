@@ -413,7 +413,8 @@ watch([companyId, expenseId, isNew], (_current, [, previousId]) => {
   importNotice.value = '';
   estimatedSupplierName.value = '';
   paymentQrNotice.value = '';
-  variableSymbolDerived.value = false;
+  // A new form that only changes company keeps its symbol, so the symbol stays known as derived.
+  if (previousId || !isNew.value) variableSymbolDerived.value = false;
   extractedIbanInForm = '';
   if (previousId && isNew.value) {
     form.value = { ...emptyForm, currency: defaultCurrency.value || 'EUR' };

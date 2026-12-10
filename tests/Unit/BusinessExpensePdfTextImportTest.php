@@ -725,6 +725,29 @@ class BusinessExpensePdfTextImportTest extends TestCase
         }
     }
 
+    /** @return array<string, array{string, bool}> */
+    public static function totalEvidence(): array
+    {
+        return [
+            'one total is told' => ["Invoice no.: INV-008\nTotal due: 48.00 EUR", false],
+            'no total is printed' => ["Invoice no.: INV-008\nDue date: 2026-11-15", false],
+            'two payable amounts disagree' => ["Invoice no.: INV-008\nTotal due: 48.00 EUR\nAmount due: 58.00 EUR", true],
+            'a printed total disagrees with the amount due' => ["Invoice no.: INV-008\nCurrency: EUR\nTotal EUR 58.00\nAmount due 48.00 EUR", true],
+            'the document type does not tell the sign' => ["Invoice no.: INV-008\nCredit note no.: CR-001\nDue date: 2026-11-15\nTotal due: 48.00 EUR", true],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('totalEvidence')]
+    public function a_draft_without_a_total_says_when_the_text_states_one_that_was_withheld(string $text, bool $unresolved): void
+    {
+        $draft = (new BusinessExpensePdfTextImportService)->extractFromText($text);
+        $this->assertSame($unresolved, $draft['total_unresolved'] ?? false);
+        if ($unresolved) {
+            $this->assertArrayNotHasKey('total', $draft);
+        }
+    }
+
     #[Test]
     public function explicitly_declared_and_payable_currencies_must_agree(): void
     {

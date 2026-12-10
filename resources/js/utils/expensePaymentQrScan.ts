@@ -26,13 +26,33 @@ function grayscale(rgba: Uint8ClampedArray, pixels: number): Uint8ClampedArray {
 }
 
 export async function scanPdfForPaymentQr(file: Blob, signal?: AbortSignal): Promise<PaymentQr | null> {
-    if (!file.size || file.size > MAX_FILE_BYTES) return null;
+    if (!file.size || file.size > MAX_FILE_BYTES || signal?.aborted) return null;
+    // One budget covers loading the readers, reading the file and drawing. Whoever waits is released when it
+    // ends or the scan is no longer wanted, even if a step never settles; the work behind it is stopped.
+    const scan = new AbortController();
+    const stop = () => scan.abort();
+    signal?.addEventListener('abort', stop, { once: true });
+    const timer = setTimeout(stop, SCAN_BUDGET_MS);
+    try {
+        return await Promise.race([
+            scanPages(file, scan.signal),
+            new Promise<null>(resolve => scan.signal.addEventListener('abort', () => resolve(null), { once: true })),
+        ]);
+    } finally {
+        clearTimeout(timer);
+        signal?.removeEventListener('abort', stop);
+        scan.abort();
+    }
+}
+
+async function scanPages(file: Blob, signal: AbortSignal): Promise<PaymentQr | null> {
     try {
         const [{ readIsolatedPdf }, zxing, bytes] = await Promise.all([
             import('../evolu/migrationIsdocPdf'),
             import('html5-qrcode/third_party/zxing-js.umd'),
             file.arrayBuffer(),
         ]);
+        if (signal.aborted) return null;
         const decoder = ((zxing as { default?: unknown }).default ?? zxing) as unknown as QrDecoder;
         return await readIsolatedPdf(new Uint8Array(bytes), async task => {
             const pdf = await task.promise;
@@ -40,7 +60,7 @@ export async function scanPdfForPaymentQr(file: Blob, signal?: AbortSignal): Pro
             // The codes of all drawn pages decide together, so a later page can contradict the first.
             const texts: string[] = [];
             for (let number = 1; number <= Math.min(pdf.numPages, MAX_PAGES); number++) {
-                if (task.destroyed || signal?.aborted) return null;
+                if (task.destroyed || signal.aborted) return null;
                 const page = await pdf.getPage(number);
                 const base = page.getViewport({ scale: 1 });
                 if (![base.width, base.height].every(value => Number.isFinite(value) && value > 0 && value <= 20_000)) return null;

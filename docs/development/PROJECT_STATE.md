@@ -18,7 +18,9 @@ the text names; a disputed account or symbol filled in automatically is cleared
 in the form, and the notice says when an earlier value stays. A second round
 adds `currency_unresolved` to the text reader's answer (a draft with it takes no
 amount from a code) and tracks in the form where the account and the symbol
-came from. The lockfile moves `guzzlehttp/guzzle` to 7.17.5 and
+came from. A third round adds `total_unresolved` (a draft with it takes no
+total from a code), puts the whole scan under one 20 second budget and keeps a
+derived symbol known as derived when a new form changes company. The lockfile moves `guzzlehttp/guzzle` to 7.17.5 and
 `guzzlehttp/psr7` to 2.13.7, because two advisories published for 7.17.0 fail
 the CI security audit. For the same reason it then moves `laravel/framework`
 from 12.74.0 to 12.77.0 and `smalot/pdfparser` from 2.14.0 to 2.15.0; the parser

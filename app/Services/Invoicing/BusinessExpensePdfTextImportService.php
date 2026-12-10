@@ -398,6 +398,10 @@ class BusinessExpensePdfTextImportService
         }
         if ($amount !== null) {
             $fields['total'] = (float) $amount;
+        } elseif (array_filter(array_map($this->amount(...), array_merge($payableValues, $grossValues, $printedValues)), is_string(...)) !== []) {
+            // The text states an amount that was withheld: totals that disagree, or one whose sign the document type
+            // does not tell. Only a draft without this mark is known to state no total.
+            $fields['total_unresolved'] = true;
         }
         // A marked gross total identifies the invoice currency even when item prices show an exchange rate.
         if (! $markedGross || $amount === null) {

@@ -8,8 +8,9 @@ const compact = (value?: string | null) => (value ?? '').replace(/\s+/g, '').toU
  *
  * The code fills only what the text left empty. Where both state an account or a variable symbol and they
  * differ, neither is proposed: a printed account that differs from the one in the code is a known sign of a
- * tampered invoice, and the reviewer has to decide. A credit note takes nothing from a payment code, and the
- * amount of a code becomes the total only of a document that the text identifies as an invoice.
+ * tampered invoice, and the reviewer has to decide. A document that the text identifies as a credit note, or
+ * whose total is negative, takes nothing from a payment code. The amount of a code becomes the total only of a
+ * document that the text identifies as an invoice and that states no total of its own.
  * The draft stays a text PDF draft, so payment review remains required.
  */
 export function withPaymentQr(draft: ExpenseImportDraft, qr: PaymentQr | null): ExpenseImportDraft {
@@ -46,7 +47,8 @@ export function withPaymentQr(draft: ExpenseImportDraft, qr: PaymentQr | null): 
     // identified invoice the sign of the amount is unknown. A currency that the text names is never replaced.
     const printed = compact(draft.currency);
     if (draft.total == null) {
-      if (draft.document_type === 'invoice' && (!printed || printed === qr.currency)) {
+      // A total that the text states but could not settle stays for the reviewer; the code does not decide it.
+      if (draft.document_type === 'invoice' && !draft.total_unresolved && (!printed || printed === qr.currency)) {
         merged.total = qr.amount;
         merged.currency = qr.currency;
       }
