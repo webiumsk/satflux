@@ -735,6 +735,10 @@ class BusinessExpensePdfTextImportTest extends TestCase
             'a printed total disagrees with the amount due' => ["Invoice no.: INV-008\nCurrency: EUR\nTotal EUR 58.00\nAmount due 48.00 EUR", true],
             'two pages state different totals, so no payment summary is selected' => ["Invoice no.: INV-008\nIssue date: 2026-11-01\nTotal due: 48.00 EUR\n\f\nTotal due: 58.00 EUR", true],
             'a total row whose value is not an amount' => ["Invoice no.: INV-008\nTotal due: see the attached statement", true],
+            'a bare total row whose value is not an amount' => ["Invoice no.: INV-008\nTotal: n/a", true],
+            'a bare total row without a value' => ["Invoice no.: INV-008\nTotal:\nDue date: 2026-11-15", true],
+            'a qualified total row whose value is not an amount' => ["Invoice no.: INV-008\nTotal incl. VAT: n/a", true],
+            'a word that only starts like a total label' => ["Invoice no.: INV-008\nTotally synthetic: yes", false],
             'a bare total row beside an unreadable qualified one' => ["Invoice no.: INV-008\nTotal 48.00 EUR\nTotal incl. VAT: n/a", true],
             'the document type does not tell the sign' => ["Invoice no.: INV-008\nCredit note no.: CR-001\nDue date: 2026-11-15\nTotal due: 48.00 EUR", true],
         ];

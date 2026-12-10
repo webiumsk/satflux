@@ -45,7 +45,10 @@ annex instead of on the selected payment summary, because a dispute between
 pages empties that summary and left the draft unmarked. Any printed total row
 now sets it, readable or not: a total row that the reader cannot read is still
 a total that the text states. This is the stricter reading again and costs
-further totals from a code; the cost was not measured.
+further totals from a code; the cost was not measured. A fifth round adds the
+bare or qualified `Total` row with a colon, such as `Total: n/a`, which the
+amount matcher alone did not see. Total rows in wordings that the reader does
+not know still leave the draft unmarked.
 
 ## Standalone e-invoice XML for expenses - 2026-12-10
 

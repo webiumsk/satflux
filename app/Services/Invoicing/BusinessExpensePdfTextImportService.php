@@ -467,7 +467,9 @@ class BusinessExpensePdfTextImportService
     {
         return $this->values($text, self::PAYABLE_FIELD, includeEmpty: true) !== []
             || $this->values($text, self::GROSS_LABEL, lineOnly: true, includeEmpty: true) !== []
-            || $this->values($text, self::PRINTED_TOTAL_LABEL, lineOnly: true) !== [];
+            || $this->values($text, self::PRINTED_TOTAL_LABEL, lineOnly: true) !== []
+            // A colon marks a bare or qualified "Total" row as a field, also when its value is missing or not an amount.
+            || preg_match('/(?:^|\n|\t)\h*total(?:\h+[^\n\t\d:]{1,40}?)?\h*:/iu', $text) === 1;
     }
 
     private function hasUnreadableTotal(string $text): bool
