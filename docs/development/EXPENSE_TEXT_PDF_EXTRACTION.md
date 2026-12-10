@@ -172,6 +172,10 @@ EN 16931 syntaxes as the source `einvoice`.
 - Paths use only the prefixes that the reader registers. A document's own
   prefix declarations are not registered, so a document that binds `cbc` or
   `ram` to another namespace is read the same; this also holds for Factur-X.
+- Two limits that the user documentation states: the account name in the file
+  is not compared with the supplier (only a separate payee withholds the
+  account), and a credit note's total is negated, so one that already states a
+  negative total comes out positive. Both hold for Factur-X as well.
 - An XML file without the mandatory header fields, or an unknown one, stays what it was: no extraction is offered
   and the file can be kept as an attachment. Quota, routes and schema are
   unchanged, and the legacy direct import endpoint stays ISDOC-only.

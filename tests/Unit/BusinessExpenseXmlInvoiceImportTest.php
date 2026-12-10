@@ -149,6 +149,16 @@ class BusinessExpenseXmlInvoiceImportTest extends TestCase
     }
 
     #[Test]
+    public function the_account_name_in_the_file_is_not_compared_with_the_supplier(): void
+    {
+        // Only a separate payee withholds the account; the buyer confirms the recipient in payment review.
+        $means = str_replace('<cac:PayeeFinancialAccount>', '<cac:PayeeFinancialAccount><cbc:Name>Synthetic other holder</cbc:Name>', SyntheticUbl::means('30', SyntheticUbl::IBAN));
+        $draft = $this->ubl(['means' => $means]);
+        $this->assertSame(SyntheticUbl::IBAN, $draft['supplier_iban']);
+        $this->assertTrue($draft['payment_review_required']);
+    }
+
+    #[Test]
     public function a_zero_prepaid_amount_does_not_withhold_the_account(): void
     {
         $this->assertSame(SyntheticUbl::IBAN, $this->ubl(['total' => SyntheticUbl::total('120.00', '120.00', '0.00')])['supplier_iban']);
@@ -187,6 +197,8 @@ class BusinessExpenseXmlInvoiceImportTest extends TestCase
         }
         // A settled credit note keeps its amount.
         $this->assertSame(-120.0, $this->ubl(['total' => SyntheticUbl::total('120.00', '0.00', '120.00')], 'CreditNote')['total']);
+        // The source sign is negated, not forced: a negative original shows up as a positive expense to check.
+        $this->assertSame(120.0, $this->ubl(['total' => SyntheticUbl::total('-120.00', '-120.00')], 'CreditNote')['total']);
     }
 
     #[Test]
