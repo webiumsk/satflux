@@ -28,7 +28,9 @@ function grayscale(rgba: Uint8ClampedArray, pixels: number): Uint8ClampedArray {
 export async function scanPdfForPaymentQr(file: Blob, signal?: AbortSignal): Promise<PaymentQr | null> {
     if (!file.size || file.size > MAX_FILE_BYTES || signal?.aborted) return null;
     // One budget covers loading the readers, reading the file and drawing. Whoever waits is released when it
-    // ends or the scan is no longer wanted, even if a step never settles; the work behind it is stopped.
+    // ends or the scan is no longer wanted, even if a step never settles. Releasing the caller does not stop
+    // everything behind it: the PDF reader is aborted, a pending read of the file is not, and searching one drawn
+    // page for codes is synchronous, so the release waits until that search returns.
     const scan = new AbortController();
     const stop = () => scan.abort();
     signal?.addEventListener('abort', stop, { once: true });

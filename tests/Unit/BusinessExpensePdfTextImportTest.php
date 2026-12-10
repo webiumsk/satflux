@@ -733,6 +733,9 @@ class BusinessExpensePdfTextImportTest extends TestCase
             'no total is printed' => ["Invoice no.: INV-008\nDue date: 2026-11-15", false],
             'two payable amounts disagree' => ["Invoice no.: INV-008\nTotal due: 48.00 EUR\nAmount due: 58.00 EUR", true],
             'a printed total disagrees with the amount due' => ["Invoice no.: INV-008\nCurrency: EUR\nTotal EUR 58.00\nAmount due 48.00 EUR", true],
+            'two pages state different totals, so no payment summary is selected' => ["Invoice no.: INV-008\nIssue date: 2026-11-01\nTotal due: 48.00 EUR\n\f\nTotal due: 58.00 EUR", true],
+            'a total row whose value is not an amount' => ["Invoice no.: INV-008\nTotal due: see the attached statement", true],
+            'a bare total row beside an unreadable qualified one' => ["Invoice no.: INV-008\nTotal 48.00 EUR\nTotal incl. VAT: n/a", true],
             'the document type does not tell the sign' => ["Invoice no.: INV-008\nCredit note no.: CR-001\nDue date: 2026-11-15\nTotal due: 48.00 EUR", true],
         ];
     }
@@ -745,6 +748,10 @@ class BusinessExpensePdfTextImportTest extends TestCase
         $this->assertSame($unresolved, $draft['total_unresolved'] ?? false);
         if ($unresolved) {
             $this->assertArrayNotHasKey('total', $draft);
+        }
+        if (str_contains($text, "\f")) {
+            // The header page still identifies an invoice, so only the mark keeps a payment code from supplying the total.
+            $this->assertSame('invoice', $draft['document_type'] ?? null);
         }
     }
 

@@ -40,6 +40,13 @@ instead of refusing every code on such a document, which would also withhold
 account and symbol wherever the reader does not recognize the headers. How many
 of the local totals taken from a code the new mark removes was not measured.
 
+Fourth review round, same day. The mark is judged on every page that is not an
+annex instead of on the selected payment summary, because a dispute between
+pages empties that summary and left the draft unmarked. Any printed total row
+now sets it, readable or not: a total row that the reader cannot read is still
+a total that the text states. This is the stricter reading again and costs
+further totals from a code; the cost was not measured.
+
 ## Standalone e-invoice XML for expenses - 2026-12-10
 
 The owner approves reading standalone UBL and Cross Industry Invoice XML uploads

@@ -208,8 +208,13 @@ and added to its draft.
   but does not decode the code, and neither the drawing nor the decoded values
   are sent for the scan. The decoder is a lazily loaded chunk. One budget of 20
   seconds covers loading the readers, reading the file and drawing: when it ends
-  or the caller cancels, the caller gets no code at once, even if a step never
-  settles, and the work behind it is aborted.
+  or the caller cancels, the caller's result settles without a code, even if a
+  step never settles. That releases the caller; it does not stop all work behind
+  it. The PDF reader and its worker are aborted and no further page is drawn. A
+  pending `file.arrayBuffer()` read cannot be cancelled and is only ignored.
+  Searching one drawn page for codes is synchronous, so the timer and a
+  cancellation take effect only when that search returns, and the caller can
+  wait past the budget by the length of one page search.
 - The decoder reports one code per image and usually none when a page shows
   several, which is common (a payment code beside a link or a second standard).
   `decodeQrCodes` therefore blanks each found code and then searches overlapping
@@ -244,8 +249,9 @@ and added to its draft.
   read); such a draft takes neither amount nor currency from a code, so the
   amount is taken only where the text is known to name no currency or names the
   one of the code. In the same way the reader marks a draft without a total as
-  `total_unresolved` when the text states a readable amount that it withheld
-  (totals that disagree, or a type that does not tell the sign); such a draft
+  `total_unresolved` when any page that is not an annex prints a total row
+  (totals that disagree, also across pages whose payment summary was therefore
+  not selected, an unreadable value, or a type that does not tell the sign); such a draft
   takes no total from a code, so the amount stands in only for a total that the
   text is known not to state. The date of a code is not taken, see the measurement below. A different account or variable
   symbol in text and code clears that field of the draft and lists it in

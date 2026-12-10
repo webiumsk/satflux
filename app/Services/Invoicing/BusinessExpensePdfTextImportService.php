@@ -398,9 +398,10 @@ class BusinessExpensePdfTextImportService
         }
         if ($amount !== null) {
             $fields['total'] = (float) $amount;
-        } elseif (array_filter(array_map($this->amount(...), array_merge($payableValues, $grossValues, $printedValues)), is_string(...)) !== []) {
-            // The text states an amount that was withheld: totals that disagree, or one whose sign the document type
-            // does not tell. Only a draft without this mark is known to state no total.
+        } elseif ($this->statesTotal($text)) {
+            // The text states a total that was withheld: totals that disagree, also across pages whose payment
+            // summary was therefore not selected, an unreadable one, or one whose sign the document type does not
+            // tell. Only a draft without this mark is known to state no total.
             $fields['total_unresolved'] = true;
         }
         // A marked gross total identifies the invoice currency even when item prices show an exchange rate.
@@ -459,6 +460,14 @@ class BusinessExpensePdfTextImportService
     {
         return array_values(array_filter(explode("\f", $text), static fn (string $page): bool => trim($page) !== ''
             && ! preg_match('/^\s*(?:service\h+details?|annex|appendix|príloha|příloha)(?:\h+\d+)?\h*:?\h*(?=\n|$)/iu', $page)));
+    }
+
+    /** Whether any page that is not an annex prints a total row, whatever its value and whichever summary was selected. */
+    private function statesTotal(string $text): bool
+    {
+        return $this->values($text, self::PAYABLE_FIELD, includeEmpty: true) !== []
+            || $this->values($text, self::GROSS_LABEL, lineOnly: true, includeEmpty: true) !== []
+            || $this->values($text, self::PRINTED_TOTAL_LABEL, lineOnly: true) !== [];
     }
 
     private function hasUnreadableTotal(string $text): bool

@@ -762,6 +762,20 @@ describe("expense attachment page integration", () => {
         expect(wrapper!.text()).toContain(en.invoicing.expense_payment_qr_conflict_kept);
     });
 
+    it("does not take the amount of a code for a total that the pages of the text dispute", async () => {
+        consentChoice = true;
+        mocks.localDetect.mockResolvedValue({ has_isdoc: false, extraction_source: "pdf_text", quota });
+        mocks.localExtract.mockResolvedValue({ data: { source: "pdf_text", payment_review_required: true, document_type: "invoice",
+            external_number: "INV-008", issue_date: "2026-11-01", total_unresolved: true }, quota });
+        mocks.scanPaymentQr.mockResolvedValue({ format: "epc", iban: "SK6807200002891987426353", amount: 120.5, currency: "EUR",
+            variableSymbol: null, constantSymbol: null, specificSymbol: null, dueDate: null, beneficiaryName: "Synthetic supplier" });
+        render("new", true); await flushPromises(); await select();
+        wrapper!.findComponent(ExpenseIsdocExtractModal).vm.$emit("confirm"); await flushPromises();
+        const form = (wrapper!.vm as unknown as { form: { total: number; supplier_iban: string; payment_review_required: boolean } }).form;
+        expect(form).toMatchObject({ total: 0, supplier_iban: "SK6807200002891987426353", payment_review_required: true });
+        expect(wrapper!.text()).toContain(en.invoicing.expense_payment_qr_read);
+    });
+
     it("still treats a symbol as derived after the company of a new form changes, and clears it on a dispute", async () => {
         consentChoice = true;
         mocks.localDetect.mockResolvedValue({ has_isdoc: false, extraction_source: "pdf_text", quota });
