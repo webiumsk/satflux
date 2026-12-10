@@ -216,21 +216,35 @@ and added to its draft.
   standing orders, direct debits and several payments are refused, and a code
   with several accounts yields no account. EPC is read for `SCT` in EUR; the
   variable symbol is a plain number or the `/VS…/SS…/KS…` convention.
-- `choosePaymentQr` accepts several codes only when they state the same account,
-  amount and variable symbol, and uses the most detailed one. The first page
-  that shows a payment code decides.
+- `choosePaymentQr` accepts several codes only when every pair of them states
+  the same account, amount with currency and variable, constant and specific
+  symbol, and then uses the most detailed one. A value that a code leaves out
+  contradicts nothing. The codes of all three drawn pages decide together, so a
+  later page can contradict the first; pages after the third are not drawn.
 - `withPaymentQr` adds the code to a `pdf_text` draft only. It fills what the
-  text left empty: account, the three symbols and, without a total in the text,
-  amount and currency; it names the currency of a total that the code confirms.
-  The date of a code is not taken, see the measurement below. A different account or variable symbol in text and code clears that
-  field and sets `payment_qr_conflict`, which the form and the review dialog
-  show: a printed account that differs from the encoded one is a known sign of a
-  tampered invoice. A credit note takes nothing. The beneficiary name of the
-  code is not used and not compared with the supplier.
-- The draft stays `pdf_text`, so payment review is always required and the
-  expense detail keeps the saved supplier and account. `payment_qr` and
-  `payment_qr_conflict` exist in the browser only; values of these names in a
-  server answer are dropped.
+  text left empty: account and the three symbols. The amount of the code becomes
+  the total only when the text identifies an invoice, states no total and names
+  no other currency; the code also names the currency of a total that it
+  confirms. A currency that the text names is never replaced. The date of a code
+  is not taken, see the measurement below. A different account or variable
+  symbol in text and code clears that field of the draft and lists it in
+  `payment_qr_conflicts`: a printed account that differs from the encoded one is
+  a known sign of a tampered invoice. The beneficiary name of the code is not
+  used and not compared with the supplier.
+- The text reader now states `document_type` (`invoice` or `credit_note`) in its
+  draft when the headers are unambiguous, with or without a readable total. A
+  draft of a credit note, or one with a negative total, takes nothing from a
+  code. A draft of unknown type takes account and symbols but no amount, because
+  a missing total does not say which way the money goes.
+- The draft stays `pdf_text`, so payment review is always required. In the form
+  a disputed account is cleared when it was filled in automatically, and a
+  disputed symbol when it only followed the document number; a selected
+  contact's account, typed values and saved values stay. The expense detail
+  keeps the saved supplier, account and a disputed saved symbol. Where a
+  disputed field keeps an earlier value, the notice says so
+  (`expense_payment_qr_conflict_kept`). `payment_qr` and `payment_qr_conflicts`
+  exist in the browser only; values of these names in a server answer are
+  dropped.
 - Structured sources (ISDOC, Factur-X, e-invoice XML) are not scanned. A PDF
   without readable text is not scanned either: the scan follows a counted text
   extraction, and a draft made from a code alone would need a decision on the
@@ -255,6 +269,12 @@ both, and 21 text drafts without a supplier have a code that names one; using
 that name is left to the owner, because an estimated supplier must not bring an
 account with it. No local document carries QR Platba, which is verified on
 synthetic codes only.
+
+The review round of 2026-12-10 came after these measurements and they were not
+repeated: the amount is now taken only for an identified invoice without
+another currency, so the 4 totals above are an upper bound, and all three pages
+are always drawn, so a document of several pages waits longer than the 1.3
+seconds measured when the scan stopped at the first page with a code.
 
 **Supplier validation correction (2026-11-18).** The earlier nine-field probe accepted any company name found before the buyer heading. The postal window in the supplied invoice contains the buyer. The supplier and title checks below are historical presence checks. Comparing the actual parties reproduces the wrong attribution on PR456. A fresh draft now leaves both names empty for this invoice and retains the eight other fields.
 

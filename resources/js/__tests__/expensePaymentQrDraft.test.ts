@@ -10,7 +10,7 @@ const qr = (patch: Partial<PaymentQr> = {}): PaymentQr => ({
     constantSymbol: '0308', specificSymbol: '42', dueDate: '2026-12-31', beneficiaryName: 'Synthetic supplier', ...patch,
 });
 const text = (patch: Partial<ExpenseImportDraft> = {}): ExpenseImportDraft => ({
-    source: 'pdf_text', payment_review_required: true, external_number: 'INV-2026-7', issue_date: '2026-12-01', ...patch,
+    source: 'pdf_text', payment_review_required: true, document_type: 'invoice', external_number: 'INV-2026-7', issue_date: '2026-12-01', ...patch,
 });
 
 describe('payment QR code added to a text PDF draft', () => {
@@ -33,10 +33,15 @@ describe('payment QR code added to a text PDF draft', () => {
     });
 
     it.each([
-        ['account', { supplier_iban: OTHER_IBAN }, { supplier_iban: null }],
-        ['variable symbol', { variable_symbol: '2026000008' }, { variable_symbol: null }],
-    ])('proposes neither %s when the text and the code differ', (_name, printed, expected) => {
-        expect(withPaymentQr(text(printed), qr())).toMatchObject({ ...expected, payment_qr: 'bysquare', payment_qr_conflict: true });
+        ['account', { supplier_iban: OTHER_IBAN }, { supplier_iban: null, payment_qr_conflicts: ['supplier_iban'] }],
+        ['variable symbol', { variable_symbol: '2026000008' }, { variable_symbol: null, payment_qr_conflicts: ['variable_symbol'] }],
+    ])('proposes neither %s when the text and the code differ, and names the disputed field', (_name, printed, expected) => {
+        expect(withPaymentQr(text(printed), qr())).toMatchObject({ ...expected, payment_qr: 'bysquare' });
+    });
+
+    it('names both fields when the text and the code differ in both', () => {
+        expect(withPaymentQr(text({ supplier_iban: OTHER_IBAN, variable_symbol: '2026000008' }), qr()).payment_qr_conflicts)
+            .toEqual(['supplier_iban', 'variable_symbol']);
     });
 
     it('names the currency of a total the code confirms and leaves a different total alone', () => {
@@ -44,7 +49,24 @@ describe('payment QR code added to a text PDF draft', () => {
         const other = withPaymentQr(text({ total: 200 }), qr());
         expect(other.total).toBe(200);
         expect(other.currency).toBeUndefined();
-        expect(other.payment_qr_conflict).toBeUndefined();
+        expect(other.payment_qr_conflicts).toBeUndefined();
+    });
+
+    it('keeps a currency that the text names without a total', () => {
+        const merged = withPaymentQr(text({ currency: 'USD' }), qr());
+        expect(merged.currency).toBe('USD');
+        expect(merged.total).toBeUndefined();
+        expect(merged.supplier_iban).toBe(IBAN);
+        expect(withPaymentQr(text({ currency: 'eur' }), qr())).toMatchObject({ total: 120.5, currency: 'EUR' });
+    });
+
+    it('takes the amount as the total only of a document that the text identifies as an invoice', () => {
+        for (const document_type of [undefined, null]) {
+            const merged = withPaymentQr(text({ document_type }), qr());
+            expect(merged.total).toBeUndefined();
+            expect(merged.currency).toBeUndefined();
+            expect(merged).toMatchObject({ supplier_iban: IBAN, variable_symbol: '2026000007', payment_qr: 'bysquare' });
+        }
     });
 
     it('takes no amount from a code that states none', () => {
@@ -61,6 +83,7 @@ describe('payment QR code added to a text PDF draft', () => {
     it.each([
         ['no code was found', text(), null],
         ['the document is a credit note', text({ total: -120.5, currency: 'EUR' }), qr()],
+        ['the text identifies a credit note without a total', text({ document_type: 'credit_note' }), qr()],
         ['the draft is not a text PDF draft', text({ source: 'facturx' }), qr()],
     ])('changes nothing when %s', (_name, draft, code) => {
         expect(withPaymentQr(draft, code)).toBe(draft);

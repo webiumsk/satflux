@@ -815,6 +815,19 @@ class BusinessExpensePdfTextImportTest extends TestCase
     }
 
     #[Test]
+    #[DataProvider('documentHeaders')]
+    public function the_draft_names_the_document_type_only_when_the_headers_are_unambiguous(string $header, ?float $expected): void
+    {
+        $type = $expected === null ? null : ($expected < 0 ? 'credit_note' : 'invoice');
+        // The type does not depend on a readable total.
+        foreach (["\nTotal due: 12.50 EUR", ''] as $total) {
+            $draft = (new BusinessExpensePdfTextImportService)->extractFromText("{$header}\nDue date: 2026-11-15{$total}");
+            $this->assertSame($type, $draft['document_type'] ?? null);
+            $this->assertSame($type !== null, array_key_exists('document_type', $draft));
+        }
+    }
+
+    #[Test]
     public function already_negative_totals_keep_their_sign_despite_ambiguous_document_headers(): void
     {
         $draft = (new BusinessExpensePdfTextImportService)->extractFromText("Invoice no.: INV-001\nCredit note no.: CR-001\nTotal due: -12.50 EUR");

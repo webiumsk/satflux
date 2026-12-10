@@ -3672,6 +3672,7 @@
     "expense_einvoice_prefilled": "Los datos se han extraído del XML de factura electrónica (UBL o CII). Revíselos antes de guardar.",
     "expense_payment_qr_read": "También se ha leído el código QR de pago del documento. Revise los datos de pago antes de pagar.",
     "expense_payment_qr_conflict": "El código QR de pago indica una cuenta o un símbolo variable distintos de los del texto del documento, por lo que no se ha rellenado ninguno de los dos valores. Revise el documento antes de pagar.",
+    "expense_payment_qr_conflict_kept": "El código QR de pago indica una cuenta o un símbolo variable distintos de los del texto del documento, por lo que no se ha tomado ninguno de los dos valores del documento. El valor introducido anteriormente no cambia; revíselo antes de pagar.",
     "expense_attachment_choose": "Elegir archivo",
     "expense_attachment_remove": "Quitar",
     "expense_attachment_add_more": "Añadir otro archivo",

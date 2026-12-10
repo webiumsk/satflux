@@ -1,5 +1,5 @@
 import { choosePaymentQr, decodeQrCodes, type QrDecoder } from './paymentQrDecode';
-import { parsePaymentQr, type PaymentQr } from './paymentQrPayload';
+import type { PaymentQr } from './paymentQrPayload';
 
 /**
  * Finds the payment QR code printed on a PDF: the pages are drawn in this browser and the drawing is searched
@@ -37,6 +37,8 @@ export async function scanPdfForPaymentQr(file: Blob, signal?: AbortSignal): Pro
         return await readIsolatedPdf(new Uint8Array(bytes), async task => {
             const pdf = await task.promise;
             if (!Number.isInteger(pdf.numPages) || pdf.numPages < 1) return null;
+            // The codes of all drawn pages decide together, so a later page can contradict the first.
+            const texts: string[] = [];
             for (let number = 1; number <= Math.min(pdf.numPages, MAX_PAGES); number++) {
                 if (task.destroyed || signal?.aborted) return null;
                 const page = await pdf.getPage(number);
@@ -47,19 +49,16 @@ export async function scanPdfForPaymentQr(file: Blob, signal?: AbortSignal): Pro
                 const canvas = document.createElement('canvas');
                 const width = canvas.width = Math.max(1, Math.floor(viewport.width));
                 const height = canvas.height = Math.max(1, Math.floor(viewport.height));
-                let texts: string[] = [];
                 try {
                     await page.render({ canvas, viewport }).promise;
                     const drawn = canvas.getContext('2d')?.getImageData(0, 0, width, height);
-                    if (drawn) texts = decodeQrCodes(decoder, grayscale(drawn.data, width * height), width, height);
+                    if (drawn) texts.push(...decodeQrCodes(decoder, grayscale(drawn.data, width * height), width, height));
                 } finally {
                     canvas.width = canvas.height = 0;
                     page.cleanup();
                 }
-                // The first page that shows a payment code decides.
-                if (texts.some(text => parsePaymentQr(text) !== null)) return choosePaymentQr(texts);
             }
-            return null;
+            return choosePaymentQr(texts);
         }, signal, SCAN_BUDGET_MS);
     } catch {
         return null;

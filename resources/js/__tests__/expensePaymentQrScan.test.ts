@@ -12,7 +12,7 @@ const decoder = ((zxing as { default?: unknown }).default ?? zxing) as unknown a
 const IBAN = 'SK6807200002891987426353';
 const OTHER_IBAN = 'SK3112000000198742637541';
 const bySquare = (iban = IBAN, amount = '120.50') => encodePayBySquare({ iban, amount, currency: 'EUR', variableSymbol: '2026000007', beneficiaryName: 'Synthetic supplier' });
-const epc = (iban = IBAN, amount = '120.50') => ['BCD', '002', '1', 'SCT', '', 'Synthetic supplier', iban, `EUR${amount}`, '', '', '', ''].join('\n');
+const epc = (iban = IBAN, amount = '120.50', reference = '') => ['BCD', '002', '1', 'SCT', '', 'Synthetic supplier', iban, amount && `EUR${amount}`, '', reference, '', ''].join('\n');
 
 /** A white page of A4 proportions with the given QR codes drawn on it, as grayscale and as the RGBA a canvas returns. */
 function page(texts: string[], scale = 3) {
@@ -44,6 +44,21 @@ describe('payment QR codes on a drawn page', () => {
 
     it('finds nothing on a blank page', () => {
         expect(decodeQrCodes(decoder, new Uint8ClampedArray(200 * 200).fill(255), 200, 200)).toEqual([]);
+    });
+
+    it('compares every pair, so a code that leaves a value out does not hide two others that differ', () => {
+        const open = epc(IBAN, '');
+        expect(choosePaymentQr([open, epc(IBAN, '120.50', '2026000007')])).toMatchObject({ iban: IBAN, amount: 120.5, variableSymbol: '2026000007' });
+        expect(choosePaymentQr([open, epc(), epc(IBAN, '99.00')])).toBeNull();
+        expect(choosePaymentQr([open, epc(IBAN, '120.50', '2026000007'), epc(IBAN, '120.50', '2026000008')])).toBeNull();
+    });
+
+    it.each([
+        ['constant', '/VS2026000007/KS0308', '/VS2026000007/KS0558'],
+        ['specific', '/VS2026000007/SS42', '/VS2026000007/SS43'],
+    ])('reads nothing when two codes state different %s symbols', (_name, left, right) => {
+        expect(choosePaymentQr([epc(IBAN, '120.50', left), epc(IBAN, '120.50', right)])).toBeNull();
+        expect(choosePaymentQr([epc(IBAN, '120.50', left), epc()])).toMatchObject({ variableSymbol: '2026000007' });
     });
 
     it('uses the more detailed of two codes that state the same payment', () => {
@@ -99,11 +114,13 @@ describe('payment QR scan of a PDF', () => {
         expect(reader.readIsolatedPdf.mock.calls[0][3]).toBe(20_000);
     });
 
-    it('stops at the first page that shows a payment code', async () => {
-        drawings = [page(['https://example.test']), page([epc()]), page([bySquare(OTHER_IBAN)])];
+    it('reads a code from a later page, and nothing when a later page contradicts an earlier one', async () => {
+        drawings = [page(['https://example.test']), page([epc()]), page([bySquare()])];
         pdf.numPages = 3;
-        await expect(scanPdfForPaymentQr(file())).resolves.toMatchObject({ format: 'epc', iban: IBAN });
-        expect(pdf.getPage.mock.calls.map(call => call[0])).toEqual([1, 2]);
+        await expect(scanPdfForPaymentQr(file())).resolves.toMatchObject({ iban: IBAN, variableSymbol: '2026000007' });
+        expect(pdf.getPage.mock.calls.map(call => call[0])).toEqual([1, 2, 3]);
+        drawings = [page([epc()]), page(['https://example.test']), page([bySquare(OTHER_IBAN)])];
+        await expect(scanPdfForPaymentQr(file())).resolves.toBeNull();
     });
 
     it('reads at most the first three pages', async () => {

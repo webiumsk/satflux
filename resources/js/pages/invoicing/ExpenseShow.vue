@@ -459,7 +459,7 @@ const processingExtraction = ref(false);
 const textPdfReviewValues = ref<ReturnType<typeof draftToPayload> | null>(null);
 const previousReviewCurrency = ref('');
 const textPdfReviewTitleInferred = ref(false);
-const textPdfReviewPaymentQr = ref<'read' | 'conflict' | null>(null);
+const textPdfReviewPaymentQr = ref<'read' | 'conflict' | 'conflict_kept' | null>(null);
 const { companyNames, summaryLoaded } = useInvoicingCompanySummary();
 let textPdfReviewRevision = 0;
 let resolvePendingTextPdfReview: ((currency: string | null) => void) | null = null;
@@ -480,7 +480,7 @@ function invalidateTextPdfReview() {
   resolveTextPdfReview(null);
 }
 function reviewTextPdfValues(values: ReturnType<typeof draftToPayload>, currentCurrency: string, titleInferred = false,
-  paymentQr: 'read' | 'conflict' | null = null): Promise<string | null> {
+  paymentQr: 'read' | 'conflict' | 'conflict_kept' | null = null): Promise<string | null> {
   resolveTextPdfReview(null);
   previousReviewCurrency.value = currentCurrency;
   textPdfReviewTitleInferred.value = titleInferred;
@@ -1132,7 +1132,9 @@ async function onConfirmExtract() {
       // The saved supplier is kept here. The estimated supplier name is only proposed as the title.
       const approvedCurrency = await reviewTextPdfValues(approvedPayload, reviewBaseline.currency,
         Boolean(draft.supplier_inferred && draft.title && approvedPayload.title === draft.title),
-        draft.payment_qr ? (draft.payment_qr_conflict ? 'conflict' : 'read') : null);
+        // A saved account or symbol stays when the text and the code dispute it, and the notice says so.
+        !draft.payment_qr ? null : !draft.payment_qr_conflicts?.length ? 'read'
+          : draft.payment_qr_conflicts.some(field => approvedPayload![field]?.trim()) ? 'conflict_kept' : 'conflict');
       if (!stillCurrent() || reviewRevision !== textPdfReviewRevision) return;
       if (approvedCurrency === null) {
         await uploadAttachmentOnly();

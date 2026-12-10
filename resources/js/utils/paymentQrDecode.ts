@@ -68,17 +68,20 @@ export function decodeQrCodes(decoder: QrDecoder, luminance: Uint8ClampedArray, 
 
 /**
  * The one payment the codes of a document state. Suppliers often print the same payment in two standards; such
- * codes agree and the more detailed one is used. Codes that name different accounts or amounts state no single
- * payment, and nothing is read.
+ * codes agree and the most detailed one is used. Codes that state different accounts, amounts or symbols state
+ * no single payment, and nothing is read. A value that a code leaves out contradicts nothing.
  */
 export function choosePaymentQr(texts: readonly string[]): PaymentQr | null {
     const payments = texts.map(parsePaymentQr).filter((payment): payment is PaymentQr => payment !== null);
     if (!payments.length) return null;
-    const detail = (payment: PaymentQr) => [payment.iban, payment.amount, payment.variableSymbol, payment.dueDate, payment.beneficiaryName]
-        .filter(value => value !== null).length;
-    const best = payments.reduce((chosen, payment) => detail(payment) > detail(chosen) ? payment : chosen);
-    const agrees = (payment: PaymentQr) => payment.iban === best.iban
-        && (payment.amount === null || best.amount === null || (payment.amount === best.amount && payment.currency === best.currency))
-        && (payment.variableSymbol === null || best.variableSymbol === null || payment.variableSymbol === best.variableSymbol);
-    return payments.every(agrees) ? best : null;
+    const same = (left: string | number | null, right: string | number | null) => left === null || right === null || left === right;
+    const agree = (left: PaymentQr, right: PaymentQr) => left.iban === right.iban
+        && same(left.amount, right.amount) && (left.amount === null || right.amount === null || left.currency === right.currency)
+        && same(left.variableSymbol, right.variableSymbol) && same(left.constantSymbol, right.constantSymbol)
+        && same(left.specificSymbol, right.specificSymbol);
+    // Every pair is compared, so a code that leaves a value out cannot hide two others that differ in it.
+    if (!payments.every((left, index) => payments.slice(index + 1).every(right => agree(left, right)))) return null;
+    const detail = (payment: PaymentQr) => [payment.iban, payment.amount, payment.variableSymbol, payment.constantSymbol,
+        payment.specificSymbol, payment.dueDate, payment.beneficiaryName].filter(value => value !== null).length;
+    return payments.reduce((chosen, payment) => detail(payment) > detail(chosen) ? payment : chosen);
 }

@@ -40,7 +40,7 @@
     >
       {{ importNotice }}
       <span v-if="supplierEstimateShown">{{ t('invoicing.expense_pdf_text_supplier_inferred') }}</span>
-      <span v-if="paymentQrNotice">{{ t(paymentQrNotice === 'conflict' ? 'invoicing.expense_payment_qr_conflict' : 'invoicing.expense_payment_qr_read') }}</span>
+      <span v-if="paymentQrNotice">{{ t(`invoicing.expense_payment_qr_${paymentQrNotice}`) }}</span>
     </div>
 
     <ExpenseDuplicateWarning
@@ -389,7 +389,7 @@ const sameText = (left: string, right: string) => left.trim().toLocaleLowerCase(
 const supplierEstimateShown = computed(() => Boolean(importNotice.value && estimatedSupplierName.value)
   && [form.value.supplier_name, form.value.title].some(value => sameText(value, estimatedSupplierName.value)));
 // What the payment QR code of the last extracted text PDF contributed.
-const paymentQrNotice = ref<'' | 'read' | 'conflict'>('');
+const paymentQrNotice = ref<'' | 'read' | 'conflict' | 'conflict_kept'>('');
 const createdLocalExpenseId = ref<string | null>(null);
 const variableSymbolFollowsNumber = ref(true);
 const deliveryDateFollowsIssueDate = ref(true);
@@ -467,6 +467,7 @@ function applyImportDraft(extracted: ExpenseImportDraft) {
   form.value.payment_review_required ||= draft.source === 'pdf_text' || draft.payment_review_required !== false
     || (draft.variable_symbol == null && Boolean(form.value.variable_symbol.trim()));
   const contact = selectedContact.value;
+  const qrConflicts = draft.payment_qr_conflicts ?? [];
   const sameName = (left: string, right: string) => left.trim().toLocaleLowerCase() === right.trim().toLocaleLowerCase();
   const sameSupplier = (name: string) => sameName(extractedSupplier!.name, name);
   const partialTextDraft = draft.source === 'pdf_text';
@@ -488,7 +489,8 @@ function applyImportDraft(extracted: ExpenseImportDraft) {
     else if (extractedSupplier.iban && (!retainedSupplierName || sameSupplier(retainedSupplierName))) {
       form.value.supplier_iban = extractedSupplier.iban;
     } else if (canReplaceAutomaticSupplier && (!sameName(previousSupplierName, retainedSupplierName)
-      || (extractedSupplier.iban && !extractedSupplier.name))) form.value.supplier_iban = '';
+      // An account that the text and the payment code dispute does not stay filled in automatically.
+      || (extractedSupplier.iban && !extractedSupplier.name) || qrConflicts.includes('supplier_iban'))) form.value.supplier_iban = '';
   }
   if (!contact && !supplierNameManuallyEdited.value && !supplierIbanManuallyEdited.value
     && (!partialTextDraft || canReplaceAutomaticSupplier)) {
@@ -497,7 +499,11 @@ function applyImportDraft(extracted: ExpenseImportDraft) {
   if (draft.internal_note?.trim() && !form.value.internal_note.includes(draft.internal_note.trim())) {
     form.value.internal_note = [form.value.internal_note.trim(), draft.internal_note.trim()].filter(Boolean).join('\n\n');
   }
-  form.value.variable_symbol = draft.variable_symbol ?? form.value.variable_symbol;
+  // A symbol that the text and the payment code dispute does not stay derived from the document number either.
+  // A symbol that was typed, imported earlier or saved is kept.
+  const derivedSymbol = (isNew.value || duplicateEditActive.value) && variableSymbolFollowsNumber.value;
+  form.value.variable_symbol = qrConflicts.includes('variable_symbol') && derivedSymbol
+    ? '' : draft.variable_symbol ?? form.value.variable_symbol;
   variableSymbolFollowsNumber.value = false;
   if (draft.title) form.value.title = draft.title;
   if (draft.external_number) {
@@ -530,7 +536,9 @@ function applyImportDraft(extracted: ExpenseImportDraft) {
   importNotice.value = t(partialTextDraft ? 'invoicing.expense_pdf_text_prefilled'
     : draft.source === 'facturx' ? 'invoicing.expense_facturx_prefilled'
       : draft.source === 'einvoice' ? 'invoicing.expense_einvoice_prefilled' : 'invoicing.expense_import_prefilled');
-  paymentQrNotice.value = draft.payment_qr ? (draft.payment_qr_conflict ? 'conflict' : 'read') : '';
+  // A disputed field can still hold a value that was there before: a selected contact's account, a typed value.
+  const keptDisputed = qrConflicts.some(field => form.value[field].trim());
+  paymentQrNotice.value = draft.payment_qr ? (qrConflicts.length ? (keptDisputed ? 'conflict_kept' : 'conflict') : 'read') : '';
   // A later draft without a supplier leaves the estimate in place. A labelled supplier replaces or confirms it.
   if (extractedSupplier.name) estimatedSupplierName.value = draft.supplier_inferred ? extractedSupplier.name : '';
 }

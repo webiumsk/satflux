@@ -412,6 +412,11 @@ class BusinessExpensePdfTextImportService
         if (! array_intersect_key($fields, array_flip(['external_number', 'issue_date', 'delivery_date', 'due_date', 'total', 'payment_review_required']))) {
             return [];
         }
+        // Whether the document asks for a payment or returns one. Left out when the text does not tell.
+        $type = $this->documentType($summary['fields']);
+        if ($type !== null) {
+            $fields['document_type'] = $type;
+        }
         $header = $this->supplierHeader($invoicePage ?? '');
         $sellers = $this->partyNames($invoicePage ?? '', self::SELLER_LABELS);
         $supplier = $this->unique($sellers, fn (string $value) => $this->supplierName($value));

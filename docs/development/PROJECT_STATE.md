@@ -10,7 +10,13 @@ symbol in text and code leaves the field empty with a warning, and payment
 review stays required. In headless Chrome the scan reads 88 of 92 local PDFs
 that carry a code; it adds a field to 18 of the 70 text drafts among them and
 never contradicts the text. QR Platba is verified on synthetic codes only.
-Nothing is merged or deployed. See
+A review round the same day tightened the rules: the codes of all three pages
+must agree, also in the constant and specific symbol; the amount of a code
+becomes the total only of a document that the text identifies as an invoice
+(the text reader now states `document_type`) and never replaces a currency that
+the text names; a disputed account or symbol filled in automatically is cleared
+in the form, and the notice says when an earlier value stays. The measurements
+were not repeated after this round. Nothing is merged or deployed. See
 [the extraction notes](EXPENSE_TEXT_PDF_EXTRACTION.md).
 
 ## Standalone e-invoice XML for expenses - 2026-12-10

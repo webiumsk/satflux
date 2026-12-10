@@ -34,8 +34,10 @@ export type ExpenseImportDraft = {
   payment_review_required?: boolean | null;
   /** Set in this browser only: the payment QR code of a text PDF was read into the draft. */
   payment_qr?: 'bysquare' | 'epc' | 'spayd';
-  /** The text and the payment QR code state different payment details; those fields are left empty. */
-  payment_qr_conflict?: boolean;
+  /** The text and the payment QR code state different values of these fields; neither value is proposed. */
+  payment_qr_conflicts?: ('supplier_iban' | 'variable_symbol')[];
+  /** What a text PDF says it is. Left out when the text does not tell an invoice from a credit note. */
+  document_type?: 'invoice' | 'credit_note' | null;
   internal_note?: string | null;
   title?: string | null;
   external_number?: string | null;
@@ -379,7 +381,7 @@ export function useExpenseIsdocAttachment(companyId: Ref<string>, expenseId?: Re
       if (draft.source === 'pdf_text') {
         // Only this browser knows these two; the payment code is read here, from the file the user selected.
         delete draft.payment_qr;
-        delete draft.payment_qr_conflict;
+        delete draft.payment_qr_conflicts;
         paymentQrScan?.abort();
         const scan = paymentQrScan = new AbortController();
         draft = withPaymentQr(draft, await scanPdfForPaymentQr(entry.file, scan.signal));

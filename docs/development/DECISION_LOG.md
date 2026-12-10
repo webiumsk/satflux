@@ -12,6 +12,18 @@ the extraction allowance is unchanged. A draft from a code alone, for an
 image-only scan or a photo, waits for an owner decision on the allowance. No
 route, schema or quota change is made.
 
+Review round, same day. Where the review left a choice, the stricter reading is
+taken: the text currency stays authoritative and a code in another currency
+brings no amount; all drawn pages are compared instead of documenting that
+later pages are unchecked; constant and specific symbols are compared instead
+of qualifying the documentation. The text reader's answer gains the optional
+`document_type`, so that a credit note without a readable total takes nothing
+from a code and an unidentified document takes no amount. On the expense detail
+a saved variable symbol that text and code dispute is kept, like the saved
+supplier and account, and the preview says so: a saved value is not known to be
+derived, and clearing it needs a deliberate edit. In the create/edit form only a
+symbol that still follows the document number is cleared.
+
 ## Standalone e-invoice XML for expenses - 2026-12-10
 
 The owner approves reading standalone UBL and Cross Industry Invoice XML uploads
