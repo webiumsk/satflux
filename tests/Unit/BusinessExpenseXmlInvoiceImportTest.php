@@ -75,6 +75,11 @@ class BusinessExpenseXmlInvoiceImportTest extends TestCase
         $draft = $this->read(SyntheticUbl::xml([], 'Invoice', 'b,a'));
         $this->assertSame('UBL-2026-0007', $draft['external_number']);
         $this->assertSame(SyntheticUbl::IBAN, $draft['supplier_iban']);
+        // A document may give the prefixes of the paths to the other namespace.
+        $this->assertSame($this->ubl(), $this->read(SyntheticUbl::xml([], 'Invoice', 'cac,cbc')));
+        $swapped = strtr(SyntheticFacturX::xml(), ['xmlns:ram=' => 'xmlns:udt=', 'xmlns:udt=' => 'xmlns:ram=', 'ram:' => 'udt:', 'udt:' => 'ram:']);
+        $this->assertSame($this->read(SyntheticFacturX::xml()), $this->read($swapped));
+        $this->assertSame('FX-2026-0042', $this->read($swapped)['external_number']);
     }
 
     #[Test]
@@ -114,6 +119,8 @@ class BusinessExpenseXmlInvoiceImportTest extends TestCase
         $this->assertSame('2026-11-20', $this->ubl(['due' => '', 'means' => $means])['due_date']);
         $this->assertSame('2026-11-17', $this->ubl(['means' => $means])['due_date']);
         $this->assertNull($this->ubl(['due' => ''])['due_date']);
+        // One date among several payment means does not say when the document is due.
+        $this->assertNull($this->ubl(['due' => '', 'means' => $means.SyntheticUbl::means('30', SyntheticUbl::IBAN)])['due_date']);
     }
 
     /** @return array<string, array{array<string, string>}> */

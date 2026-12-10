@@ -44,7 +44,8 @@ final class ExpenseInvoiceXml
         if ($element === null || $element->localName !== $root || $element->namespaceURI !== $namespace) {
             return null;
         }
-        $xpath = new DOMXPath($document);
+        // Only the prefixes given here name the paths; the document's own would replace them otherwise.
+        $xpath = new DOMXPath($document, false);
         foreach ($namespaces as $prefix => $uri) {
             $xpath->registerNamespace($prefix, $uri);
         }

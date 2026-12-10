@@ -57,6 +57,7 @@ class BusinessExpenseXmlInvoiceImportService
         $total = 'cac:LegalMonetaryTotal/';
         $supplier = 'cac:AccountingSupplierParty/cac:Party/';
         $reference = $one('cac:PaymentMeans/cbc:PaymentID');
+        $means = ExpenseInvoiceXml::count($xpath, '/*/cac:PaymentMeans');
 
         return [
             'credit' => $creditNote ? true : $this->invoiceIsCredit($xpath),
@@ -71,9 +72,9 @@ class BusinessExpenseXmlInvoiceImportService
             // The tax point is the date that ISDOC supplies; a service billed for a period is delivered at its end.
             'delivery_date' => $this->date($one('cbc:TaxPointDate')) ?? $this->date($one('cac:Delivery/cbc:ActualDeliveryDate'))
                 ?? $this->date($one('cac:InvoicePeriod/cbc:EndDate')),
-            // A credit note has no due date of its own.
-            'due_date' => $this->date($one('cbc:DueDate')) ?? $this->date($one('cac:PaymentMeans/cbc:PaymentDueDate')),
-            'means' => ExpenseInvoiceXml::count($xpath, '/*/cac:PaymentMeans'),
+            // A credit note has no due date of its own; its only payment means may carry one.
+            'due_date' => $this->date($one('cbc:DueDate')) ?? ($means === 1 ? $this->date($one('cac:PaymentMeans/cbc:PaymentDueDate')) : null),
+            'means' => $means,
             'means_code' => $one('cac:PaymentMeans/cbc:PaymentMeansCode'),
             // Slovak Peppol documents write the variable symbol as /VS followed by its digits.
             'reference' => $reference !== null && preg_match('/^\/VS([0-9]{1,10})$/D', $reference, $symbol) ? $symbol[1] : $reference,

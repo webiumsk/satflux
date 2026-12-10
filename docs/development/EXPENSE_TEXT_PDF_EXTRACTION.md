@@ -163,13 +163,16 @@ EN 16931 syntaxes as the source `einvoice`.
   is an invoice, a present code must be a known one; the supplier is the
   registration name, else the party name; the delivery date is the tax point
   date, else the actual delivery date, else the end of the invoice period; the
-  due date falls back to the only payment means; an amount stated in another
+  due date falls back to the payment means only when there is exactly one; an amount stated in another
   currency than the document's is not read; a `/VS` prefix of the payment
   reference is dropped. Paths start at the root, so lines and the buyer are never read.
 - Payment review is always required, as with Factur-X; the browser enforces it
   again. A file with a document type declaration is refused, nothing is fetched,
   and a file over the 10 MiB upload limit is not parsed.
-- An incomplete or unknown XML file stays what it was: no extraction is offered
+- Paths use only the prefixes that the reader registers. A document's own
+  prefix declarations are not registered, so a document that binds `cbc` or
+  `ram` to another namespace is read the same; this also holds for Factur-X.
+- An XML file without the mandatory header fields, or an unknown one, stays what it was: no extraction is offered
   and the file can be kept as an attachment. Quota, routes and schema are
   unchanged, and the legacy direct import endpoint stays ISDOC-only.
 

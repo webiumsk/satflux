@@ -46,7 +46,7 @@ final class SyntheticUbl
         if ($prefixes !== 'cbc,cac') {
             // The same document under other prefixes: namespaces, not prefixes, name the elements.
             [$basic, $aggregate] = explode(',', $prefixes);
-            $xml = str_replace(['xmlns:cbc=', 'xmlns:cac=', 'cbc:', 'cac:'], ["xmlns:{$basic}=", "xmlns:{$aggregate}=", $basic.':', $aggregate.':'], $xml);
+            $xml = strtr($xml, ['xmlns:cbc=' => "xmlns:{$basic}=", 'xmlns:cac=' => "xmlns:{$aggregate}=", 'cbc:' => $basic.':', 'cac:' => $aggregate.':']);
         }
 
         return '<?xml version="1.0" encoding="UTF-8"?>'.$xml;
