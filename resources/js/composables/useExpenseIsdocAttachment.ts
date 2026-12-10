@@ -17,8 +17,11 @@ import { saveManualExpenseAttachmentArchive } from '../evolu/manualExpenseAttach
 import { EXPENSE_ORIGINAL_MAX_BYTES } from '../evolu/expenseOriginalReference';
 import { companyShareRoutingKey } from '../evolu/companyShareRegistry';
 
-/** facturx: the Cross Industry Invoice XML attached to a Factur-X / ZUGFeRD PDF. */
-export type ExpenseExtractionSource = 'isdoc' | 'facturx' | 'pdf_text';
+/**
+ * facturx: the Cross Industry Invoice XML attached to a Factur-X / ZUGFeRD PDF.
+ * einvoice: a standalone e-invoice XML file in UBL or Cross Industry Invoice syntax.
+ */
+export type ExpenseExtractionSource = 'isdoc' | 'facturx' | 'einvoice' | 'pdf_text';
 
 export type ExpenseImportDraft = {
   source?: ExpenseExtractionSource;
@@ -40,7 +43,7 @@ export type ExpenseImportDraft = {
   currency?: string;
 };
 
-export type ExpenseFileDetectionStatus = 'pending' | 'skipped' | 'checking' | 'found' | 'facturx_found' | 'text_found' | 'absent' | 'error';
+export type ExpenseFileDetectionStatus = 'pending' | 'skipped' | 'checking' | 'found' | 'facturx_found' | 'einvoice_found' | 'text_found' | 'absent' | 'error';
 
 export type PendingExpenseFile = {
   id: string;
@@ -238,10 +241,11 @@ export function useExpenseIsdocAttachment(companyId: Ref<string>, expenseId?: Re
       // Old servers expose only has_isdoc. New source metadata must agree with that literal claim.
       const source = detected.extraction_source === undefined ? (hasIsdoc ? 'isdoc' : null) : detected.extraction_source;
       if (!((source === 'isdoc' && hasIsdoc) || (source === null && !hasIsdoc)
-        || ((source === 'pdf_text' || source === 'facturx') && !hasIsdoc && previewKindForFile(entry.file) === 'pdf'))) throw new Error('detect_failed');
+        || ((source === 'pdf_text' || source === 'facturx') && !hasIsdoc && previewKindForFile(entry.file) === 'pdf')
+        || (source === 'einvoice' && !hasIsdoc && entry.file.name.toLowerCase().endsWith('.xml')))) throw new Error('detect_failed');
       quota.value = (detected.quota as typeof quota.value) ?? quota.value;
       updatePendingEntry(id, { hasIsdoc, extractionSource: source,
-        detectionStatus: source === 'isdoc' ? 'found' : source === 'facturx' ? 'facturx_found' : source === 'pdf_text' ? 'text_found' : 'absent' });
+        detectionStatus: source === 'isdoc' ? 'found' : source === 'facturx' ? 'facturx_found' : source === 'einvoice' ? 'einvoice_found' : source === 'pdf_text' ? 'text_found' : 'absent' });
       if (source !== null && !extractionQueue.value.includes(id)) extractionQueue.value.push(id);
     } catch (e: unknown) {
       if (!isCurrent(captured, id)) return;
@@ -360,8 +364,8 @@ export function useExpenseIsdocAttachment(companyId: Ref<string>, expenseId?: Re
         : await invoicingApi.expenses.extract<ExpenseImportDraft>(captured.company, fd);
       if (!isCurrent(captured, entry.id)) return null;
       if (res.data.source !== undefined && res.data.source !== entry.extractionSource) throw new Error(t('invoicing.expense_attachment_detect_failed'));
-      // Neither source authorizes a payment on its own, whatever the answer claims.
-      const draft = entry.extractionSource === 'pdf_text' || entry.extractionSource === 'facturx'
+      // None of these sources authorizes a payment on its own, whatever the answer claims.
+      const draft = entry.extractionSource === 'pdf_text' || entry.extractionSource === 'facturx' || entry.extractionSource === 'einvoice'
         ? { ...res.data, source: entry.extractionSource, payment_review_required: true } : res.data;
       quota.value = (res.quota as typeof quota.value) ?? quota.value;
       showExtractModal.value = false;

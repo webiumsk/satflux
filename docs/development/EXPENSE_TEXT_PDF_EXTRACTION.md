@@ -144,6 +144,53 @@ Of the 57 local PDFs with attachments, 49 are read by the library as before, 4 a
 newly read through the fallback, 2 are Factur-X and 2 have untyped attachments.
 The legacy direct import endpoint does not use the fallback.
 
+### Standalone e-invoice XML (UBL and Cross Industry Invoice) - 2026-12-10
+
+A standalone `.xml` upload was read as ISDOC only, so a Peppol or XRechnung file
+offered nothing. `BusinessExpenseXmlInvoiceImportService` now reads the two
+EN 16931 syntaxes as the source `einvoice`.
+
+- The rules that turn an invoice header into a draft moved out of the Factur-X
+  reader into `App\Support\Invoicing\ExpenseInvoiceXml`: document type, mandatory
+  fields, total, credit-note sign, variable symbol and the conditions for the
+  account. A syntax contributes only the places of its values. The Factur-X
+  reader keeps its behaviour and its tests; UBL is a second table of places, and
+  a standalone Cross Industry Invoice reuses the Factur-X one.
+- The root element and its namespace decide the reader before ISDOC is tried, so
+  detection and extraction name the same source and an ISDOC file never reaches
+  the e-invoice reader. Only the `.xml` extension is read this way.
+- UBL specifics: `Invoice` and `CreditNote` roots; an invoice without a type code
+  is an invoice, a present code must be a known one; the supplier is the
+  registration name, else the party name; the delivery date is the tax point
+  date, else the actual delivery date, else the end of the invoice period; the
+  due date falls back to the payment means only when there is exactly one; an amount stated in another
+  currency than the document's is not read; a `/VS` prefix of the payment
+  reference is dropped. Paths start at the root, so lines and the buyer are never read.
+- Payment review is always required, as with Factur-X; the browser enforces it
+  again. A file with a document type declaration is refused, nothing is fetched,
+  and a file over the 10 MiB upload limit is not parsed.
+- Paths use only the prefixes that the reader registers. A document's own
+  prefix declarations are not registered, so a document that binds `cbc` or
+  `ram` to another namespace is read the same; this also holds for Factur-X.
+- Two limits that the user documentation states: the account name in the file
+  is not compared with the supplier (a separate payee withholds the account, a
+  differing account name does not; the other conditions - not a credit note, a
+  single bank transfer, nothing prepaid - are unchanged), and a credit note's
+  total is negated, so one that already states a negative total comes out
+  positive. Both hold for Factur-X as well.
+- An XML file without the mandatory header fields, or an unknown one, stays what it was: no extraction is offered
+  and the file can be kept as an attachment. Quota, routes and schema are
+  unchanged, and the legacy direct import endpoint stays ISDOC-only.
+
+The inbound Peppol path keeps its own `UblExpenseDraftParser`, which trusts the
+delivery channel and is not used for uploads. UBL or CII attached to a PDF other
+than Factur-X / ZUGFeRD, and payment QR codes, are not part of this change.
+
+Of 14 local XML files, 2 are UBL invoices and both are read with every header
+field; one of them also yields the account and the variable symbol. None is a
+Cross Industry Invoice, so that syntax is verified as a standalone file on
+synthetic documents only. The other 12 files are not invoices and stay unread.
+
 **Supplier validation correction (2026-11-18).** The earlier nine-field probe accepted any company name found before the buyer heading. The postal window in the supplied invoice contains the buyer. The supplier and title checks below are historical presence checks. Comparing the actual parties reproduces the wrong attribution on PR456. A fresh draft now leaves both names empty for this invoice and retains the eight other fields.
 
 ## Authorization and acceptance contract - 2026-11-17

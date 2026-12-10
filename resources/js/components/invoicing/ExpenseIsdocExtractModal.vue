@@ -21,13 +21,14 @@
         ×
       </button>
 
-      <h3 :id="dialogTitleId" class="text-lg font-semibold text-gray-900 pr-8">{{ t(source === 'pdf_text' ? 'invoicing.expense_pdf_text_detected_title' : source === 'facturx' ? 'invoicing.expense_facturx_detected_title' : 'invoicing.expense_isdoc_detected_title') }}</h3>
+      <h3 :id="dialogTitleId" class="text-lg font-semibold text-gray-900 pr-8">{{ t(source === 'pdf_text' ? 'invoicing.expense_pdf_text_detected_title' : source === 'facturx' ? 'invoicing.expense_facturx_detected_title' : source === 'einvoice' ? 'invoicing.expense_einvoice_detected_title' : 'invoicing.expense_isdoc_detected_title') }}</h3>
       <p class="mt-3 text-sm text-gray-600 leading-relaxed">
         {{ bodyText }}
       </p>
 
       <p v-if="source === 'pdf_text'" class="mt-2 text-sm text-amber-800">{{ t('invoicing.expense_pdf_text_review_notice') }}</p>
       <p v-else-if="source === 'facturx'" class="mt-2 text-sm text-amber-800">{{ t('invoicing.expense_facturx_review_notice') }}</p>
+      <p v-else-if="source === 'einvoice'" class="mt-2 text-sm text-amber-800">{{ t('invoicing.expense_einvoice_review_notice') }}</p>
 
       <p v-if="quotaHint" class="mt-2 text-xs text-gray-500">
         {{ quotaHint }}

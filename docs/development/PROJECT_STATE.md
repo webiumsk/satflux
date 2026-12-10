@@ -1,5 +1,15 @@
 # Project state
 
+## Standalone e-invoice XML for expenses - 2026-12-10
+
+Branch `feat/expense-xml-invoice-import` is based on `master` after PR #471. A
+standalone `.xml` file in UBL or Cross Industry Invoice syntax is detected as
+`einvoice` and prefills supplier, number, dates, total and currency for review.
+The Factur-X reader now shares its header rules with the new reader. Both local
+UBL files are read; a standalone Cross Industry Invoice is verified on synthetic
+documents only. Nothing is merged or deployed. See
+[the extraction notes](EXPENSE_TEXT_PDF_EXTRACTION.md).
+
 ## ISDOCX packages and marked ISDOC in expense PDFs - 2026-12-09
 
 Branch `feat/expense-isdoc-additions` is based on `master` after PR #470. Expense

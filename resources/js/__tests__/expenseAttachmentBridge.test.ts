@@ -172,6 +172,28 @@ describe("expense attachment bridge", () => {
         expect(extract).toHaveBeenCalledOnce();
     });
 
+    it.each([true, false])("offers a standalone e-invoice XML as a found document that still needs payment review (local=%s)", async local => {
+        const detect = local ? mocks.localDetect : mocks.detect;
+        const extract = local ? mocks.localExtract : mocks.extract;
+        detect.mockResolvedValue({ has_isdoc: false, extraction_source: "einvoice", quota });
+        extract.mockResolvedValue({ data: { ...draft, source: "einvoice", payment_review_required: false }, quota });
+        render(local); await choose(new File(["<Invoice/>"], "Synthetic.XML", { type: "text/xml" }));
+        expect(resource.lastDetectHasIsdoc.value).toBe(false);
+        expect(resource.detectionStatus.value).toBe("einvoice_found");
+        expect(resource.extractionSource.value).toBe("einvoice");
+        expect(resource.showExtractModal.value).toBe(true);
+        expect(await resource.confirmExtract()).toEqual({ ...draft, source: "einvoice", payment_review_required: true });
+        expect(extract).toHaveBeenCalledOnce();
+    });
+
+    it("rejects an e-invoice source claim for a file that is not an XML file", async () => {
+        mocks.localDetect.mockResolvedValue({ has_isdoc: false, extraction_source: "einvoice", quota });
+        render(); await choose(pdf());
+        expect(resource.detectionStatus.value).toBe("error");
+        expect(resource.showExtractModal.value).toBe(false);
+        expect(mocks.localExtract).not.toHaveBeenCalled();
+    });
+
     it("rejects a Factur-X source claim for a file that is not a PDF", async () => {
         mocks.localDetect.mockResolvedValue({ has_isdoc: false, extraction_source: "facturx", quota });
         render(); await choose(new File(["synthetic image"], "synthetic.png", { type: "image/png" }));
@@ -183,6 +205,7 @@ describe("expense attachment bridge", () => {
     it.each([
         { has_isdoc: true, extraction_source: "pdf_text" },
         { has_isdoc: true, extraction_source: "facturx" },
+        { has_isdoc: true, extraction_source: "einvoice" },
         { has_isdoc: false, extraction_source: "isdoc" },
         { has_isdoc: true, extraction_source: null },
         { has_isdoc: false, extraction_source: "unknown" },

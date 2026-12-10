@@ -8,10 +8,14 @@ use Throwable;
 
 class BusinessExpenseImportService
 {
+    // The size that upload validation allows for one file.
+    private const MAX_XML_BYTES = 10 * 1024 * 1024;
+
     public function __construct(
         protected BusinessExpenseIsdocImportService $isdoc,
         protected BusinessExpensePdfTextImportService $pdfText,
         protected BusinessExpenseFacturXImportService $facturX,
+        protected BusinessExpenseXmlInvoiceImportService $xmlInvoice,
     ) {}
 
     /** @return array{has_isdoc: bool, extraction_source: ?string} */
@@ -32,6 +36,10 @@ class BusinessExpenseImportService
             }
             $embedded = $inspection['embedded_files'];
         }
+        // The root element tells an e-invoice from ISDOC, so neither reader is offered the other's file.
+        if ($extension === 'xml' && $this->xmlInvoice->draft($this->xml($file)) !== null) {
+            return ['has_isdoc' => false, 'extraction_source' => 'einvoice'];
+        }
         try {
             $hasIsdoc = $this->isdoc->hasIsdocInUpload($file) || $this->isdoc->hasIsdocInAttachments($embedded);
         } catch (Throwable) {
@@ -49,12 +57,17 @@ class BusinessExpenseImportService
     public function extractFromUpload(UploadedFile $file): array
     {
         $embedded = [];
-        if (strtolower($file->getClientOriginalExtension()) === 'pdf') {
+        $extension = strtolower($file->getClientOriginalExtension());
+        if ($extension === 'pdf') {
             $inspection = $this->pdfText->inspectFromPath($this->path($file));
             if (! $inspection['has_embedded_files']) {
                 return $this->pdfText->extractFromText($inspection['text']);
             }
             $embedded = $inspection['embedded_files'];
+        }
+        $invoice = $extension === 'xml' ? $this->xmlInvoice->draft($this->xml($file)) : null;
+        if ($invoice !== null) {
+            return $invoice;
         }
 
         try {
@@ -80,10 +93,18 @@ class BusinessExpenseImportService
         return $path;
     }
 
+    /** The contents of an uploaded XML file, or nothing when it is larger than an upload may be. */
+    private function xml(UploadedFile $file): string
+    {
+        $xml = file_get_contents($this->path($file), false, null, 0, self::MAX_XML_BYTES + 1);
+
+        return $xml === false || strlen($xml) > self::MAX_XML_BYTES ? '' : $xml;
+    }
+
     private function invalidStructuredData(): never
     {
         throw ValidationException::withMessages([
-            'file' => ['Could not read structured invoice data. Use valid ISDOC (XML or ISDOCX), a Factur-X / ZUGFeRD PDF or another PDF.'],
+            'file' => ['Could not read structured invoice data. Use valid ISDOC (XML or ISDOCX), a UBL or Cross Industry Invoice XML, a Factur-X / ZUGFeRD PDF or another PDF.'],
         ]);
     }
 }

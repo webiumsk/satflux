@@ -1,5 +1,13 @@
 # Development decision log
 
+## Standalone e-invoice XML for expenses - 2026-12-10
+
+The owner approves reading standalone UBL and Cross Industry Invoice XML uploads
+after PR #471. The default stated to the owner applies: the new source always
+requires payment review, like Factur-X. The shared header rules replace the copy
+inside the Factur-X reader without changing its behaviour. No dependency, route,
+schema or quota change is made.
+
 ## ISDOCX packages and marked ISDOC in expense PDFs - 2026-12-09
 
 The owner approves ISDOC additions after the Factur-X change. `.isdocx` packages
