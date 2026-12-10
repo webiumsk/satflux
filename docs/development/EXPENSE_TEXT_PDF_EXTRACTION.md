@@ -251,7 +251,8 @@ and added to its draft.
   one of the code. In the same way the reader marks a draft without a total as
   `total_unresolved` when any page that is not an annex prints a total row that
   the reader knows: a payable or gross label, a bare `Total` before an amount,
-  or a bare or qualified `Total` with a colon, whatever its value
+  or a bare or qualified `Total` with a colon, whatever its value, unless the
+  label ends in a word that counts or measures, such as `Total items: 2`
   (totals that disagree, also across pages whose payment summary was therefore
   not selected, an unreadable value, or a type that does not tell the sign); such a draft
   takes no total from a code, so the amount stands in only for a total that the

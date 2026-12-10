@@ -47,8 +47,13 @@ now sets it, readable or not: a total row that the reader cannot read is still
 a total that the text states. This is the stricter reading again and costs
 further totals from a code; the cost was not measured. A fifth round adds the
 bare or qualified `Total` row with a colon, such as `Total: n/a`, which the
-amount matcher alone did not see. Total rows in wordings that the reader does
-not know still leave the draft unmarked.
+amount matcher alone did not see. A sixth round leaves out the rows whose label
+ends in a word that counts or measures, such as `Total items: 2` or
+`Total number of hours: 12.50`: they state no sum of money, and the mark kept a
+code from supplying the total of such an invoice. The words are a fixed English
+list; a counting label outside it still sets the mark, which is the stricter
+side. Total rows in wordings that the reader does not know still leave the
+draft unmarked.
 
 ## Standalone e-invoice XML for expenses - 2026-12-10
 

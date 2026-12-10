@@ -102,6 +102,9 @@ class BusinessExpensePdfTextImportService
     // A row or cell labelled "Total amount" can supply the gross amount.
     private const GROSS_LABEL = 'total[ ]+amount(?=\h*+(?::|\n|$|(?-i:'.self::CURRENCIES.')\b|'.self::MONEY_START.'))';
 
+    // The last word of a "Total" label that counts or measures something, such as "Total items", instead of summing money.
+    private const COUNTED_TOTAL = 'items?|lines?|positions?|quantity|qty\.?|units?|pieces?|pcs\.?|packages?|hours?|days?|pages?|weight';
+
     // Set for each document before its amounts are read.
     private bool $dollarIsUsd = true;
 
@@ -469,7 +472,8 @@ class BusinessExpensePdfTextImportService
             || $this->values($text, self::GROSS_LABEL, lineOnly: true, includeEmpty: true) !== []
             || $this->values($text, self::PRINTED_TOTAL_LABEL, lineOnly: true) !== []
             // A colon marks a bare or qualified "Total" row as a field, also when its value is missing or not an amount.
-            || preg_match('/(?:^|\n|\t)\h*total(?:\h+[^\n\t\d:]{1,40}?)?\h*:/iu', $text) === 1;
+            // A row that counts something is not a total of money, so it does not state one.
+            || preg_match('/(?:^|\n|\t)\h*total(?!(?:\h+[^\n\t\d:]*?)?\h+(?:'.self::COUNTED_TOTAL.')\h*:)(?:\h+[^\n\t\d:]{1,40}?)?\h*:/iu', $text) === 1;
     }
 
     private function hasUnreadableTotal(string $text): bool
