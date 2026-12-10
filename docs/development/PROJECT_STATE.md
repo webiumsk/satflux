@@ -20,7 +20,10 @@ adds `currency_unresolved` to the text reader's answer (a draft with it takes no
 amount from a code) and tracks in the form where the account and the symbol
 came from. The lockfile moves `guzzlehttp/guzzle` to 7.17.5 and
 `guzzlehttp/psr7` to 2.13.7, because two advisories published for 7.17.0 fail
-the CI security audit. The measurements were not repeated after these rounds. Nothing is merged or deployed. See
+the CI security audit. For the same reason it then moves `laravel/framework`
+from 12.74.0 to 12.77.0 and `smalot/pdfparser` from 2.14.0 to 2.15.0; the parser
+update changes how repeated form objects of a page are read, and the local PDFs
+were not read again with it. The measurements were not repeated after these rounds. Nothing is merged or deployed. See
 [the extraction notes](EXPENSE_TEXT_PDF_EXTRACTION.md).
 
 ## Standalone e-invoice XML for expenses - 2026-12-10
