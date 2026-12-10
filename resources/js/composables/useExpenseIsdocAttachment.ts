@@ -36,6 +36,8 @@ export type ExpenseImportDraft = {
   payment_qr?: 'bysquare' | 'epc' | 'spayd';
   /** The text and the payment QR code state different values of these fields; neither value is proposed. */
   payment_qr_conflicts?: ('supplier_iban' | 'variable_symbol')[];
+  /** A text PDF shows a currency that could not be told, so an empty currency does not mean that none is printed. */
+  currency_unresolved?: boolean;
   /** What a text PDF says it is. Left out when the text does not tell an invoice from a credit note. */
   document_type?: 'invoice' | 'credit_note' | null;
   internal_note?: string | null;

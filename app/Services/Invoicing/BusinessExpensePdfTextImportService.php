@@ -406,6 +406,10 @@ class BusinessExpensePdfTextImportService
         $currency = $this->unique(array_merge($currencies, $amountCurrencies), $this->currency(...));
         if ($currency !== null) {
             $fields['currency'] = $currency;
+        } elseif ($this->currencyTokens($text) !== [] || $this->values($text, self::CURRENCY_LABELS, true) !== []) {
+            // The text shows a currency that could not be told: several, an unknown one, or one outside the rows read.
+            // Only a draft without this mark is known to name no currency.
+            $fields['currency_unresolved'] = true;
         }
 
         // A disputed payable currency alone cannot establish a draft without another invoice field.

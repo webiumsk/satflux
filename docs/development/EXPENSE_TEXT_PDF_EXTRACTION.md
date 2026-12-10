@@ -216,17 +216,29 @@ and added to its draft.
   standing orders, direct debits and several payments are refused, and a code
   with several accounts yields no account. EPC is read for `SCT` in EUR; the
   variable symbol is a plain number or the `/VS…/SS…/KS…` convention.
-- `choosePaymentQr` accepts several codes only when every pair of them states
-  the same account, amount with currency and variable, constant and specific
-  symbol, and then uses the most detailed one. A value that a code leaves out
-  contradicts nothing. The codes of all three drawn pages decide together, so a
-  later page can contradict the first; pages after the third are not drawn.
+- `choosePaymentQr` (`paymentQrDecode.ts`) compares every pair of the codes that
+  `parsePaymentQr` (`paymentQrPayload.ts`) reads. The account must be exactly
+  equal, also in being absent: a code that yields no account, because it offers
+  several, disagrees with a code that names one. The amount with its currency and
+  the variable, constant and specific symbol disagree only when both codes state
+  them; one of these that a code leaves out contradicts nothing. Codes that
+  agree are not combined: the most detailed one supplies all values. A code that
+  the parser refuses - a standing order, a direct debit, an EPC code outside EUR,
+  another by square document type, an unreadable code - takes no part, like any
+  other QR code on the page. The codes of all three drawn pages decide together,
+  so a later page can contradict the first; pages after the third are not drawn.
 - `withPaymentQr` adds the code to a `pdf_text` draft only. It fills what the
   text left empty: account and the three symbols. The amount of the code becomes
   the total only when the text identifies an invoice, states no total and names
   no other currency; the code also names the currency of a total that it
-  confirms. A currency that the text names is never replaced. The date of a code
-  is not taken, see the measurement below. A different account or variable
+  confirms. A currency that the text names is never replaced. A QR Platba code
+  without `CC` that states an amount is in CZK, as its standard defines. The
+  text reader marks a draft without a currency as `currency_unresolved` when the
+  text shows a currency token or a currency label that it could not resolve
+  (several currencies, an unknown one, an ambiguous dollar, one outside the rows
+  read); such a draft takes neither amount nor currency from a code, so the
+  amount is taken only where the text is known to name no currency or names the
+  one of the code. The date of a code is not taken, see the measurement below. A different account or variable
   symbol in text and code clears that field of the draft and lists it in
   `payment_qr_conflicts`: a printed account that differs from the encoded one is
   a known sign of a tampered invoice. The beneficiary name of the code is not
@@ -237,9 +249,11 @@ and added to its draft.
   code. A draft of unknown type takes account and symbols but no amount, because
   a missing total does not say which way the money goes.
 - The draft stays `pdf_text`, so payment review is always required. In the form
-  a disputed account is cleared when it was filled in automatically, and a
-  disputed symbol when it only followed the document number; a selected
-  contact's account, typed values and saved values stay. The expense detail
+  a disputed account is cleared when an extraction put it there, also under a
+  contact selected since that has no account of its own, and a disputed symbol
+  when it was derived from the document number and nothing has replaced it,
+  also after an extraction that brought no symbol; a selected contact's own
+  account, typed values and saved values stay. The expense detail
   keeps the saved supplier, account and a disputed saved symbol. Where a
   disputed field keeps an earlier value, the notice says so
   (`expense_payment_qr_conflict_kept`). `payment_qr` and `payment_qr_conflicts`
@@ -272,7 +286,8 @@ synthetic codes only.
 
 The review round of 2026-12-10 came after these measurements and they were not
 repeated: the amount is now taken only for an identified invoice without
-another currency, so the 4 totals above are an upper bound, and all three pages
+another currency and without unresolved currency evidence, so the 4 totals
+above are an upper bound, and all three pages
 are always drawn, so a document of several pages waits longer than the 1.3
 seconds measured when the scan stopped at the first page with a code.
 

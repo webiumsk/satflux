@@ -700,6 +700,31 @@ class BusinessExpensePdfTextImportTest extends TestCase
         $this->assertTrue($draft['payment_review_required']);
     }
 
+    /** @return array<string, array{string, bool}> */
+    public static function currencyEvidence(): array
+    {
+        return [
+            'one currency is told' => ["Invoice no.: INV-008\nTotal due: 48.00 EUR", false],
+            'no currency is printed' => ["Invoice no.: INV-008\nTotal due: 48.00", false],
+            'no currency and no total are printed' => ["Invoice no.: INV-008\nDue date: 2026-11-15", false],
+            'two currencies are printed' => ["Invoice no.: INV-008\nCurrency: EUR\nAmount due USD 48.00", true],
+            'mixed item currencies' => ["Invoice no.: INV-008\nSynthetic goods\tUSD 25.00\nSynthetic service\tEUR 20.00\nTOTAL AMOUNT\t48.00", true],
+            'an unknown declared currency' => ["Invoice no.: INV-008\nCurrency: JPY\nTotal due: 48.00", true],
+            'a dollar of another country' => ["Invoice no.: INV-008\nCanada\nTotal due: $48.00", true],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('currencyEvidence')]
+    public function a_draft_without_a_currency_says_when_the_text_shows_one_that_could_not_be_told(string $text, bool $unresolved): void
+    {
+        $draft = (new BusinessExpensePdfTextImportService)->extractFromText($text);
+        $this->assertSame($unresolved, $draft['currency_unresolved'] ?? false);
+        if ($unresolved) {
+            $this->assertArrayNotHasKey('currency', $draft);
+        }
+    }
+
     #[Test]
     public function explicitly_declared_and_payable_currencies_must_agree(): void
     {

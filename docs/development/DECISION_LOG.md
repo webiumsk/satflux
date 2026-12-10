@@ -24,6 +24,13 @@ supplier and account, and the preview says so: a saved value is not known to be
 derived, and clearing it needs a deliberate edit. In the create/edit form only a
 symbol that still follows the document number is cleared.
 
+Second review round, same day. Codes that agree are still not combined and
+codes that the parser refuses still take no part in the comparison; both are
+now documented instead of changed: the change stays minimal, and how often a
+refused code stands beside a readable payment code was not measured. The amount of a
+code is refused whenever the text shows currency evidence that the reader could
+not resolve, which costs some totals but never contradicts the document.
+
 ## Standalone e-invoice XML for expenses - 2026-12-10
 
 The owner approves reading standalone UBL and Cross Industry Invoice XML uploads

@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
     detect: vi.fn(), extract: vi.fn(), quota: vi.fn(), purchase: vi.fn(), upload: vi.fn(),
     localDetect: vi.fn(), localExtract: vi.fn(), localQuota: vi.fn(), attachmentBlob: vi.fn(),
     archiveRead: vi.fn(), archiveDelete: vi.fn(), scanPaymentQr: vi.fn(),
+    supplierContacts: { value: [] as { id: string; name: string; iban?: string | null }[] },
     get: vi.fn(), update: vi.fn(), create: vi.fn(), history: vi.fn(), list: vi.fn(), company: vi.fn(), blob: vi.fn(), action: vi.fn(),
 }));
 const localCompany = "abcdefghijklmnopqrstuv";
@@ -68,9 +69,10 @@ const currentExpense = computed(() => {
 });
 vi.mock("vue-router", () => ({ useRoute: () => route, useRouter: () => ({ push: mocks.push }) }));
 vi.mock("@/composables/useEffectiveAccess", () => ({ useEffectiveAccess: () => ({ purchases: ref({ isdoc_packs: true }) }) }));
-vi.mock("@/composables/useExpenseSupplierContacts", () => ({ useExpenseSupplierContacts: () => ({
-    contacts: ref([]), loading: ref(false), failed: ref(false), refresh: vi.fn(),
-}) }));
+vi.mock("@/composables/useExpenseSupplierContacts", () => {
+    mocks.supplierContacts = ref([]);
+    return { useExpenseSupplierContacts: () => ({ contacts: mocks.supplierContacts, loading: ref(false), failed: ref(false), refresh: vi.fn() }) };
+});
 vi.mock("@/evolu/companyShareRegistry", async importOriginal => ({
     ...await importOriginal<typeof import("@/evolu/companyShareRegistry")>(),
     companyShareRoutingKey: () => ownerRouting.value,
@@ -182,6 +184,7 @@ beforeEach(() => {
     session.user = { id: 1 };
     mocks.release.mockResolvedValue(undefined);
     mocks.scanPaymentQr.mockResolvedValue(null);
+    mocks.supplierContacts.value = [];
     mocks.local = true;
     mocks.displayForeign = false;
     filteredLagId.value = null;
@@ -735,19 +738,70 @@ describe("expense attachment page integration", () => {
         expect(wrapper!.text()).toContain(en.invoicing.expense_payment_qr_conflict);
     });
 
-    it("keeps a typed symbol that the text and the code dispute", async () => {
-        consentChoice = true;
-        mocks.localDetect.mockResolvedValue({ has_isdoc: false, extraction_source: "pdf_text", quota });
+    const formInput = (label: string) => wrapper!.findAll("label").find(entry => entry.text() === label)!.element.nextElementSibling as HTMLInputElement;
+    async function type(label: string, value: string) {
+        const input = formInput(label);
+        input.value = value; input.dispatchEvent(new Event("input", { bubbles: true })); await flushPromises();
+    }
+    const disputedSymbol = () => {
         mocks.localExtract.mockResolvedValue({ data: { ...draft, source: "pdf_text", variable_symbol: "2026000008" }, quota });
         mocks.scanPaymentQr.mockResolvedValue({ format: "epc", iban: null, amount: null, currency: null,
             variableSymbol: "2026000007", constantSymbol: null, specificSymbol: null, dueDate: null, beneficiaryName: null });
+    };
+
+    it("keeps a typed symbol that the text and the code dispute", async () => {
+        consentChoice = true;
+        mocks.localDetect.mockResolvedValue({ has_isdoc: false, extraction_source: "pdf_text", quota });
+        disputedSymbol();
         render("new", true); await flushPromises();
-        const form = (wrapper!.vm as unknown as { form: { variable_symbol: string }; variableSymbolFollowsNumber: boolean });
-        form.form.variable_symbol = "555"; form.variableSymbolFollowsNumber = false;
+        await type(en.invoicing.expense_col_external, "FV 2026/0009");
+        await type(en.invoicing.variable_symbol, "555");
         await select();
         wrapper!.findComponent(ExpenseIsdocExtractModal).vm.$emit("confirm"); await flushPromises();
-        expect(form.form.variable_symbol).toBe("555");
+        expect(formInput(en.invoicing.variable_symbol).value).toBe("555");
         expect(wrapper!.text()).toContain(en.invoicing.expense_payment_qr_conflict_kept);
+    });
+
+    it("still treats a symbol as derived after an extraction that brought none, and clears it on a later dispute", async () => {
+        consentChoice = true;
+        mocks.localDetect.mockResolvedValue({ has_isdoc: false, extraction_source: "pdf_text", quota });
+        mocks.localExtract.mockResolvedValue({ data: { ...draft, source: "pdf_text" }, quota });
+        render("new", true); await flushPromises();
+        await type(en.invoicing.expense_col_external, "FV 2026/0009");
+        await select(pdf("first.pdf"));
+        wrapper!.findComponent(ExpenseIsdocExtractModal).vm.$emit("confirm"); await flushPromises();
+        expect(formInput(en.invoicing.variable_symbol).value).toBe("20260009");
+        disputedSymbol();
+        await select(pdf("second.pdf"));
+        wrapper!.findComponent(ExpenseIsdocExtractModal).vm.$emit("confirm"); await flushPromises();
+        expect(formInput(en.invoicing.variable_symbol).value).toBe("");
+        expect(wrapper!.text()).toContain(en.invoicing.expense_payment_qr_conflict);
+        await wrapper!.get("form").trigger("submit"); await flushPromises();
+        expect(mocks.insertExpense.mock.lastCall![2]).toMatchObject({ variable_symbol: null, payment_review_required: true });
+    });
+
+    it.each([
+        { name: "an extracted account under a contact without an account", contactIban: null, kept: "" },
+        { name: "nothing of a contact's own account", contactIban: "CZ6508000000192000145399", kept: "CZ6508000000192000145399" },
+    ])("clears $name when the text and the code dispute the account", async ({ contactIban, kept }) => {
+        consentChoice = true;
+        mocks.supplierContacts.value = [{ id: "contact-a", name: "Synthetic supplier", iban: contactIban }];
+        mocks.localDetect.mockResolvedValue({ has_isdoc: false, extraction_source: "pdf_text", quota });
+        mocks.localExtract.mockResolvedValue({ data: { ...draft, source: "pdf_text", supplier_name: "Synthetic supplier", supplier_iban: "SK3112000000198742637541" }, quota });
+        render("new", true); await flushPromises(); await select(pdf("first.pdf"));
+        wrapper!.findComponent(ExpenseIsdocExtractModal).vm.$emit("confirm"); await flushPromises();
+        const account = wrapper!.get("#expense-supplier-iban").element as HTMLInputElement;
+        expect(account.value).toBe("SK3112000000198742637541");
+        await wrapper!.get("#expense-supplier-contact").setValue("contact-a");
+        expect(account.value).toBe(contactIban ?? "SK3112000000198742637541");
+        mocks.scanPaymentQr.mockResolvedValue({ format: "epc", iban: "SK6807200002891987426353", amount: 7.5, currency: "EUR",
+            variableSymbol: null, constantSymbol: null, specificSymbol: null, dueDate: null, beneficiaryName: "Synthetic supplier" });
+        await select(pdf("second.pdf"));
+        wrapper!.findComponent(ExpenseIsdocExtractModal).vm.$emit("confirm"); await flushPromises();
+        expect(account.value).toBe(kept);
+        expect(wrapper!.text()).toContain(en.invoicing[kept ? "expense_payment_qr_conflict_kept" : "expense_payment_qr_conflict"]);
+        await wrapper!.get("form").trigger("submit"); await flushPromises();
+        expect(mocks.insertExpense.mock.lastCall![2]).toMatchObject({ company_contact_id: "contact-a", supplier_iban: kept || null, payment_review_required: true });
     });
 
     it.each(["isdoc", "facturx"])("does not look for a payment QR code when the document carries %s data", async source => {

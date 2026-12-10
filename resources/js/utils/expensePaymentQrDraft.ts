@@ -38,7 +38,9 @@ export function withPaymentQr(draft: ExpenseImportDraft, qr: PaymentQr | null): 
   if (!compact(draft.specific_symbol) && qr.specificSymbol) merged.specific_symbol = qr.specificSymbol;
   // The date of a code is not taken: generators commonly write the issue date there, and on a sample of
   // supplier PDFs it differed from the printed due date far more often than it matched.
-  if (qr.amount !== null && qr.currency) {
+  // A currency that the text shows but could not tell may differ from the one of the code, so the code then
+  // brings neither amount nor currency.
+  if (qr.amount !== null && qr.currency && !draft.currency_unresolved) {
     // The amount of the code is the amount to pay. It stands in for a total the text did not state, and names
     // the currency of a total it confirms. A missing total does not say what the document is: without an
     // identified invoice the sign of the amount is unknown. A currency that the text names is never replaced.

@@ -15,8 +15,12 @@ must agree, also in the constant and specific symbol; the amount of a code
 becomes the total only of a document that the text identifies as an invoice
 (the text reader now states `document_type`) and never replaces a currency that
 the text names; a disputed account or symbol filled in automatically is cleared
-in the form, and the notice says when an earlier value stays. The measurements
-were not repeated after this round. Nothing is merged or deployed. See
+in the form, and the notice says when an earlier value stays. A second round
+adds `currency_unresolved` to the text reader's answer (a draft with it takes no
+amount from a code) and tracks in the form where the account and the symbol
+came from. The lockfile moves `guzzlehttp/guzzle` to 7.17.5 and
+`guzzlehttp/psr7` to 2.13.7, because two advisories published for 7.17.0 fail
+the CI security audit. The measurements were not repeated after these rounds. Nothing is merged or deployed. See
 [the extraction notes](EXPENSE_TEXT_PDF_EXTRACTION.md).
 
 ## Standalone e-invoice XML for expenses - 2026-12-10

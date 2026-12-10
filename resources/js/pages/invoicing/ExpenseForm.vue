@@ -113,7 +113,7 @@
         <div class="grid sm:grid-cols-3 gap-4">
           <div>
             <label class="invoicing-sf-label">{{ t('invoicing.variable_symbol') }}</label>
-            <input v-model="form.variable_symbol" type="text" class="invoicing-sf-input w-full" @input="variableSymbolFollowsNumber = false" />
+            <input v-model="form.variable_symbol" type="text" class="invoicing-sf-input w-full" @input="variableSymbolFollowsNumber = variableSymbolDerived = false" />
           </div>
           <div>
             <label class="invoicing-sf-label">{{ t('invoicing.expense_col_ks') }}</label>
@@ -376,6 +376,7 @@ function onSupplierContactChange() {
   supplierNameManuallyEdited.value = false;
   supplierIbanManuallyEdited.value = false;
   automaticSupplier = contact ? null : { name: form.value.supplier_name, iban: form.value.supplier_iban };
+  extractedIbanInForm = contact?.iban?.trim() ? '' : form.value.supplier_iban;
 }
 
 const internalNumber = ref('');
@@ -392,6 +393,11 @@ const supplierEstimateShown = computed(() => Boolean(importNotice.value && estim
 const paymentQrNotice = ref<'' | 'read' | 'conflict' | 'conflict_kept'>('');
 const createdLocalExpenseId = ref<string | null>(null);
 const variableSymbolFollowsNumber = ref(true);
+// The symbol in the form was derived from the document number and nothing has replaced it since. An extraction
+// without a symbol stops the following but leaves this symbol in place, still only derived.
+const variableSymbolDerived = ref(false);
+// The account that an extraction put into the form, as opposed to a contact's, a typed or a saved one.
+let extractedIbanInForm = '';
 const deliveryDateFollowsIssueDate = ref(true);
 let contextGeneration = 0;
 let formEditRevision = 0;
@@ -407,6 +413,8 @@ watch([companyId, expenseId, isNew], (_current, [, previousId]) => {
   importNotice.value = '';
   estimatedSupplierName.value = '';
   paymentQrNotice.value = '';
+  variableSymbolDerived.value = false;
+  extractedIbanInForm = '';
   if (previousId && isNew.value) {
     form.value = { ...emptyForm, currency: defaultCurrency.value || 'EUR' };
     documentKind.value = route.query.credit_note === '1' ? 'credit_note' : 'expense';
@@ -445,6 +453,7 @@ function syncVariableSymbolDefault() {
   if ((isNew.value || duplicateEditActive.value) && variableSymbolFollowsNumber.value) {
     const symbol = normalizeVariableSymbol(form.value.external_number) || '';
     form.value.variable_symbol = symbol.length <= 32 ? symbol : '';
+    variableSymbolDerived.value = Boolean(form.value.variable_symbol);
   }
 }
 
@@ -472,6 +481,7 @@ function applyImportDraft(extracted: ExpenseImportDraft) {
   const sameSupplier = (name: string) => sameName(extractedSupplier!.name, name);
   const partialTextDraft = draft.source === 'pdf_text';
   const previousSupplierName = form.value.supplier_name;
+  const previousSupplierIban = form.value.supplier_iban;
   // A later partial draft may replace automatic fields, but cannot mix two inferred recipients.
   const canReplaceAutomaticSupplier = !contact && !supplierNameManuallyEdited.value && !supplierIbanManuallyEdited.value
     && (automaticSupplier ? sameName(form.value.supplier_name, automaticSupplier.name) && form.value.supplier_iban === automaticSupplier.iban
@@ -489,8 +499,16 @@ function applyImportDraft(extracted: ExpenseImportDraft) {
     else if (extractedSupplier.iban && (!retainedSupplierName || sameSupplier(retainedSupplierName))) {
       form.value.supplier_iban = extractedSupplier.iban;
     } else if (canReplaceAutomaticSupplier && (!sameName(previousSupplierName, retainedSupplierName)
-      // An account that the text and the payment code dispute does not stay filled in automatically.
-      || (extractedSupplier.iban && !extractedSupplier.name) || qrConflicts.includes('supplier_iban'))) form.value.supplier_iban = '';
+      || (extractedSupplier.iban && !extractedSupplier.name))) form.value.supplier_iban = '';
+    // An account that an earlier extraction filled in does not stay when the text and the payment code dispute
+    // it, whether or not a contact was selected since. A contact's own account is not an extracted one.
+    else if (qrConflicts.includes('supplier_iban') && extractedIbanInForm && form.value.supplier_iban === extractedIbanInForm) {
+      form.value.supplier_iban = '';
+    }
+    if (form.value.supplier_iban !== previousSupplierIban) {
+      extractedIbanInForm = extractedSupplier.iban && form.value.supplier_iban === extractedSupplier.iban
+        && form.value.supplier_iban !== contact?.iban?.trim() ? form.value.supplier_iban : '';
+    }
   }
   if (!contact && !supplierNameManuallyEdited.value && !supplierIbanManuallyEdited.value
     && (!partialTextDraft || canReplaceAutomaticSupplier)) {
@@ -501,10 +519,10 @@ function applyImportDraft(extracted: ExpenseImportDraft) {
   }
   // A symbol that the text and the payment code dispute does not stay derived from the document number either.
   // A symbol that was typed, imported earlier or saved is kept.
-  const derivedSymbol = (isNew.value || duplicateEditActive.value) && variableSymbolFollowsNumber.value;
-  form.value.variable_symbol = qrConflicts.includes('variable_symbol') && derivedSymbol
-    ? '' : draft.variable_symbol ?? form.value.variable_symbol;
+  const disputedDerivedSymbol = qrConflicts.includes('variable_symbol') && variableSymbolDerived.value;
+  form.value.variable_symbol = disputedDerivedSymbol ? '' : draft.variable_symbol ?? form.value.variable_symbol;
   variableSymbolFollowsNumber.value = false;
+  if (disputedDerivedSymbol || draft.variable_symbol != null) variableSymbolDerived.value = false;
   if (draft.title) form.value.title = draft.title;
   if (draft.external_number) {
     form.value.external_number = draft.external_number;
@@ -669,7 +687,7 @@ async function prefillCreditNote(expectedEditRevision: number) {
   form.value.currency = source.currency || form.value.currency;
   form.value.external_number = '';
   form.value.variable_symbol = '';
-  variableSymbolFollowsNumber.value = false;
+  variableSymbolFollowsNumber.value = variableSymbolDerived.value = false;
 }
 
 /**
