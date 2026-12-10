@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
     insertExpense: vi.fn(), updateExpense: vi.fn(), updateNote: vi.fn(), insertAttachment: vi.fn(), read: vi.fn(), lookup: vi.fn(),
     detect: vi.fn(), extract: vi.fn(), quota: vi.fn(), purchase: vi.fn(), upload: vi.fn(),
     localDetect: vi.fn(), localExtract: vi.fn(), localQuota: vi.fn(), attachmentBlob: vi.fn(),
-    archiveRead: vi.fn(), archiveDelete: vi.fn(),
+    archiveRead: vi.fn(), archiveDelete: vi.fn(), scanPaymentQr: vi.fn(),
     get: vi.fn(), update: vi.fn(), create: vi.fn(), history: vi.fn(), list: vi.fn(), company: vi.fn(), blob: vi.fn(), action: vi.fn(),
 }));
 const localCompany = "abcdefghijklmnopqrstuv";
@@ -121,6 +121,8 @@ vi.mock("@/components/invoicing/ExpenseAttachmentPanel.vue", () => ({ default: {
     template: '<section data-test="attachment-panel"><span>{{ fileName }}</span><p>{{ detectError }}</p></section>',
 } }));
 vi.mock("@/evolu/bankCrud", () => ({ releaseLocalExpenseBankClaim: mocks.release }));
+// Reading the payment QR code draws the PDF; these pages are tested with whatever the scan returns.
+vi.mock("@/utils/expensePaymentQrScan", () => ({ scanPdfForPaymentQr: mocks.scanPaymentQr }));
 import ExpenseForm from "@/pages/invoicing/ExpenseForm.vue";
 import ExpenseShow from "@/pages/invoicing/ExpenseShow.vue";
 import ExpenseIsdocExtractModal from "@/components/invoicing/ExpenseIsdocExtractModal.vue";
@@ -179,6 +181,7 @@ beforeEach(() => {
     ownerRouting.value = 'private';
     session.user = { id: 1 };
     mocks.release.mockResolvedValue(undefined);
+    mocks.scanPaymentQr.mockResolvedValue(null);
     mocks.local = true;
     mocks.displayForeign = false;
     filteredLagId.value = null;
@@ -644,6 +647,50 @@ describe("expense attachment page integration", () => {
         const payload = local ? mocks.insertExpense.mock.lastCall![2] : mocks.create.mock.lastCall![1];
         expect(payload).toMatchObject({ title: draft.title, total: draft.total, variable_symbol: "0007", payment_review_required: true });
         expect(expensePaymentQrDetails({ ...payload, status: "recorded" })).toBeNull();
+    });
+
+    it.each([true, false])("adds the payment QR code of a text PDF to the form and keeps payment review required (local=%s)", async local => {
+        consentChoice = true;
+        const extract = local ? mocks.localExtract : mocks.extract;
+        (local ? mocks.localDetect : mocks.detect).mockResolvedValue({ has_isdoc: false, extraction_source: "pdf_text", quota });
+        // Whatever the server answers about a payment code is not its to say.
+        extract.mockResolvedValue({ data: { ...draft, source: "pdf_text", supplier_name: "Synthetic supplier", payment_qr: "epc", payment_qr_conflict: true }, quota });
+        mocks.scanPaymentQr.mockResolvedValue({ format: "bysquare", iban: "SK6807200002891987426353", amount: 7.5, currency: "EUR",
+            variableSymbol: "2026000007", constantSymbol: "0308", specificSymbol: null, dueDate: "2026-03-05", beneficiaryName: "Synthetic supplier" });
+        render("new", local); await flushPromises(); await select();
+        wrapper!.findComponent(ExpenseIsdocExtractModal).vm.$emit("confirm"); await flushPromises();
+        expect(mocks.scanPaymentQr).toHaveBeenCalledTimes(1);
+        expect(wrapper!.text()).toContain(en.invoicing.expense_payment_qr_read);
+        expect(wrapper!.text()).not.toContain(en.invoicing.expense_payment_qr_conflict);
+        await wrapper!.get("form").trigger("submit"); await flushPromises();
+        const payload = local ? mocks.insertExpense.mock.lastCall![2] : mocks.create.mock.lastCall![1];
+        expect(payload).toMatchObject({ supplier_name: "Synthetic supplier", supplier_iban: "SK6807200002891987426353", variable_symbol: "2026000007",
+            constant_symbol: "0308", total: 7.5, payment_review_required: true });
+        expect(expensePaymentQrDetails({ ...payload, status: "recorded" })).toBeNull();
+    });
+
+    it("proposes no account when the text and the payment QR code name different ones, and says so", async () => {
+        consentChoice = true;
+        mocks.localDetect.mockResolvedValue({ has_isdoc: false, extraction_source: "pdf_text", quota });
+        mocks.localExtract.mockResolvedValue({ data: { ...draft, source: "pdf_text", supplier_name: "Synthetic supplier", supplier_iban: "SK3112000000198742637541" }, quota });
+        mocks.scanPaymentQr.mockResolvedValue({ format: "epc", iban: "SK6807200002891987426353", amount: 7.5, currency: "EUR",
+            variableSymbol: null, constantSymbol: null, specificSymbol: null, dueDate: null, beneficiaryName: "Synthetic supplier" });
+        render("new", true); await flushPromises(); await select();
+        wrapper!.findComponent(ExpenseIsdocExtractModal).vm.$emit("confirm"); await flushPromises();
+        expect(wrapper!.text()).toContain(en.invoicing.expense_payment_qr_conflict);
+        await wrapper!.get("form").trigger("submit"); await flushPromises();
+        expect(mocks.insertExpense.mock.lastCall![2]).toMatchObject({ supplier_iban: null, payment_review_required: true });
+    });
+
+    it.each(["isdoc", "facturx"])("does not look for a payment QR code when the document carries %s data", async source => {
+        consentChoice = true;
+        mocks.localDetect.mockResolvedValue({ has_isdoc: source === "isdoc", extraction_source: source, quota });
+        mocks.localExtract.mockResolvedValue({ data: { ...draft, source }, quota });
+        render("new", true); await flushPromises(); await select();
+        wrapper!.findComponent(ExpenseIsdocExtractModal).vm.$emit("confirm"); await flushPromises();
+        expect(mocks.localExtract).toHaveBeenCalledTimes(1);
+        expect(mocks.scanPaymentQr).not.toHaveBeenCalled();
+        expect(wrapper!.text()).not.toContain(en.invoicing.expense_payment_qr_read);
     });
 
     it.each([true, false])("retains text payment evidence from detail extraction into subsequent edit review (local=%s)", async local => {

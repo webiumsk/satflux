@@ -40,6 +40,7 @@
     >
       {{ importNotice }}
       <span v-if="supplierEstimateShown">{{ t('invoicing.expense_pdf_text_supplier_inferred') }}</span>
+      <span v-if="paymentQrNotice">{{ t(paymentQrNotice === 'conflict' ? 'invoicing.expense_payment_qr_conflict' : 'invoicing.expense_payment_qr_read') }}</span>
     </div>
 
     <ExpenseDuplicateWarning
@@ -387,6 +388,8 @@ const estimatedSupplierName = ref('');
 const sameText = (left: string, right: string) => left.trim().toLocaleLowerCase() === right.trim().toLocaleLowerCase();
 const supplierEstimateShown = computed(() => Boolean(importNotice.value && estimatedSupplierName.value)
   && [form.value.supplier_name, form.value.title].some(value => sameText(value, estimatedSupplierName.value)));
+// What the payment QR code of the last extracted text PDF contributed.
+const paymentQrNotice = ref<'' | 'read' | 'conflict'>('');
 const createdLocalExpenseId = ref<string | null>(null);
 const variableSymbolFollowsNumber = ref(true);
 const deliveryDateFollowsIssueDate = ref(true);
@@ -403,6 +406,7 @@ watch([companyId, expenseId, isNew], (_current, [, previousId]) => {
   expenseLabel.value = '';
   importNotice.value = '';
   estimatedSupplierName.value = '';
+  paymentQrNotice.value = '';
   if (previousId && isNew.value) {
     form.value = { ...emptyForm, currency: defaultCurrency.value || 'EUR' };
     documentKind.value = route.query.credit_note === '1' ? 'credit_note' : 'expense';
@@ -526,6 +530,7 @@ function applyImportDraft(extracted: ExpenseImportDraft) {
   importNotice.value = t(partialTextDraft ? 'invoicing.expense_pdf_text_prefilled'
     : draft.source === 'facturx' ? 'invoicing.expense_facturx_prefilled'
       : draft.source === 'einvoice' ? 'invoicing.expense_einvoice_prefilled' : 'invoicing.expense_import_prefilled');
+  paymentQrNotice.value = draft.payment_qr ? (draft.payment_qr_conflict ? 'conflict' : 'read') : '';
   // A later draft without a supplier leaves the estimate in place. A labelled supplier replaces or confirms it.
   if (extractedSupplier.name) estimatedSupplierName.value = draft.supplier_inferred ? extractedSupplier.name : '';
 }

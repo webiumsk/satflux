@@ -191,6 +191,71 @@ field; one of them also yields the account and the variable symbol. None is a
 Cross Industry Invoice, so that syntax is verified as a standalone file on
 synthetic documents only. The other 12 files are not invoices and stay unread.
 
+### Payment QR code on a text PDF - 2026-12-10
+
+Suppliers print the payment as a QR code: PAY by square in Slovakia, QR Platba
+(SPAYD) in Czechia, an EPC code across SEPA. The text reader fills the account
+only when the text ties it to the seller, and often finds no variable symbol;
+the code states both exactly. The code is now read after a text PDF extraction
+and added to its draft.
+
+- Everything runs in the browser. `scanPdfForPaymentQr` draws the first three
+  pages with the pinned PDF.js in the owned worker that the migration import
+  already uses (`readIsolatedPdf`, now exported with an adjustable time budget),
+  converts the drawing to grayscale and searches it with the ZXing build that
+  `html5-qrcode` ships. No dependency, route, schema or quota change is made, and
+  the server learns nothing about the code. The decoder is a lazily loaded chunk.
+- The decoder reports one code per image and usually none when a page shows
+  several, which is common (a payment code beside a link or a second standard).
+  `decodeQrCodes` therefore blanks each found code and then searches overlapping
+  windows of half the page's shorter side.
+- `parsePaymentQr` reads the three standards. PAY by square is base32hex, a
+  four-byte frame, raw LZMA1 (lc=3, lp=0, pb=2) and a CRC32; the decoder is
+  written here, bounded by the length the frame states, and reads streams with
+  and without an end marker. Only one payment order to one account is read:
+  standing orders, direct debits and several payments are refused, and a code
+  with several accounts yields no account. EPC is read for `SCT` in EUR; the
+  variable symbol is a plain number or the `/VS…/SS…/KS…` convention.
+- `choosePaymentQr` accepts several codes only when they state the same account,
+  amount and variable symbol, and uses the most detailed one. The first page
+  that shows a payment code decides.
+- `withPaymentQr` adds the code to a `pdf_text` draft only. It fills what the
+  text left empty: account, the three symbols and, without a total in the text,
+  amount and currency; it names the currency of a total that the code confirms.
+  The date of a code is not taken, see the measurement below. A different account or variable symbol in text and code clears that
+  field and sets `payment_qr_conflict`, which the form and the review dialog
+  show: a printed account that differs from the encoded one is a known sign of a
+  tampered invoice. A credit note takes nothing. The beneficiary name of the
+  code is not used and not compared with the supplier.
+- The draft stays `pdf_text`, so payment review is always required and the
+  expense detail keeps the saved supplier and account. `payment_qr` and
+  `payment_qr_conflict` exist in the browser only; values of these names in a
+  server answer are dropped.
+- Structured sources (ISDOC, Factur-X, e-invoice XML) are not scanned. A PDF
+  without readable text is not scanned either: the scan follows a counted text
+  extraction, and a draft made from a code alone would need a decision on the
+  extraction allowance.
+
+Measured on 455 local PDFs, counts only. An offline search of pages drawn at
+100, 150 and 220 dots per inch finds a payment code on 92 of them, always on the
+first page; 47 of those pages show two codes, which the decoder alone does not
+read. The shipped scan draws at 150 only: the two other resolutions add 5 of the
+92 and triple the wait on the many documents without a code. In headless Chrome
+the shipped scan reads 88 of the 92 (75 PAY by square, 13 EPC) in about 1.3
+seconds each, 1.9 at most. The PAY by square decoder reads every local code
+that a reference LZMA decoder reads, with the same values.
+
+Of the 88, 70 have a text draft, 14 carry ISDOC or Factur-X and 4 have no usable
+text. In 18 of the 70 the code adds something: the account in 6, the variable
+symbol in 15, the total in 4. Text and code never state a different account,
+variable symbol or amount. The date of the code differs from the printed due
+date in 51 of the 56 documents that state both, so it is not used. The
+beneficiary name equals the supplier of the text in all 49 documents that state
+both, and 21 text drafts without a supplier have a code that names one; using
+that name is left to the owner, because an estimated supplier must not bring an
+account with it. No local document carries QR Platba, which is verified on
+synthetic codes only.
+
 **Supplier validation correction (2026-11-18).** The earlier nine-field probe accepted any company name found before the buyer heading. The postal window in the supplied invoice contains the buyer. The supplier and title checks below are historical presence checks. Comparing the actual parties reproduces the wrong attribution on PR456. A fresh draft now leaves both names empty for this invoice and retains the eight other fields.
 
 ## Authorization and acceptance contract - 2026-11-17

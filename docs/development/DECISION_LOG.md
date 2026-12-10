@@ -1,5 +1,17 @@
 # Development decision log
 
+## Payment QR codes on expense text PDFs - 2026-12-10
+
+The owner asks to continue with payment QR codes after PR #472. The spike shows
+that the decoder shipped with `html5-qrcode` reads codes from pages drawn by
+PDF.js, so no dependency is added. The code is read in the browser only and
+supplements a text PDF draft: it never replaces a value that the text states, a
+conflict leaves the field empty, and payment review is always required, which is
+the default stated to the owner. The scan follows a counted text extraction, so
+the extraction allowance is unchanged. A draft from a code alone, for an
+image-only scan or a photo, waits for an owner decision on the allowance. No
+route, schema or quota change is made.
+
 ## Standalone e-invoice XML for expenses - 2026-12-10
 
 The owner approves reading standalone UBL and Cross Industry Invoice XML uploads

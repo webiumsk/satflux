@@ -628,6 +628,8 @@
     "expense_pdf_text_prefilled": "Údaje boli vyťažené z textu PDF. Skontrolujte polia pred uložením.",
     "expense_facturx_prefilled": "Údaje boli vyťažené z dát Factur-X / ZUGFeRD v PDF. Skontrolujte polia pred uložením.",
     "expense_einvoice_prefilled": "Údaje boli vyťažené z XML e-faktúry (UBL alebo CII). Skontrolujte polia pred uložením.",
+    "expense_payment_qr_read": "Prečítaný bol aj platobný QR kód na doklade. Platobné údaje pred úhradou skontrolujte.",
+    "expense_payment_qr_conflict": "Platobný QR kód uvádza iný účet alebo variabilný symbol než text dokladu, preto sa nevyplnila ani jedna hodnota. Pred úhradou doklad skontrolujte.",
     "expense_attachment_choose": "Vybrať súbor",
     "expense_attachment_remove": "Odstrániť",
     "expense_attachment_add_more": "Pridať ďalší súbor",

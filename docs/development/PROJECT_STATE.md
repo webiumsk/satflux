@@ -1,5 +1,18 @@
 # Project state
 
+## Payment QR codes on expense text PDFs - 2026-12-10
+
+Branch `feat/expense-payment-qr-import` is based on `master` after PR #472. After
+a text PDF extraction the browser draws the first three pages, reads a PAY by
+square, EPC or QR Platba code and adds its account, symbols and amount to the
+draft where the text left them empty. A different account or variable
+symbol in text and code leaves the field empty with a warning, and payment
+review stays required. In headless Chrome the scan reads 88 of 92 local PDFs
+that carry a code; it adds a field to 18 of the 70 text drafts among them and
+never contradicts the text. QR Platba is verified on synthetic codes only.
+Nothing is merged or deployed. See
+[the extraction notes](EXPENSE_TEXT_PDF_EXTRACTION.md).
+
 ## Standalone e-invoice XML for expenses - 2026-12-10
 
 Branch `feat/expense-xml-invoice-import` is based on `master` after PR #471. A
