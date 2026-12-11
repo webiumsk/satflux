@@ -55,6 +55,23 @@ list; a counting label outside it still sets the mark, which is the stricter
 side. Total rows in wordings that the reader does not know still leave the
 draft unmarked.
 
+Seventh review round, 2026-12-11. The count exception of the sixth round looked
+at the label alone, so `Total items: 120.50 EUR` passed as a count. It now also
+needs a count as its value: a whole number, alone or with a listed unit. A
+decimal such as `Total number of hours: 12.50` sets the mark again; that costs
+a total from a code on such an invoice and keeps a sum of money under a
+counting label from being overlooked. A draft without a currency is now also
+marked `currency_unresolved` when a number stands directly beside an ISO 4217
+code that the reader does not resolve, or `BTC`: such a document names a
+currency, and a code must not supply another one. The codes are detected for
+this mark only and are still not read as the currency of a draft. Detecting any
+three capital letters beside a number was rejected, because product names and
+abbreviations beside a number would set the mark as well; how often was not
+measured. Known false marks remain where a listed
+code is also a word, such as `PHP 8`; they only withhold the amount of a code.
+A currency that the reader resolves is not disputed by such a code elsewhere in
+the text.
+
 ## Standalone e-invoice XML for expenses - 2026-12-10
 
 The owner approves reading standalone UBL and Cross Industry Invoice XML uploads

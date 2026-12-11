@@ -102,8 +102,18 @@ class BusinessExpensePdfTextImportService
     // A row or cell labelled "Total amount" can supply the gross amount.
     private const GROSS_LABEL = 'total[ ]+amount(?=\h*+(?::|\n|$|(?-i:'.self::CURRENCIES.')\b|'.self::MONEY_START.'))';
 
-    // The last word of a "Total" label that counts or measures something, such as "Total items", instead of summing money.
+    // ISO 4217 codes that the reader does not resolve, and BTC. Beside a number they still show that the text names a currency.
+    private const OTHER_CURRENCY_CODES = 'AED|AFN|ALL|AMD|ANG|AOA|ARS|AUD|AWG|AZN|BAM|BBD|BDT|BGN|BHD|BIF|BMD|BND|BOB|BRL|BSD|BTC|BTN|BWP|BYN|BZD'
+        .'|CAD|CDF|CLP|CNY|COP|CRC|CUP|CVE|DJF|DOP|DZD|EGP|ERN|ETB|FJD|FKP|GEL|GHS|GIP|GMD|GNF|GTQ|GYD|HKD|HNL|HTG|IDR|ILS|INR|IQD|IRR|ISK'
+        .'|JMD|JOD|JPY|KES|KGS|KHR|KMF|KPW|KRW|KWD|KYD|KZT|LAK|LBP|LKR|LRD|LSL|LYD|MAD|MDL|MGA|MKD|MMK|MNT|MOP|MRU|MUR|MVR|MWK|MXN|MYR|MZN'
+        .'|NAD|NGN|NIO|NPR|NZD|OMR|PAB|PEN|PGK|PHP|PKR|PYG|QAR|RSD|RUB|RWF|SAR|SBD|SCR|SDG|SGD|SHP|SLE|SOS|SRD|SSP|STN|SYP|SZL'
+        .'|THB|TJS|TMT|TND|TOP|TRY|TTD|TWD|TZS|UAH|UGX|UYU|UZS|VES|VND|VUV|WST|XAF|XCD|XOF|XPF|YER|ZAR|ZMW|ZWG';
+
+    // The last word of a "Total" label that counts something, such as "Total items", instead of summing money.
     private const COUNTED_TOTAL = 'items?|lines?|positions?|quantity|qty\.?|units?|pieces?|pcs\.?|packages?|hours?|days?|pages?|weight';
+
+    // A count: a whole number, alone or with a unit. A decimal, a currency or anything else can be money.
+    private const COUNT_VALUE = '\d{1,9}(?:\h*(?:'.self::COUNTED_TOTAL.'|hrs?\.?|h|kg))?\h*(?:\n|\t|$)';
 
     // Set for each document before its amounts are read.
     private bool $dollarIsUsd = true;
@@ -414,7 +424,7 @@ class BusinessExpensePdfTextImportService
         $currency = $this->unique(array_merge($currencies, $amountCurrencies), $this->currency(...));
         if ($currency !== null) {
             $fields['currency'] = $currency;
-        } elseif ($this->currencyTokens($text) !== [] || $this->values($text, self::CURRENCY_LABELS, true) !== []) {
+        } elseif ($this->currencyTokens($text) !== [] || $this->values($text, self::CURRENCY_LABELS, true) !== [] || $this->namesOtherCurrency($text)) {
             // The text shows a currency that could not be told: several, an unknown one, or one outside the rows read.
             // Only a draft without this mark is known to name no currency.
             $fields['currency_unresolved'] = true;
@@ -472,8 +482,8 @@ class BusinessExpensePdfTextImportService
             || $this->values($text, self::GROSS_LABEL, lineOnly: true, includeEmpty: true) !== []
             || $this->values($text, self::PRINTED_TOTAL_LABEL, lineOnly: true) !== []
             // A colon marks a bare or qualified "Total" row as a field, also when its value is missing or not an amount.
-            // A row that counts something is not a total of money, so it does not state one.
-            || preg_match('/(?:^|\n|\t)\h*total(?!(?:\h+[^\n\t\d:]*?)?\h+(?:'.self::COUNTED_TOTAL.')\h*:)(?:\h+[^\n\t\d:]{1,40}?)?\h*:/iu', $text) === 1;
+            // A row that counts something states no total of money, but only while its value is a count as well.
+            || preg_match('/(?:^|\n|\t)\h*total(?!(?:\h+[^\n\t\d:]*?)?\h+(?:'.self::COUNTED_TOTAL.')\h*:\h*'.self::COUNT_VALUE.')(?:\h+[^\n\t\d:]{1,40}?)?\h*:/iu', $text) === 1;
     }
 
     private function hasUnreadableTotal(string $text): bool
@@ -565,6 +575,14 @@ class BusinessExpensePdfTextImportService
         preg_match_all('/\b(?:'.self::CURRENCIES.')\b|[€£]|(?<![A-Za-z])\$/u', $text, $matches);
 
         return $matches[0];
+    }
+
+    /** Whether a number stands directly beside a currency code that the reader does not resolve. The end of an identifier is no number. */
+    private function namesOtherCurrency(string $text): bool
+    {
+        $codes = '(?:'.self::OTHER_CURRENCY_CODES.')';
+
+        return preg_match('/(?<![\p{L}\p{N}\/._*])(?<![\p{L}\p{N}]-)\d[\d .,]*\h?'.$codes.'\b|\b'.$codes.'\h?\d/u', $text) === 1;
     }
 
     private function documentType(string $text): ?string

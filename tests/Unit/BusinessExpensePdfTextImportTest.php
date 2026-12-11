@@ -711,6 +711,13 @@ class BusinessExpensePdfTextImportTest extends TestCase
             'mixed item currencies' => ["Invoice no.: INV-008\nSynthetic goods\tUSD 25.00\nSynthetic service\tEUR 20.00\nTOTAL AMOUNT\t48.00", true],
             'an unknown declared currency' => ["Invoice no.: INV-008\nCurrency: JPY\nTotal due: 48.00", true],
             'a dollar of another country' => ["Invoice no.: INV-008\nCanada\nTotal due: $48.00", true],
+            'an unsupported code after an amount' => ["Invoice no.: INV-008\nDue date: 2026-11-15\nSubtotal: 48.00 JPY", true],
+            'an unsupported code before an amount' => ["Invoice no.: INV-008\nDue date: 2026-11-15\nSynthetic goods\tJPY 4800", true],
+            'an unsupported code after a negative amount' => ["Invoice no.: INV-008\nDue date: 2026-11-15\nDiscount: -5.00 JPY", true],
+            'an unsupported code in a total row' => ["Invoice no.: INV-008\nTotal due: 48.00 CAD", true],
+            'a supported currency told beside an unsupported code' => ["Invoice no.: INV-008\nSynthetic goods\tJPY 4800\nTotal due: 48.00 EUR", false],
+            'a code-like word without a number' => ["Invoice no.: INV-008\nDue date: 2026-11-15\nALL SYNTHETIC GOODS\nTotal due: 48.00", false],
+            'a code-like end of an identifier' => ["Invoice no.: INV-2026TOP\nDue date: 2026-11-15\nTotal due: 48.00", false],
         ];
     }
 
@@ -739,7 +746,13 @@ class BusinessExpensePdfTextImportTest extends TestCase
             'a bare total row without a value' => ["Invoice no.: INV-008\nTotal:\nDue date: 2026-11-15", true],
             'a qualified total row whose value is not an amount' => ["Invoice no.: INV-008\nTotal incl. VAT: n/a", true],
             'a total that counts items' => ["Invoice no.: INV-008\nDue date: 2026-11-15\nTotal items: 2", false],
-            'a total that counts under a longer label' => ["Invoice no.: INV-008\nDue date: 2026-11-15\nTotal number of hours: 12.50", false],
+            'a total that counts under a longer label' => ["Invoice no.: INV-008\nDue date: 2026-11-15\nTotal number of hours: 12", false],
+            'a counted total with a count unit' => ["Invoice no.: INV-008\nDue date: 2026-11-15\nTotal items: 2 pcs", false],
+            'a counting label with a decimal value' => ["Invoice no.: INV-008\nDue date: 2026-11-15\nTotal items: 120.50", true],
+            'a counting label with a currency' => ["Invoice no.: INV-008\nDue date: 2026-11-15\nTotal items: 120 EUR", true],
+            'a counting label with an unreadable value' => ["Invoice no.: INV-008\nDue date: 2026-11-15\nTotal items: n/a", true],
+            'a counting label without a value' => ["Invoice no.: INV-008\nTotal items:\nDue date: 2026-11-15", true],
+            'a whole number under a money label' => ["Invoice no.: INV-008\nDue date: 2026-11-15\nTotal incl. VAT: 120", true],
             'a counted total beside an unreadable money total' => ["Invoice no.: INV-008\nTotal items: 2\nTotal incl. VAT: n/a", true],
             'a word that only starts like a total label' => ["Invoice no.: INV-008\nTotally synthetic: yes", false],
             'a bare total row beside an unreadable qualified one' => ["Invoice no.: INV-008\nTotal 48.00 EUR\nTotal incl. VAT: n/a", true],

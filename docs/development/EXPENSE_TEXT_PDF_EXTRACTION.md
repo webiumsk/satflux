@@ -246,13 +246,19 @@ and added to its draft.
   text reader marks a draft without a currency as `currency_unresolved` when the
   text shows a currency token or a currency label that it could not resolve
   (several currencies, an unknown one, an ambiguous dollar, one outside the rows
-  read); such a draft takes neither amount nor currency from a code, so the
+  read), or when a number stands directly beside one of the other ISO 4217 codes
+  or `BTC`, which the reader lists but does not resolve; such a draft takes neither amount nor currency from a code, so the
   amount is taken only where the text is known to name no currency or names the
   one of the code. In the same way the reader marks a draft without a total as
   `total_unresolved` when any page that is not an annex prints a total row that
   the reader knows: a payable or gross label, a bare `Total` before an amount,
-  or a bare or qualified `Total` with a colon, whatever its value, unless the
-  label ends in a word that counts or measures, such as `Total items: 2`
+  or a bare or qualified `Total` with a colon, whatever its value. The one
+  exception is a row such as `Total items: 2`: its label ends in `item(s)`,
+  `line(s)`, `position(s)`, `quantity`, `qty`, `unit(s)`, `piece(s)`, `pcs`,
+  `package(s)`, `hour(s)`, `day(s)`, `page(s)` or `weight`, and its value is a
+  whole number, alone or followed by one of these words, `h`, `hr(s)` or `kg`.
+  No other word is recognized, and a decimal, a currency or an unreadable value
+  under such a label sets the mark
   (totals that disagree, also across pages whose payment summary was therefore
   not selected, an unreadable value, or a type that does not tell the sign); such a draft
   takes no total from a code, so the amount stands in only for a total that the
