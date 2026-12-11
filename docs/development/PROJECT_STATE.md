@@ -1,5 +1,34 @@
 # Project state
 
+## Payment QR codes on expense text PDFs - 2026-12-10
+
+Branch `feat/expense-payment-qr-import` is based on `master` after PR #472. After
+a text PDF extraction the browser draws the first three pages, reads a PAY by
+square, EPC or QR Platba code and adds its account, symbols and amount to the
+draft where the text left them empty. A different account or variable
+symbol in text and code leaves the field empty with a warning, and payment
+review stays required. In headless Chrome the scan reads 88 of 92 local PDFs
+that carry a code; it adds a field to 18 of the 70 text drafts among them and
+never contradicts the text. QR Platba is verified on synthetic codes only.
+A review round the same day tightened the rules: the codes of all three pages
+must agree, also in the constant and specific symbol; the amount of a code
+becomes the total only of a document that the text identifies as an invoice
+(the text reader now states `document_type`) and never replaces a currency that
+the text names; a disputed account or symbol filled in automatically is cleared
+in the form, and the notice says when an earlier value stays. A second round
+adds `currency_unresolved` to the text reader's answer (a draft with it takes no
+amount from a code) and tracks in the form where the account and the symbol
+came from. A third round adds `total_unresolved` (a draft with it takes no
+total from a code), puts the whole scan under one 20 second budget and keeps a
+derived symbol known as derived when a new form changes company. A fourth round
+judges `total_unresolved` on all pages, so a dispute between pages sets it too. The lockfile moves `guzzlehttp/guzzle` to 7.17.5 and
+`guzzlehttp/psr7` to 2.13.7, because two advisories published for 7.17.0 fail
+the CI security audit. For the same reason it then moves `laravel/framework`
+from 12.74.0 to 12.77.0 and `smalot/pdfparser` from 2.14.0 to 2.15.0; the parser
+update changes how repeated form objects of a page are read, and the local PDFs
+were not read again with it. The measurements were not repeated after these rounds. Nothing is merged or deployed. See
+[the extraction notes](EXPENSE_TEXT_PDF_EXTRACTION.md).
+
 ## Standalone e-invoice XML for expenses - 2026-12-10
 
 Branch `feat/expense-xml-invoice-import` is based on `master` after PR #471. A

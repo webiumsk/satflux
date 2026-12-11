@@ -700,6 +700,99 @@ class BusinessExpensePdfTextImportTest extends TestCase
         $this->assertTrue($draft['payment_review_required']);
     }
 
+    /** @return array<string, array{string, bool}> */
+    public static function currencyEvidence(): array
+    {
+        return [
+            'one currency is told' => ["Invoice no.: INV-008\nTotal due: 48.00 EUR", false],
+            'no currency is printed' => ["Invoice no.: INV-008\nTotal due: 48.00", false],
+            'no currency and no total are printed' => ["Invoice no.: INV-008\nDue date: 2026-11-15", false],
+            'two currencies are printed' => ["Invoice no.: INV-008\nCurrency: EUR\nAmount due USD 48.00", true],
+            'mixed item currencies' => ["Invoice no.: INV-008\nSynthetic goods\tUSD 25.00\nSynthetic service\tEUR 20.00\nTOTAL AMOUNT\t48.00", true],
+            'an unknown declared currency' => ["Invoice no.: INV-008\nCurrency: JPY\nTotal due: 48.00", true],
+            'a dollar of another country' => ["Invoice no.: INV-008\nCanada\nTotal due: $48.00", true],
+            'an unsupported code after an amount' => ["Invoice no.: INV-008\nDue date: 2026-11-15\nSubtotal: 48.00 JPY", true],
+            'an unsupported code before an amount' => ["Invoice no.: INV-008\nDue date: 2026-11-15\nSynthetic goods\tJPY 4800", true],
+            'an unsupported code after a negative amount' => ["Invoice no.: INV-008\nDue date: 2026-11-15\nDiscount: -5.00 JPY", true],
+            'an unsupported code in a total row' => ["Invoice no.: INV-008\nTotal due: 48.00 CAD", true],
+            'a supported currency told beside an unsupported code' => ["Invoice no.: INV-008\nSynthetic goods\tJPY 4800\nTotal due: 48.00 EUR", false],
+            'an unsupported code two spaces before an amount' => ["Invoice no.: INV-008\nDue date: 2026-11-15\nSynthetic goods\tJPY  4800", true],
+            'an unsupported code before a negative amount' => ["Invoice no.: INV-008\nDue date: 2026-11-15\nSynthetic discount\tJPY -4800", true],
+            'an unsupported code joined to an amount' => ["Invoice no.: INV-008\nDue date: 2026-11-15\nSynthetic goods\tJPY4800", true],
+            'an unsupported code two spaces after an amount' => ["Invoice no.: INV-008\nDue date: 2026-11-15\nSynthetic goods\t4800  JPY", true],
+            'an unsupported code before a price per period' => ["Invoice no.: INV-008\nDue date: 2026-11-15\nSynthetic hosting\tCAD 10/month", true],
+            'a document number that starts like a code' => ["Invoice no.: JPY4800\nDue date: 2026-11-15\nTotal due: 48.00", false],
+            'such a document number beside the same amount' => ["Invoice no.: JPY4800\nDue date: 2026-11-15\nSynthetic goods\tJPY4800", true],
+            'a code-like part inside a document number' => ["Invoice no.: INV-TOP2026\nDue date: 2026-11-15\nTotal due: 48.00", false],
+            'a code-like start of another identifier' => ["Invoice no.: INV-008\nDue date: 2026-11-15\nOrder: PHP2026-001\nTotal due: 48.00", false],
+            'a code-like word without a number' => ["Invoice no.: INV-008\nDue date: 2026-11-15\nALL SYNTHETIC GOODS\nTotal due: 48.00", false],
+            'a code-like end of an identifier' => ["Invoice no.: INV-2026TOP\nDue date: 2026-11-15\nTotal due: 48.00", false],
+            'a goods row under an empty document number' => ["Invoice no.:\nSynthetic goods JPY 4800\nDue date: 2026-11-15", true],
+            'a document number on the next row' => ["Invoice no.:\nJPY4800\nDue date: 2026-11-15\nTotal due: 48.00", false],
+            'a document number before a page counter' => ["Invoice no.: JPY4800 strana 1/2\nDue date: 2026-11-15\nTotal due: 48.00", false],
+            'a code-like start of an identifier with a slash' => ["Invoice no.: INV-008\nDue date: 2026-11-15\nOrder: PHP2026/001\nTotal due: 48.00", false],
+            'an unsupported code a wide column gap after an amount' => ["Invoice no.: INV-008\nDue date: 2026-11-15\nSynthetic goods\t4800".str_repeat(' ', 41).'JPY', true],
+            'an unsupported code a wide column gap before an amount' => ["Invoice no.: INV-008\nDue date: 2026-11-15\nSynthetic goods\tJPY".str_repeat(' ', 41).'4800', true],
+            'an unsupported code after many wide column gaps' => ["Invoice no.: INV-008\nDue date: 2026-11-15\n".str_repeat('1'.str_repeat(' ', 60), 3000)."x\nSynthetic goods\tJPY 4800", true],
+            'an unsupported code after a long row of numbers' => ["Invoice no.: INV-008\nDue date: 2026-11-15\n".str_repeat('1 ', 20000)."x\nSynthetic goods\tJPY 4800", true],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('currencyEvidence')]
+    public function a_draft_without_a_currency_says_when_the_text_shows_one_that_could_not_be_told(string $text, bool $unresolved): void
+    {
+        $draft = (new BusinessExpensePdfTextImportService)->extractFromText($text);
+        $this->assertSame($unresolved, $draft['currency_unresolved'] ?? false);
+        if ($unresolved) {
+            $this->assertArrayNotHasKey('currency', $draft);
+        }
+    }
+
+    /** @return array<string, array{string, bool}> */
+    public static function totalEvidence(): array
+    {
+        return [
+            'one total is told' => ["Invoice no.: INV-008\nTotal due: 48.00 EUR", false],
+            'no total is printed' => ["Invoice no.: INV-008\nDue date: 2026-11-15", false],
+            'two payable amounts disagree' => ["Invoice no.: INV-008\nTotal due: 48.00 EUR\nAmount due: 58.00 EUR", true],
+            'a printed total disagrees with the amount due' => ["Invoice no.: INV-008\nCurrency: EUR\nTotal EUR 58.00\nAmount due 48.00 EUR", true],
+            'two pages state different totals, so no payment summary is selected' => ["Invoice no.: INV-008\nIssue date: 2026-11-01\nTotal due: 48.00 EUR\n\f\nTotal due: 58.00 EUR", true],
+            'a total row whose value is not an amount' => ["Invoice no.: INV-008\nTotal due: see the attached statement", true],
+            'a bare total row whose value is not an amount' => ["Invoice no.: INV-008\nTotal: n/a", true],
+            'a bare total row without a value' => ["Invoice no.: INV-008\nTotal:\nDue date: 2026-11-15", true],
+            'a qualified total row whose value is not an amount' => ["Invoice no.: INV-008\nTotal incl. VAT: n/a", true],
+            'a total that counts items' => ["Invoice no.: INV-008\nDue date: 2026-11-15\nTotal items: 2", false],
+            'a total that counts under a longer label' => ["Invoice no.: INV-008\nDue date: 2026-11-15\nTotal number of hours: 12", false],
+            'a counted total with a count unit' => ["Invoice no.: INV-008\nDue date: 2026-11-15\nTotal items: 2 pcs", false],
+            'a counted total of ten digits' => ["Invoice no.: INV-008\nDue date: 2026-11-15\nTotal items: 1000000000", true],
+            'a counting label with a decimal value' => ["Invoice no.: INV-008\nDue date: 2026-11-15\nTotal items: 120.50", true],
+            'a counting label with a currency' => ["Invoice no.: INV-008\nDue date: 2026-11-15\nTotal items: 120 EUR", true],
+            'a counting label with an unreadable value' => ["Invoice no.: INV-008\nDue date: 2026-11-15\nTotal items: n/a", true],
+            'a counting label without a value' => ["Invoice no.: INV-008\nTotal items:\nDue date: 2026-11-15", true],
+            'a whole number under a money label' => ["Invoice no.: INV-008\nDue date: 2026-11-15\nTotal incl. VAT: 120", true],
+            'a counted total beside an unreadable money total' => ["Invoice no.: INV-008\nTotal items: 2\nTotal incl. VAT: n/a", true],
+            'a word that only starts like a total label' => ["Invoice no.: INV-008\nTotally synthetic: yes", false],
+            'a bare total row beside an unreadable qualified one' => ["Invoice no.: INV-008\nTotal 48.00 EUR\nTotal incl. VAT: n/a", true],
+            'the document type does not tell the sign' => ["Invoice no.: INV-008\nCredit note no.: CR-001\nDue date: 2026-11-15\nTotal due: 48.00 EUR", true],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('totalEvidence')]
+    public function a_draft_without_a_total_says_when_the_text_states_one_that_was_withheld(string $text, bool $unresolved): void
+    {
+        $draft = (new BusinessExpensePdfTextImportService)->extractFromText($text);
+        $this->assertSame($unresolved, $draft['total_unresolved'] ?? false);
+        if ($unresolved) {
+            $this->assertArrayNotHasKey('total', $draft);
+        }
+        if (str_contains($text, "\f")) {
+            // The header page still identifies an invoice, so only the mark keeps a payment code from supplying the total.
+            $this->assertSame('invoice', $draft['document_type'] ?? null);
+        }
+    }
+
     #[Test]
     public function explicitly_declared_and_payable_currencies_must_agree(): void
     {
@@ -812,6 +905,19 @@ class BusinessExpensePdfTextImportTest extends TestCase
             $this->assertSame($expected, $draft['total']);
         }
         $this->assertTrue($draft['payment_review_required']);
+    }
+
+    #[Test]
+    #[DataProvider('documentHeaders')]
+    public function the_draft_names_the_document_type_only_when_the_headers_are_unambiguous(string $header, ?float $expected): void
+    {
+        $type = $expected === null ? null : ($expected < 0 ? 'credit_note' : 'invoice');
+        // The type does not depend on a readable total.
+        foreach (["\nTotal due: 12.50 EUR", ''] as $total) {
+            $draft = (new BusinessExpensePdfTextImportService)->extractFromText("{$header}\nDue date: 2026-11-15{$total}");
+            $this->assertSame($type, $draft['document_type'] ?? null);
+            $this->assertSame($type !== null, array_key_exists('document_type', $draft));
+        }
     }
 
     #[Test]

@@ -1,5 +1,105 @@
 # Development decision log
 
+## Payment QR codes on expense text PDFs - 2026-12-10
+
+The owner asks to continue with payment QR codes after PR #472. The spike shows
+that the decoder shipped with `html5-qrcode` reads codes from pages drawn by
+PDF.js, so no dependency is added. The code is read in the browser only and
+supplements a text PDF draft: it never replaces a value that the text states, a
+conflict leaves the field empty, and payment review is always required, which is
+the default stated to the owner. The scan follows a counted text extraction, so
+the extraction allowance is unchanged. A draft from a code alone, for an
+image-only scan or a photo, waits for an owner decision on the allowance. No
+route, schema or quota change is made.
+
+Review round, same day. Where the review left a choice, the stricter reading is
+taken: the text currency stays authoritative and a code in another currency
+brings no amount; all drawn pages are compared instead of documenting that
+later pages are unchecked; constant and specific symbols are compared instead
+of qualifying the documentation. The text reader's answer gains the optional
+`document_type`, so that a credit note without a readable total takes nothing
+from a code and an unidentified document takes no amount. On the expense detail
+a saved variable symbol that text and code dispute is kept, like the saved
+supplier and account, and the preview says so: a saved value is not known to be
+derived, and clearing it needs a deliberate edit. In the create/edit form only a
+symbol that still follows the document number is cleared.
+
+Second review round, same day. Codes that agree are still not combined and
+codes that the parser refuses still take no part in the comparison; both are
+now documented instead of changed: the change stays minimal, and how often a
+refused code stands beside a readable payment code was not measured. The amount of a
+code is refused whenever the text shows currency evidence that the reader could
+not resolve, which costs some totals but never contradicts the document.
+
+Third review round, same day. A total that the text states but the reader
+withheld is treated like an unresolved currency: the text reader marks it
+(`total_unresolved`) and the code does not supply the amount, instead of
+documenting that a code may settle a disputed total. A document of unknown type
+still takes account and symbols from a code; the documentation now says so
+instead of refusing every code on such a document, which would also withhold
+account and symbol wherever the reader does not recognize the headers. How many
+of the local totals taken from a code the new mark removes was not measured.
+
+Fourth review round, same day. The mark is judged on every page that is not an
+annex instead of on the selected payment summary, because a dispute between
+pages empties that summary and left the draft unmarked. Any printed total row
+now sets it, readable or not: a total row that the reader cannot read is still
+a total that the text states. This is the stricter reading again and costs
+further totals from a code; the cost was not measured. A fifth round adds the
+bare or qualified `Total` row with a colon, such as `Total: n/a`, which the
+amount matcher alone did not see. A sixth round leaves out the rows whose label
+ends in a word that counts or measures, such as `Total items: 2` or
+`Total number of hours: 12.50`: they state no sum of money, and the mark kept a
+code from supplying the total of such an invoice. The words are a fixed English
+list; a counting label outside it still sets the mark, which is the stricter
+side. Total rows in wordings that the reader does not know still leave the
+draft unmarked.
+
+Seventh review round, 2026-12-11. The count exception of the sixth round looked
+at the label alone, so `Total items: 120.50 EUR` passed as a count. It now also
+needs a count as its value: a whole number, alone or with a listed unit. A
+decimal such as `Total number of hours: 12.50` sets the mark again; that costs
+a total from a code on such an invoice and keeps a sum of money under a
+counting label from being overlooked. A draft without a currency is now also
+marked `currency_unresolved` when a number stands directly beside an ISO 4217
+code that the reader does not resolve, or `BTC`: such a document names a
+currency, and a code must not supply another one. The codes are detected for
+this mark only and are still not read as the currency of a draft. Detecting any
+three capital letters beside a number was rejected, because product names and
+abbreviations beside a number would set the mark as well; how often was not
+measured. Known false marks remain where a listed
+code is also a word, such as `PHP 8`; they only withhold the amount of a code.
+A currency that the reader resolves is not disputed by such a code elsewhere in
+the text.
+
+Eighth review round, same day. The code scan missed `JPY  4800` and
+`JPY -4800` and took a document number such as `JPY4800` for an amount. The gap
+between code and amount is now any run of spaces or one cell boundary, a sign
+after a space is accepted, the row of the document number is left out, and a
+code or number that continues an identifier (`INV-TOP2026`, `PHP2026-001`) is
+no evidence. Only the labelled document number is removed as a row; other
+identifiers are told by their shape alone, so an order number such as
+`PHP 2026` or `PHP2026/001` without a label still sets the mark. A slash after
+the number is not taken as part of an identifier, because a price such as
+`CAD 10/month` must stay evidence.
+
+Ninth review round, same day. Three corrections to the code scan. It
+backtracked over every start in a long row of numbers: a row of 6,000 spaced
+digits took about 17 seconds, and where the engine gives up instead, the
+failure read as "no currency". The number runs are now bounded and a scan that
+fails sets the mark. The removal of the document number took a whole following
+row, so a goods row with `JPY 4800` under an empty label was lost; only a value
+that the reader would accept as the number is removed now. And a number
+followed by a slash and a digit, as in `PHP2026/001` or `PHP 2026/001`, is an
+identifier or a date and no longer evidence, which replaces the eighth round's
+statement about the slash; `CAD 10/month` stays evidence, and `PHP 2026` alone
+still sets the mark.
+
+Tenth review round, same day. The bound of the ninth round also limited the
+gap after a number, so an amount followed by more than about forty spaces and a
+code was missed. Only the number is bounded now; the spaces before the code can
+be any run, as they already could after a code.
+
 ## Standalone e-invoice XML for expenses - 2026-12-10
 
 The owner approves reading standalone UBL and Cross Industry Invoice XML uploads

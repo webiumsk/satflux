@@ -30,10 +30,12 @@ function waitForPdfWorker(port: Worker): Promise<void> {
     });
 }
 
-async function readIsolatedPdf<T>(
+/** Reads untrusted PDF bytes in an owned worker that is terminated when the read ends, fails or runs out of time. */
+export async function readIsolatedPdf<T>(
     bytes: Uint8Array,
     read: (task: PDFDocumentLoadingTask) => Promise<T>,
     signal?: AbortSignal,
+    readMs = MAX_PDF_READ_MS,
 ): Promise<T> {
     let port: Worker | undefined;
     let worker: PDFWorker | undefined;
@@ -73,7 +75,7 @@ async function readIsolatedPdf<T>(
         await Promise.race([waitForPdfWorker(livePort), initializationDeadline, workerFailure, aborted]);
 
         // The parsing budget starts before transferring untrusted bytes, after the trusted worker loads.
-        const parsingDeadline = deadline(MAX_PDF_READ_MS);
+        const parsingDeadline = deadline(readMs);
         worker = PDFWorker.create({ port: livePort, verbosity: VerbosityLevel.ERRORS });
         const parameters: NonNullable<Parameters<typeof getDocument>[0]> & { isEvalSupported: false } = {
             // PDF.js transfers ownership of this buffer. Keep the original for local archival.

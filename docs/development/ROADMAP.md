@@ -1,5 +1,13 @@
 # Development roadmap
 
+## Payment QR codes on expense text PDFs - 2026-12-10
+
+Next is owner review of `feat/expense-payment-qr-import` in a browser, ideally
+with a QR Platba document, which the local sample lacks. Open for the owner:
+whether a document without readable text may produce a draft from its code alone
+and whether that counts against the extraction allowance, and whether the
+beneficiary name of a code should be compared with the supplier.
+
 ## Standalone e-invoice XML for expenses - 2026-12-10
 
 Next is owner review of `feat/expense-xml-invoice-import`, ideally with one real

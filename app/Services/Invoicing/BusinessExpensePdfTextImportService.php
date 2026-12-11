@@ -102,6 +102,19 @@ class BusinessExpensePdfTextImportService
     // A row or cell labelled "Total amount" can supply the gross amount.
     private const GROSS_LABEL = 'total[ ]+amount(?=\h*+(?::|\n|$|(?-i:'.self::CURRENCIES.')\b|'.self::MONEY_START.'))';
 
+    // ISO 4217 codes that the reader does not resolve, and BTC. Beside a number they still show that the text names a currency.
+    private const OTHER_CURRENCY_CODES = 'AED|AFN|ALL|AMD|ANG|AOA|ARS|AUD|AWG|AZN|BAM|BBD|BDT|BGN|BHD|BIF|BMD|BND|BOB|BRL|BSD|BTC|BTN|BWP|BYN|BZD'
+        .'|CAD|CDF|CLP|CNY|COP|CRC|CUP|CVE|DJF|DOP|DZD|EGP|ERN|ETB|FJD|FKP|GEL|GHS|GIP|GMD|GNF|GTQ|GYD|HKD|HNL|HTG|IDR|ILS|INR|IQD|IRR|ISK'
+        .'|JMD|JOD|JPY|KES|KGS|KHR|KMF|KPW|KRW|KWD|KYD|KZT|LAK|LBP|LKR|LRD|LSL|LYD|MAD|MDL|MGA|MKD|MMK|MNT|MOP|MRU|MUR|MVR|MWK|MXN|MYR|MZN'
+        .'|NAD|NGN|NIO|NPR|NZD|OMR|PAB|PEN|PGK|PHP|PKR|PYG|QAR|RSD|RUB|RWF|SAR|SBD|SCR|SDG|SGD|SHP|SLE|SOS|SRD|SSP|STN|SYP|SZL'
+        .'|THB|TJS|TMT|TND|TOP|TRY|TTD|TWD|TZS|UAH|UGX|UYU|UZS|VES|VND|VUV|WST|XAF|XCD|XOF|XPF|YER|ZAR|ZMW|ZWG';
+
+    // The last word of a "Total" label that counts something, such as "Total items", instead of summing money.
+    private const COUNTED_TOTAL = 'items?|lines?|positions?|quantity|qty\.?|units?|pieces?|pcs\.?|packages?|hours?|days?|pages?|weight';
+
+    // A count: a whole number, alone or with a unit. A decimal, a currency or anything else can be money.
+    private const COUNT_VALUE = '\d{1,9}(?:\h*(?:'.self::COUNTED_TOTAL.'|hrs?\.?|h|kg))?\h*(?:\n|\t|$)';
+
     // Set for each document before its amounts are read.
     private bool $dollarIsUsd = true;
 
@@ -398,6 +411,11 @@ class BusinessExpensePdfTextImportService
         }
         if ($amount !== null) {
             $fields['total'] = (float) $amount;
+        } elseif ($this->statesTotal($text)) {
+            // The text states a total that was withheld: totals that disagree, also across pages whose payment
+            // summary was therefore not selected, an unreadable one, or one whose sign the document type does not
+            // tell. Only a draft without this mark is known to state no total.
+            $fields['total_unresolved'] = true;
         }
         // A marked gross total identifies the invoice currency even when item prices show an exchange rate.
         if (! $markedGross || $amount === null) {
@@ -406,11 +424,20 @@ class BusinessExpensePdfTextImportService
         $currency = $this->unique(array_merge($currencies, $amountCurrencies), $this->currency(...));
         if ($currency !== null) {
             $fields['currency'] = $currency;
+        } elseif ($this->currencyTokens($text) !== [] || $this->values($text, self::CURRENCY_LABELS, true) !== [] || $this->namesOtherCurrency($text)) {
+            // The text shows a currency that could not be told: several, an unknown one, or one outside the rows read.
+            // Only a draft without this mark is known to name no currency.
+            $fields['currency_unresolved'] = true;
         }
 
         // A disputed payable currency alone cannot establish a draft without another invoice field.
         if (! array_intersect_key($fields, array_flip(['external_number', 'issue_date', 'delivery_date', 'due_date', 'total', 'payment_review_required']))) {
             return [];
+        }
+        // Whether the document asks for a payment or returns one. Left out when the text does not tell.
+        $type = $this->documentType($summary['fields']);
+        if ($type !== null) {
+            $fields['document_type'] = $type;
         }
         $header = $this->supplierHeader($invoicePage ?? '');
         $sellers = $this->partyNames($invoicePage ?? '', self::SELLER_LABELS);
@@ -446,6 +473,17 @@ class BusinessExpensePdfTextImportService
     {
         return array_values(array_filter(explode("\f", $text), static fn (string $page): bool => trim($page) !== ''
             && ! preg_match('/^\s*(?:service\h+details?|annex|appendix|príloha|příloha)(?:\h+\d+)?\h*:?\h*(?=\n|$)/iu', $page)));
+    }
+
+    /** Whether any page that is not an annex prints a total row, whatever its value and whichever summary was selected. */
+    private function statesTotal(string $text): bool
+    {
+        return $this->values($text, self::PAYABLE_FIELD, includeEmpty: true) !== []
+            || $this->values($text, self::GROSS_LABEL, lineOnly: true, includeEmpty: true) !== []
+            || $this->values($text, self::PRINTED_TOTAL_LABEL, lineOnly: true) !== []
+            // A colon marks a bare or qualified "Total" row as a field, also when its value is missing or not an amount.
+            // A row that counts something states no total of money, but only while its value is a count as well.
+            || preg_match('/(?:^|\n|\t)\h*total(?!(?:\h+[^\n\t\d:]*?)?\h+(?:'.self::COUNTED_TOTAL.')\h*:\h*'.self::COUNT_VALUE.')(?:\h+[^\n\t\d:]{1,40}?)?\h*:/iu', $text) === 1;
     }
 
     private function hasUnreadableTotal(string $text): bool
@@ -537,6 +575,25 @@ class BusinessExpensePdfTextImportService
         preg_match_all('/\b(?:'.self::CURRENCIES.')\b|[€£]|(?<![A-Za-z])\$/u', $text, $matches);
 
         return $matches[0];
+    }
+
+    /** Whether an amount stands beside a currency code that the reader does not resolve. A part of an identifier is no amount. */
+    private function namesOtherCurrency(string $text): bool
+    {
+        // A document number is an identifier whatever it looks like. Only a value that the reader would take for the
+        // number is left out, so a goods row under an empty label and the same text in another row still count.
+        $rows = preg_replace('/(?<![\p{L}\p{N}])(?:'.self::NUMBER_LABELS.')(?![\p{L}\p{N}])\h*:?[ \t]*(?:\n[ \t]*)?'
+            .'[\p{L}\p{N}][\p{L}\p{N}\/._*-]{0,63}(?:\h+strana\h+\d+\/\d+)?\h*(?=[\n\r\t]|$)/iu', '', $text);
+        $codes = '(?:'.self::OTHER_CURRENCY_CODES.')';
+        // Neither side continues an identifier such as "INV-TOP2026", "PHP2026-001" or "PHP2026/001". A minus after a
+        // space is a sign, and a slash before a word, as in "10/month", is a price per unit.
+        $start = '(?<![\p{L}\p{N}\/._*])(?<![\p{L}\p{N}]-)';
+        // The bounded numbers keep the scan linear on long rows of numbers. The gap to the code can be any width.
+        $found = $rows === null ? false : preg_match('/'.$start.'\d[\d .,]{0,40}+[ ]*+\t?'.$codes.'\b'
+            .'|'.$start.$codes.'(?:[ ]*|\t|[ \t]+[+\-][ ]*)\d[\d .,]{0,40}(?![\p{L}\p{N}_*-]|\/\d)/u', $rows);
+
+        // A scan that fails proves nothing, so the currency stays in doubt.
+        return $found !== 0;
     }
 
     private function documentType(string $text): ?string

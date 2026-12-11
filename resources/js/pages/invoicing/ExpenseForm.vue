@@ -40,6 +40,7 @@
     >
       {{ importNotice }}
       <span v-if="supplierEstimateShown">{{ t('invoicing.expense_pdf_text_supplier_inferred') }}</span>
+      <span v-if="paymentQrNotice">{{ t(`invoicing.expense_payment_qr_${paymentQrNotice}`) }}</span>
     </div>
 
     <ExpenseDuplicateWarning
@@ -112,7 +113,7 @@
         <div class="grid sm:grid-cols-3 gap-4">
           <div>
             <label class="invoicing-sf-label">{{ t('invoicing.variable_symbol') }}</label>
-            <input v-model="form.variable_symbol" type="text" class="invoicing-sf-input w-full" @input="variableSymbolFollowsNumber = false" />
+            <input v-model="form.variable_symbol" type="text" class="invoicing-sf-input w-full" @input="variableSymbolFollowsNumber = variableSymbolDerived = false" />
           </div>
           <div>
             <label class="invoicing-sf-label">{{ t('invoicing.expense_col_ks') }}</label>
@@ -375,6 +376,7 @@ function onSupplierContactChange() {
   supplierNameManuallyEdited.value = false;
   supplierIbanManuallyEdited.value = false;
   automaticSupplier = contact ? null : { name: form.value.supplier_name, iban: form.value.supplier_iban };
+  extractedIbanInForm = contact?.iban?.trim() ? '' : form.value.supplier_iban;
 }
 
 const internalNumber = ref('');
@@ -387,8 +389,15 @@ const estimatedSupplierName = ref('');
 const sameText = (left: string, right: string) => left.trim().toLocaleLowerCase() === right.trim().toLocaleLowerCase();
 const supplierEstimateShown = computed(() => Boolean(importNotice.value && estimatedSupplierName.value)
   && [form.value.supplier_name, form.value.title].some(value => sameText(value, estimatedSupplierName.value)));
+// What the payment QR code of the last extracted text PDF contributed.
+const paymentQrNotice = ref<'' | 'read' | 'conflict' | 'conflict_kept'>('');
 const createdLocalExpenseId = ref<string | null>(null);
 const variableSymbolFollowsNumber = ref(true);
+// The symbol in the form was derived from the document number and nothing has replaced it since. An extraction
+// without a symbol stops the following but leaves this symbol in place, still only derived.
+const variableSymbolDerived = ref(false);
+// The account that an extraction put into the form, as opposed to a contact's, a typed or a saved one.
+let extractedIbanInForm = '';
 const deliveryDateFollowsIssueDate = ref(true);
 let contextGeneration = 0;
 let formEditRevision = 0;
@@ -403,6 +412,10 @@ watch([companyId, expenseId, isNew], (_current, [, previousId]) => {
   expenseLabel.value = '';
   importNotice.value = '';
   estimatedSupplierName.value = '';
+  paymentQrNotice.value = '';
+  // A new form that only changes company keeps its symbol, so the symbol stays known as derived.
+  if (previousId || !isNew.value) variableSymbolDerived.value = false;
+  extractedIbanInForm = '';
   if (previousId && isNew.value) {
     form.value = { ...emptyForm, currency: defaultCurrency.value || 'EUR' };
     documentKind.value = route.query.credit_note === '1' ? 'credit_note' : 'expense';
@@ -441,6 +454,7 @@ function syncVariableSymbolDefault() {
   if ((isNew.value || duplicateEditActive.value) && variableSymbolFollowsNumber.value) {
     const symbol = normalizeVariableSymbol(form.value.external_number) || '';
     form.value.variable_symbol = symbol.length <= 32 ? symbol : '';
+    variableSymbolDerived.value = Boolean(form.value.variable_symbol);
   }
 }
 
@@ -463,10 +477,12 @@ function applyImportDraft(extracted: ExpenseImportDraft) {
   form.value.payment_review_required ||= draft.source === 'pdf_text' || draft.payment_review_required !== false
     || (draft.variable_symbol == null && Boolean(form.value.variable_symbol.trim()));
   const contact = selectedContact.value;
+  const qrConflicts = draft.payment_qr_conflicts ?? [];
   const sameName = (left: string, right: string) => left.trim().toLocaleLowerCase() === right.trim().toLocaleLowerCase();
   const sameSupplier = (name: string) => sameName(extractedSupplier!.name, name);
   const partialTextDraft = draft.source === 'pdf_text';
   const previousSupplierName = form.value.supplier_name;
+  const previousSupplierIban = form.value.supplier_iban;
   // A later partial draft may replace automatic fields, but cannot mix two inferred recipients.
   const canReplaceAutomaticSupplier = !contact && !supplierNameManuallyEdited.value && !supplierIbanManuallyEdited.value
     && (automaticSupplier ? sameName(form.value.supplier_name, automaticSupplier.name) && form.value.supplier_iban === automaticSupplier.iban
@@ -485,6 +501,15 @@ function applyImportDraft(extracted: ExpenseImportDraft) {
       form.value.supplier_iban = extractedSupplier.iban;
     } else if (canReplaceAutomaticSupplier && (!sameName(previousSupplierName, retainedSupplierName)
       || (extractedSupplier.iban && !extractedSupplier.name))) form.value.supplier_iban = '';
+    // An account that an earlier extraction filled in does not stay when the text and the payment code dispute
+    // it, whether or not a contact was selected since. A contact's own account is not an extracted one.
+    else if (qrConflicts.includes('supplier_iban') && extractedIbanInForm && form.value.supplier_iban === extractedIbanInForm) {
+      form.value.supplier_iban = '';
+    }
+    if (form.value.supplier_iban !== previousSupplierIban) {
+      extractedIbanInForm = extractedSupplier.iban && form.value.supplier_iban === extractedSupplier.iban
+        && form.value.supplier_iban !== contact?.iban?.trim() ? form.value.supplier_iban : '';
+    }
   }
   if (!contact && !supplierNameManuallyEdited.value && !supplierIbanManuallyEdited.value
     && (!partialTextDraft || canReplaceAutomaticSupplier)) {
@@ -493,8 +518,12 @@ function applyImportDraft(extracted: ExpenseImportDraft) {
   if (draft.internal_note?.trim() && !form.value.internal_note.includes(draft.internal_note.trim())) {
     form.value.internal_note = [form.value.internal_note.trim(), draft.internal_note.trim()].filter(Boolean).join('\n\n');
   }
-  form.value.variable_symbol = draft.variable_symbol ?? form.value.variable_symbol;
+  // A symbol that the text and the payment code dispute does not stay derived from the document number either.
+  // A symbol that was typed, imported earlier or saved is kept.
+  const disputedDerivedSymbol = qrConflicts.includes('variable_symbol') && variableSymbolDerived.value;
+  form.value.variable_symbol = disputedDerivedSymbol ? '' : draft.variable_symbol ?? form.value.variable_symbol;
   variableSymbolFollowsNumber.value = false;
+  if (disputedDerivedSymbol || draft.variable_symbol != null) variableSymbolDerived.value = false;
   if (draft.title) form.value.title = draft.title;
   if (draft.external_number) {
     form.value.external_number = draft.external_number;
@@ -526,6 +555,9 @@ function applyImportDraft(extracted: ExpenseImportDraft) {
   importNotice.value = t(partialTextDraft ? 'invoicing.expense_pdf_text_prefilled'
     : draft.source === 'facturx' ? 'invoicing.expense_facturx_prefilled'
       : draft.source === 'einvoice' ? 'invoicing.expense_einvoice_prefilled' : 'invoicing.expense_import_prefilled');
+  // A disputed field can still hold a value that was there before: a selected contact's account, a typed value.
+  const keptDisputed = qrConflicts.some(field => form.value[field].trim());
+  paymentQrNotice.value = draft.payment_qr ? (qrConflicts.length ? (keptDisputed ? 'conflict_kept' : 'conflict') : 'read') : '';
   // A later draft without a supplier leaves the estimate in place. A labelled supplier replaces or confirms it.
   if (extractedSupplier.name) estimatedSupplierName.value = draft.supplier_inferred ? extractedSupplier.name : '';
 }
@@ -656,7 +688,7 @@ async function prefillCreditNote(expectedEditRevision: number) {
   form.value.currency = source.currency || form.value.currency;
   form.value.external_number = '';
   form.value.variable_symbol = '';
-  variableSymbolFollowsNumber.value = false;
+  variableSymbolFollowsNumber.value = variableSymbolDerived.value = false;
 }
 
 /**

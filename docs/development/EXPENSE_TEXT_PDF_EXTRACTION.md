@@ -191,6 +191,139 @@ field; one of them also yields the account and the variable symbol. None is a
 Cross Industry Invoice, so that syntax is verified as a standalone file on
 synthetic documents only. The other 12 files are not invoices and stay unread.
 
+### Payment QR code on a text PDF - 2026-12-10
+
+Suppliers print the payment as a QR code: PAY by square in Slovakia, QR Platba
+(SPAYD) in Czechia, an EPC code across SEPA. The text reader fills the account
+only when the text ties it to the seller, and often finds no variable symbol;
+the code states both exactly. The code is now read after a text PDF extraction
+and added to its draft.
+
+- Everything runs in the browser. `scanPdfForPaymentQr` draws the first three
+  pages with the pinned PDF.js in the owned worker that the migration import
+  already uses (`readIsolatedPdf`, now exported with an adjustable time budget),
+  converts the drawing to grayscale and searches it with the ZXing build that
+  `html5-qrcode` ships. No dependency, route, schema or quota change is made. The
+  server holds the PDF, with its printed code, from the text extraction request,
+  but does not decode the code, and neither the drawing nor the decoded values
+  are sent for the scan. The decoder is a lazily loaded chunk. One budget of 20
+  seconds covers loading the readers, reading the file and drawing: when it ends
+  or the caller cancels, the caller's result settles without a code, even if a
+  step never settles. That releases the caller; it does not stop all work behind
+  it. The PDF reader and its worker are aborted and no further page is drawn. A
+  pending `file.arrayBuffer()` read cannot be cancelled and is only ignored.
+  Searching one drawn page for codes is synchronous, so the timer and a
+  cancellation take effect only when that search returns, and the caller can
+  wait past the budget by the length of one page search.
+- The decoder reports one code per image and usually none when a page shows
+  several, which is common (a payment code beside a link or a second standard).
+  `decodeQrCodes` therefore blanks each found code and then searches overlapping
+  windows of half the page's shorter side.
+- `parsePaymentQr` reads the three standards. PAY by square is base32hex, a
+  four-byte frame, raw LZMA1 (lc=3, lp=0, pb=2) and a CRC32; the decoder is
+  written here, bounded by the length the frame states, and reads streams with
+  and without an end marker. Only one payment order to one account is read:
+  standing orders, direct debits and several payments are refused, and a code
+  with several accounts yields no account. EPC is read for `SCT` in EUR; the
+  variable symbol is a plain number or the `/VS…/SS…/KS…` convention.
+- `choosePaymentQr` (`paymentQrDecode.ts`) compares every pair of the codes that
+  `parsePaymentQr` (`paymentQrPayload.ts`) reads. The account must be exactly
+  equal, also in being absent: a code that yields no account, because it offers
+  several, disagrees with a code that names one. The amount with its currency and
+  the variable, constant and specific symbol disagree only when both codes state
+  them; one of these that a code leaves out contradicts nothing. Codes that
+  agree are not combined: the most detailed one supplies all values. A code that
+  the parser refuses - a standing order, a direct debit, an EPC code outside EUR,
+  another by square document type, an unreadable code - takes no part, like any
+  other QR code on the page. The codes of all three drawn pages decide together,
+  so a later page can contradict the first; pages after the third are not drawn.
+- `withPaymentQr` adds the code to a `pdf_text` draft only. It fills what the
+  text left empty: account and the three symbols. The amount of the code becomes
+  the total only when the text identifies an invoice, states no total and names
+  no other currency; the code also names the currency of a total that it
+  confirms. A currency that the text names is never replaced. A QR Platba code
+  without `CC` that states an amount is in CZK, as its standard defines. The
+  text reader marks a draft without a currency as `currency_unresolved` when the
+  text shows a currency token or a currency label that it could not resolve
+  (several currencies, an unknown one, an ambiguous dollar, one outside the rows
+  read), or when an amount stands beside one of the other ISO 4217 codes
+  or `BTC`, which the reader lists but does not resolve: before or after it,
+  joined, across spaces or one cell boundary, also with a sign, such as
+  `48.00 JPY`, `JPY4800` or `JPY -4800`. A document number that the reader
+  would accept after its label is left out, and so is a code or number that
+  continues an identifier, such as `INV-TOP2026`, `PHP2026-001` or
+  `PHP2026/001`; a slash before a word, as in `CAD 10/month`, is a price per
+  unit and stays evidence. If the scan itself fails, the draft is marked as
+  well. Such a draft takes neither amount nor currency from a code, so the
+  amount is taken only where the text is known to name no currency or names the
+  one of the code. In the same way the reader marks a draft without a total as
+  `total_unresolved` when any page that is not an annex prints a total row that
+  the reader knows: a payable or gross label, a bare `Total` before an amount,
+  or a bare or qualified `Total` with a colon, whatever its value. The one
+  exception is a row such as `Total items: 2`: its label ends in `item(s)`,
+  `line(s)`, `position(s)`, `quantity`, `qty`, `unit(s)`, `piece(s)`, `pcs`,
+  `package(s)`, `hour(s)`, `day(s)`, `page(s)` or `weight`, and its value is a
+  whole number of at most nine digits, alone or followed by one of these words,
+  `h`, `hr(s)` or `kg`. A longer number, such as `1000000000`, sets the mark.
+  No other word is recognized, and a decimal, a currency or an unreadable value
+  under such a label sets the mark
+  (totals that disagree, also across pages whose payment summary was therefore
+  not selected, an unreadable value, or a type that does not tell the sign); such a draft
+  takes no total from a code, so the amount stands in only for a total that the
+  text is known not to state. The date of a code is not taken, see the measurement below. A different account or variable
+  symbol in text and code clears that field of the draft and lists it in
+  `payment_qr_conflicts`: a printed account that differs from the encoded one is
+  a known sign of a tampered invoice. The beneficiary name of the code is not
+  used and not compared with the supplier.
+- The text reader now states `document_type` (`invoice` or `credit_note`) in its
+  draft when the headers are unambiguous, with or without a readable total. A
+  draft of a credit note, or one with a negative total, takes nothing from a
+  code. A draft of unknown type takes account and symbols but no amount, because
+  a missing total does not say which way the money goes.
+- The draft stays `pdf_text`, so payment review is always required. In the form
+  a disputed account is cleared when an extraction put it there, also under a
+  contact selected since that has no account of its own, and a disputed symbol
+  when it was derived from the document number and nothing has replaced it,
+  also after an extraction that brought no symbol or a change of company that
+  keeps the new form's symbol; a selected contact's own
+  account, typed values and saved values stay. The expense detail
+  keeps the saved supplier, account and a disputed saved symbol. Where a
+  disputed field keeps an earlier value, the notice says so
+  (`expense_payment_qr_conflict_kept`). `payment_qr` and `payment_qr_conflicts`
+  exist in the browser only; values of these names in a server answer are
+  dropped.
+- Structured sources (ISDOC, Factur-X, e-invoice XML) are not scanned. A PDF
+  without readable text is not scanned either: the scan follows a counted text
+  extraction, and a draft made from a code alone would need a decision on the
+  extraction allowance.
+
+Measured on 455 local PDFs, counts only. An offline search of pages drawn at
+100, 150 and 220 dots per inch finds a payment code on 92 of them, always on the
+first page; 47 of those pages show two codes, which the decoder alone does not
+read. The shipped scan draws at 150 only: the two other resolutions add 5 of the
+92 and triple the wait on the many documents without a code. In headless Chrome
+the shipped scan reads 88 of the 92 (75 PAY by square, 13 EPC) in about 1.3
+seconds each, 1.9 at most. The PAY by square decoder reads every local code
+that a reference LZMA decoder reads, with the same values.
+
+Of the 88, 70 have a text draft, 14 carry ISDOC or Factur-X and 4 have no usable
+text. In 18 of the 70 the code adds something: the account in 6, the variable
+symbol in 15, the total in 4. Text and code never state a different account,
+variable symbol or amount. The date of the code differs from the printed due
+date in 51 of the 56 documents that state both, so it is not used. The
+beneficiary name equals the supplier of the text in all 49 documents that state
+both, and 21 text drafts without a supplier have a code that names one; using
+that name is left to the owner, because an estimated supplier must not bring an
+account with it. No local document carries QR Platba, which is verified on
+synthetic codes only.
+
+The review round of 2026-12-10 came after these measurements and they were not
+repeated: the amount is now taken only for an identified invoice without
+another currency and without unresolved currency evidence, so the 4 totals
+above are an upper bound, and all three pages
+are always drawn, so a document of several pages waits longer than the 1.3
+seconds measured when the scan stopped at the first page with a code.
+
 **Supplier validation correction (2026-11-18).** The earlier nine-field probe accepted any company name found before the buyer heading. The postal window in the supplied invoice contains the buyer. The supplier and title checks below are historical presence checks. Comparing the actual parties reproduces the wrong attribution on PR456. A fresh draft now leaves both names empty for this invoice and retains the eight other fields.
 
 ## Authorization and acceptance contract - 2026-11-17

@@ -16,6 +16,8 @@ import type { ExpenseId } from '../evolu/schema';
 import { saveManualExpenseAttachmentArchive } from '../evolu/manualExpenseAttachment';
 import { EXPENSE_ORIGINAL_MAX_BYTES } from '../evolu/expenseOriginalReference';
 import { companyShareRoutingKey } from '../evolu/companyShareRegistry';
+import { withPaymentQr } from '../utils/expensePaymentQrDraft';
+import { scanPdfForPaymentQr } from '../utils/expensePaymentQrScan';
 
 /**
  * facturx: the Cross Industry Invoice XML attached to a Factur-X / ZUGFeRD PDF.
@@ -30,6 +32,16 @@ export type ExpenseImportDraft = {
   supplier_inferred?: boolean | null;
   supplier_iban?: string | null;
   payment_review_required?: boolean | null;
+  /** Set in this browser only: the payment QR code of a text PDF was read into the draft. */
+  payment_qr?: 'bysquare' | 'epc' | 'spayd';
+  /** The text and the payment QR code state different values of these fields; neither value is proposed. */
+  payment_qr_conflicts?: ('supplier_iban' | 'variable_symbol')[];
+  /** A text PDF shows a currency that could not be told, so an empty currency does not mean that none is printed. */
+  currency_unresolved?: boolean;
+  /** A text PDF states a total that was withheld, so a missing total does not mean that none is printed. */
+  total_unresolved?: boolean;
+  /** What a text PDF says it is. Left out when the text does not tell an invoice from a credit note. */
+  document_type?: 'invoice' | 'credit_note' | null;
   internal_note?: string | null;
   title?: string | null;
   external_number?: string | null;
@@ -93,6 +105,8 @@ export function useExpenseIsdocAttachment(companyId: Ref<string>, expenseId?: Re
   let generation = 0;
   let disposed = false;
   let activeDetections = 0;
+  // Reading a payment QR code draws PDF pages; a scan nobody waits for any more is stopped.
+  let paymentQrScan: AbortController | null = null;
 
   function context() {
     return { generation, company: companyId.value, expense: expenseId?.value,
@@ -365,9 +379,18 @@ export function useExpenseIsdocAttachment(companyId: Ref<string>, expenseId?: Re
       if (!isCurrent(captured, entry.id)) return null;
       if (res.data.source !== undefined && res.data.source !== entry.extractionSource) throw new Error(t('invoicing.expense_attachment_detect_failed'));
       // None of these sources authorizes a payment on its own, whatever the answer claims.
-      const draft = entry.extractionSource === 'pdf_text' || entry.extractionSource === 'facturx' || entry.extractionSource === 'einvoice'
+      let draft: ExpenseImportDraft = entry.extractionSource === 'pdf_text' || entry.extractionSource === 'facturx' || entry.extractionSource === 'einvoice'
         ? { ...res.data, source: entry.extractionSource, payment_review_required: true } : res.data;
       quota.value = (res.quota as typeof quota.value) ?? quota.value;
+      if (draft.source === 'pdf_text') {
+        // Only this browser knows these two; the payment code is read here, from the file the user selected.
+        delete draft.payment_qr;
+        delete draft.payment_qr_conflicts;
+        paymentQrScan?.abort();
+        const scan = paymentQrScan = new AbortController();
+        draft = withPaymentQr(draft, await scanPdfForPaymentQr(entry.file, scan.signal));
+        if (!isCurrent(captured, entry.id)) return null;
+      }
       showExtractModal.value = false;
       isdocModalFileId.value = null;
       extractionQueue.value = extractionQueue.value.filter(value => value !== entry.id);
@@ -502,6 +525,7 @@ export function useExpenseIsdocAttachment(companyId: Ref<string>, expenseId?: Re
 
   watch([companyId, () => expenseId?.value, () => localFirst ? companyShareRoutingKey(companyId.value) : 'server'], () => {
     generation++;
+    paymentQrScan?.abort();
     activeDetections = 0;
     detecting.value = false;
     extracting.value = false;
@@ -513,6 +537,7 @@ export function useExpenseIsdocAttachment(companyId: Ref<string>, expenseId?: Re
   onUnmounted(() => {
     disposed = true;
     generation++;
+    paymentQrScan?.abort();
     revokePreview();
   });
 
