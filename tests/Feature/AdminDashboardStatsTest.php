@@ -9,7 +9,6 @@ use App\Models\Store;
 use App\Models\StoreSettlement;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -21,7 +20,9 @@ class AdminDashboardStatsTest extends TestCase
     {
         $admin = User::factory()->create();
         $admin->forceFill(['role' => 'admin'])->save();
-        Sanctum::actingAs($admin);
+        // Session sign-in: the admin API refuses personal access tokens, which
+        // is what Sanctum::actingAs() simulates.
+        $this->actingAs($admin);
 
         return $admin;
     }
