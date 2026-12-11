@@ -36,6 +36,12 @@ final class ExpenseInvoiceXml
             if (! $document->loadXML($xml, LIBXML_NONET)) {
                 return null;
             }
+            // The byte check above only sees an ASCII-compatible declaration.
+            // A UTF-16 document hides it, and its entities would then expand
+            // to hundreds of megabytes when a value is read - ask the parser.
+            if ($document->doctype !== null) {
+                return null;
+            }
         } finally {
             libxml_clear_errors();
             libxml_use_internal_errors($previous);
