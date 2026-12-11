@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\WebhookEvent;
+use App\Support\Auth\ApiTokenAuth;
 use App\Support\ErrorRateCounter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -184,6 +185,8 @@ class SystemHealthService
 
         $warnBefore = now()->addDays(self::TOKEN_EXPIRY_WARNING_DAYS);
         $problems = [];
+        $botTokenAffected = false;
+        $otherTokenIds = [];
         foreach ($tokens as $token) {
             $label = $token->name.' #'.$token->id;
             if ($token->expires_at === null) {
@@ -192,6 +195,14 @@ class SystemHealthService
                 $problems[] = $label.' expired '.$token->expires_at->toDateString();
             } elseif ($token->expires_at->lte($warnBefore)) {
                 $problems[] = $label.' expires '.$token->expires_at->toDateString();
+            } else {
+                continue;
+            }
+
+            if ($token->name === ApiTokenAuth::CONFIG_BOT_TOKEN_NAME) {
+                $botTokenAffected = true;
+            } else {
+                $otherTokenIds[] = '#'.$token->id;
             }
         }
 
@@ -199,9 +210,18 @@ class SystemHealthService
             return ['ok' => true, 'detail' => $tokens->count().' API token(s), none near expiry'];
         }
 
+        // The rotation command only replaces the bot's own named tokens.
+        $remedies = [];
+        if ($botTokenAffected) {
+            $remedies[] = 'rotate the bot token with: php artisan bot:issue-token <bot-email>';
+        }
+        if ($otherTokenIds !== []) {
+            $remedies[] = 'revoke or replace token '.implode(', ', $otherTokenIds).' by id';
+        }
+
         return [
             'ok' => false,
-            'detail' => implode('; ', $problems).' - rotate with php artisan bot:issue-token',
+            'detail' => implode('; ', $problems).' - '.implode('; ', $remedies),
         ];
     }
 }

@@ -13,6 +13,9 @@ use Laravel\Sanctum\PersonalAccessToken;
  */
 class ApiTokenAuth
 {
+    /** Name of the personal access token the BTCPay config bot signs in with. */
+    public const CONFIG_BOT_TOKEN_NAME = 'btcpay-config-bot';
+
     public static function usesPersonalAccessToken(Request $request): bool
     {
         $user = $request->user();

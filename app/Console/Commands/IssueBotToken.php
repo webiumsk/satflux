@@ -3,7 +3,9 @@
 namespace App\Console\Commands;
 
 use App\Models\User;
+use App\Support\Auth\ApiTokenAuth;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Rotates the BTCPay config bot's API token. The token is printed once and
@@ -12,7 +14,7 @@ use Illuminate\Console\Command;
  */
 class IssueBotToken extends Command
 {
-    public const TOKEN_NAME = 'btcpay-config-bot';
+    public const TOKEN_NAME = ApiTokenAuth::CONFIG_BOT_TOKEN_NAME;
 
     public const MAX_DAYS = 365;
 
@@ -46,9 +48,19 @@ class IssueBotToken extends Command
             $this->warn('This account is an admin. The bot only calls support endpoints - lower it with: php artisan user:set-role '.$user->email.' support');
         }
 
-        $revoked = $user->tokens()->where('name', self::TOKEN_NAME)->delete();
+        if (! $user->canUsePasswordLogin()) {
+            $this->warn('This account signs in with a recovery phrase, so secret reveals are not password-protected: the token alone reads wallet secrets. Use a password-login account if the password should be a second factor.');
+        }
+
         $expiresAt = now()->addDays($days);
-        $token = $user->createToken(self::TOKEN_NAME, ['*'], $expiresAt);
+
+        // One transaction: if issuing fails, the working token survives and the
+        // bot keeps running. The new token is printed only after the commit.
+        [$revoked, $token] = DB::transaction(function () use ($user, $expiresAt) {
+            $revoked = $user->tokens()->where('name', self::TOKEN_NAME)->delete();
+
+            return [$revoked, $user->createToken(self::TOKEN_NAME, ['*'], $expiresAt)];
+        });
 
         $this->info("Revoked {$revoked} old token(s). New token expires {$expiresAt->toDateString()}.");
         $this->line('Set it as PANEL_BOT_TOKEN in the bot environment and restart the poller:');

@@ -37,11 +37,21 @@ The bot signs in to the panel with a Sanctum personal access token named `btcpay
   docker exec -it satflux_php_standalone php artisan bot:issue-token bot@example.com --days=90
   ```
 
-  The command revokes the bot's previous tokens, prints the new one once and sets its expiry. Put it straight into `PANEL_BOT_TOKEN` in the bot environment and restart the poller.
+  The command prints the new token once and sets its expiry. Put it straight into `PANEL_BOT_TOKEN` in the bot environment and restart the poller.
+
+  It revokes only that account's own tokens named `btcpay-config-bot`. A token with any other name, or one that belongs to another account, is left untouched and stays valid - that keeps unrelated integrations working, and it means such a token has to be revoked on its own (next point).
+- **Revoke a legacy or leaked token by its id.** The System Health `tokens` check lists every problem token as `name #id`. Check which account and name the id belongs to, then delete exactly that row:
+
+  ```bash
+  docker exec -it satflux_php_standalone php artisan tinker --execute='Laravel\Sanctum\PersonalAccessToken::whereKey(<id>)->get(["id", "name", "tokenable_id", "expires_at"])->dump();'
+  docker exec -it satflux_php_standalone php artisan tinker --execute='Laravel\Sanctum\PersonalAccessToken::whereKey(<id>)->delete();'
+  ```
+
+  When a token has leaked, revoke that id first and only then issue the replacement - do not rely on `bot:issue-token` to have removed it.
 - **Never write a real token into documentation, an issue, a commit or a chat.** This repository is public and Git history is permanent - a token that was ever committed must be rotated, removing the file is not enough.
 - **Rotate before expiry.** The admin System Health page has a `tokens` check that fails when any API token has no expiry, has expired, or expires within 14 days. An expired token makes the bot stop configuring wallets.
 
-Revealing a secret additionally needs the bot account's password (`PANEL_BOT_PASSWORD`), so the token alone cannot read wallet secrets.
+**Password protection of reveals depends on the account type.** A reveal request asks for the bot account's password (`PANEL_BOT_PASSWORD`) only when that account signs in with a password. An account that has enrolled a recovery phrase (`canUsePasswordLogin()` returns false) has no password to check, so its reveal requests are authorized **without** one - for such an account the token alone reads wallet secrets. Use a password-login account for the bot whenever the password is meant to be a second factor next to the token; `bot:issue-token` prints a warning when the account is not one.
 
 ### Lightning wallet recovery
 

@@ -441,61 +441,79 @@ class AdminController extends Controller
             'password' => ['nullable', 'string'],
         ]);
 
-        $oldRole = $user->role ?? 'free';
-        $oldEmail = $user->email;
-        $newRole = $request->has('role') ? (string) $request->role : $oldRole;
-        $emailChanged = $request->has('email') && $request->email !== $oldEmail;
-        $roleChanged = $newRole !== $oldRole;
+        $actor = $request->user();
 
-        // Granting a staff role, or touching an account that already holds one
-        // (its email is a password-reset path into that role), is a privilege
-        // change: the acting admin must re-authenticate, so a hijacked session
-        // alone cannot mint or take over a staff account.
-        $privilegedChange = ($roleChanged && in_array($newRole, self::STAFF_ROLES, true))
-            || (($roleChanged || $emailChanged) && in_array($oldRole, self::STAFF_ROLES, true));
+        $change = DB::transaction(function () use ($request, $user, $actor) {
+            // Decide on the locked row, not on the route-bound copy: if a
+            // promotion commits between route binding and this write, an email
+            // change judged against the stale "free" role would skip the
+            // re-authentication a staff account requires.
+            $target = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
 
-        if ($privilegedChange) {
-            SensitiveActionAuthorization::assertAllowed($request->user(), $request);
-        }
+            $oldRole = $target->role ?? 'free';
+            $oldEmail = $target->email;
+            $newRole = $request->has('role') ? (string) $request->role : $oldRole;
+            $emailChanged = $request->has('email') && $request->email !== $oldEmail;
+            $roleChanged = $newRole !== $oldRole;
 
-        DB::transaction(function () use ($request, $user, $oldRole, $oldEmail, $newRole, $emailChanged, $roleChanged, $privilegedChange) {
+            // Granting a staff role, or touching an account that already holds
+            // one (its email is a password-reset path into that role), is a
+            // privilege change: the acting admin must re-authenticate, so a
+            // hijacked session alone cannot mint or take over a staff account.
+            $privilegedChange = ($roleChanged && in_array($newRole, self::STAFF_ROLES, true))
+                || (($roleChanged || $emailChanged) && in_array($oldRole, self::STAFF_ROLES, true));
+
+            if ($privilegedChange) {
+                SensitiveActionAuthorization::assertAllowed($actor, $request);
+            }
+
             $updated = [];
 
             if ($request->has('email')) {
-                $user->email = $request->email;
+                $target->email = $request->email;
                 $updated['email'] = $oldEmail;
             }
 
             if ($request->has('role')) {
-                $user->role = $newRole;
+                $target->role = $newRole;
                 $updated['role'] = $oldRole;
             }
 
-            $user->save();
+            $target->save();
 
             // Clear cached limits when role changes so the new plan takes effect immediately
             if (isset($updated['role'])) {
-                Cache::forget('user_limits_'.$user->id);
+                Cache::forget('user_limits_'.$target->id);
             }
 
             if ($privilegedChange) {
                 // audit_logs.target_id is a uuid column - user ids go in metadata.
                 AuditLog::log('admin.user.privilege_changed', 'user', null, [
-                    'target_user_id' => $user->id,
+                    'target_user_id' => $target->id,
                     'old_role' => $oldRole,
                     'new_role' => $newRole,
                     'role_changed' => $roleChanged,
                     'email_changed' => $emailChanged,
-                ]);
+                ], $actor->id);
             }
 
             Log::info('Admin updated user', [
-                'admin_id' => $request->user()->id,
-                'user_id' => $user->id,
+                'admin_id' => $actor->id,
+                'user_id' => $target->id,
                 'updated_fields' => array_keys($updated),
                 'old_values' => $updated,
             ]);
+
+            return [
+                'user' => $target,
+                'old_role' => $oldRole,
+                'new_role' => $newRole,
+                'old_email' => $emailChanged ? $oldEmail : null,
+                'privileged' => $privilegedChange,
+            ];
         });
+
+        $user = $change['user'];
 
         // Runs whenever a role is submitted (even unchanged), as before: saving
         // a user re-syncs the subscription that backs a paid role.
@@ -506,13 +524,13 @@ class AdminController extends Controller
             );
         }
 
-        if ($privilegedChange) {
+        if ($change['privileged']) {
             app(WalletSecurityNotifier::class)->staffAccountChanged(
                 $user,
-                $request->user(),
-                $oldRole,
-                $newRole,
-                $emailChanged ? $oldEmail : null,
+                $actor,
+                $change['old_role'],
+                $change['new_role'],
+                $change['old_email'],
             );
         }
 

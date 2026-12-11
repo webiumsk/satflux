@@ -10,6 +10,7 @@ use App\Notifications\WalletConfigDriftNotification;
 use App\Notifications\WalletPayeeMismatchNotification;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 /**
  * Security-grade wallet events for merchants and admins: in-app "security"
@@ -20,6 +21,8 @@ use Illuminate\Support\Facades\Log;
 class WalletSecurityNotifier
 {
     public const TYPE = 'security';
+
+    public const MAX_TITLE_LENGTH = 255;
 
     public function walletReplaced(Store $store, WalletConnection $connection, ?User $actor): void
     {
@@ -199,6 +202,10 @@ class WalletSecurityNotifier
     public function adminAlert(string $title, string $body, int $color, ?WalletConnection $connection = null, ?string $path = null, string $linkText = 'Wallet change log'): void
     {
         $link = rtrim((string) config('app.url'), '/').($path ?? '/admin/wallet-changes');
+        // user_messages.title is varchar(255); an over-long title (a 255-char
+        // e-mail, a long store name) would fail the insert and drop the alert.
+        // The body always carries the full identity.
+        $title = Str::limit($title, self::MAX_TITLE_LENGTH - 3, '...');
         try {
             User::query()->where('role', 'admin')->each(function (User $admin) use ($title, $body, $link, $linkText, $connection) {
                 UserMessage::createForUser($admin->id, $title, $body, self::TYPE, $link, $linkText, $connection?->id);

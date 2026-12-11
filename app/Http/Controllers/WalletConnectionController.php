@@ -221,6 +221,7 @@ class WalletConnectionController extends Controller
             'challenge_id' => $challenge->id,
         ], $user->id);
         $this->securityNotifier->secretRevealed($store, $connection, $user, 'wallet change confirmed by email code');
+        $this->alertAdminsOfStaffReveal($request, $store, $connection);
 
         return response()->json([
             'data' => [
@@ -292,6 +293,8 @@ class WalletConnectionController extends Controller
             ], 500);
         }
         $this->securityNotifier->secretRevealed($store, $connection, $user, 'owner reveal');
+        // Admin and support pass EnsureStoreOwnership for any store.
+        $this->alertAdminsOfStaffReveal($request, $store, $connection);
 
         if ($connection->type === 'aqua_descriptor') {
             $plaintext = app(WalletConnectionValidator::class)->stripDescriptorChecksum($plaintext);
@@ -564,14 +567,7 @@ class WalletConnectionController extends Controller
             $this->securityNotifier->secretRevealed($store, $connection, $request->user(), 'support reveal');
         }
 
-        // A person revealing someone else's secret is rare and worth every
-        // admin's attention; the config bot (token auth) does it for each new
-        // connection and would only bury that signal.
-        $actor = $request->user();
-        if (! ApiTokenAuth::usesPersonalAccessToken($request)
-            && (! $store instanceof Store || (int) $store->user_id !== (int) $actor->id)) {
-            $this->securityNotifier->staffSecretRevealed($store instanceof Store ? $store : null, $connection, $actor);
-        }
+        $this->alertAdminsOfStaffReveal($request, $store instanceof Store ? $store : null, $connection);
 
         return response()->json([
             'data' => [
@@ -741,6 +737,25 @@ class WalletConnectionController extends Controller
             'requires_manual_config' => ! $connected,
             'message' => $connected ? 'Lightning node connected successfully to BTCPay.' : 'Wallet connection saved; BTCPay has not confirmed it yet.',
         ]);
+    }
+
+    /**
+     * One decision for every endpoint that returns a plaintext secret: a
+     * person revealing someone else's secret is rare and worth every admin's
+     * attention. The owner's own reveal is not staff access, and the config
+     * bot (token auth) reveals each new connection and would bury the signal.
+     */
+    private function alertAdminsOfStaffReveal(Request $request, ?Store $store, WalletConnection $connection): void
+    {
+        $actor = $request->user();
+        if (ApiTokenAuth::usesPersonalAccessToken($request)) {
+            return;
+        }
+        if ($store instanceof Store && (int) $store->user_id === (int) $actor->id) {
+            return;
+        }
+
+        $this->securityNotifier->staffSecretRevealed($store, $connection, $actor);
     }
 
     private function duplicateDescriptorMessage(?string $existingStoreName): string

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Console\Commands\IssueBotToken;
+use App\Http\Controllers\AdminController;
 use App\Models\AuditLog;
 use App\Models\Store;
 use App\Models\SubscriptionPlan;
@@ -11,7 +12,9 @@ use App\Models\UserMessage;
 use App\Models\WalletConnection;
 use App\Services\SystemHealthService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\PersonalAccessToken;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -221,6 +224,125 @@ class AdminStaffAccessHardeningTest extends TestCase
     }
 
     #[Test]
+    public function staff_reveal_through_the_store_endpoint_alerts_admins_but_the_owners_own_reveal_does_not(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $support = User::factory()->support()->create();
+        $merchant = User::factory()->create();
+        $store = Store::factory()->create(['user_id' => $merchant->id, 'name' => 'Corner Shop']);
+        WalletConnection::factory()->create([
+            'store_id' => $store->id,
+            'submitted_by_user_id' => $merchant->id,
+            'status' => 'pending',
+        ]);
+
+        $this->actingAs($merchant)
+            ->postJson("/api/stores/{$store->id}/wallet-connection/reveal", ['password' => 'password'])
+            ->assertOk();
+
+        $this->assertSame(0, UserMessage::where('user_id', $admin->id)->count());
+        $this->assertSame(1, UserMessage::where('user_id', $merchant->id)->count());
+
+        // Support and admin pass EnsureStoreOwnership for any store.
+        $this->actingAs($support)
+            ->postJson("/api/stores/{$store->id}/wallet-connection/reveal", ['password' => 'password'])
+            ->assertOk();
+
+        $alert = UserMessage::where('user_id', $admin->id)->sole();
+        $this->assertStringContainsString('Corner Shop', $alert->title);
+        $this->assertStringContainsString($support->email, $alert->body);
+        $this->assertSame(2, UserMessage::where('user_id', $merchant->id)->count());
+    }
+
+    #[Test]
+    public function stale_role_cannot_skip_reauthentication_for_a_staff_email_change(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $target = User::factory()->create(['role' => 'free', 'email' => 'target@example.com']);
+
+        // The copy the request resolved before a concurrent promotion committed.
+        $stale = User::findOrFail($target->id);
+        User::whereKey($target->id)->update(['role' => 'support']);
+
+        $request = Request::create("/api/admin/users/{$target->id}", 'PUT', ['email' => 'taken-over@example.com']);
+        $request->setUserResolver(fn () => $admin);
+
+        try {
+            app(AdminController::class)->update($request, $stale);
+            $this->fail('A staff account email change must require re-authentication.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('password', $e->errors());
+        }
+
+        $this->assertSame('target@example.com', $target->fresh()->email);
+        $this->assertSame(0, AuditLog::where('action', 'admin.user.privilege_changed')->count());
+
+        $request = Request::create("/api/admin/users/{$target->id}", 'PUT', [
+            'email' => 'renamed@example.com',
+            'password' => 'password',
+        ]);
+        $request->setUserResolver(fn () => $admin);
+        $this->assertSame(200, app(AdminController::class)->update($request, $stale)->getStatusCode());
+
+        $fresh = $target->fresh();
+        $this->assertSame('renamed@example.com', $fresh->email);
+        $this->assertSame('support', $fresh->role, 'a stale model must not write its old role back');
+        $audit = AuditLog::where('action', 'admin.user.privilege_changed')->sole();
+        $this->assertSame('support', $audit->metadata['old_role']);
+    }
+
+    #[Test]
+    public function staff_alert_title_fits_the_column_and_the_body_keeps_the_full_identity(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $longEmail = str_repeat('a', 243).'@example.com';
+        $target = User::factory()->create(['role' => 'free', 'email' => $longEmail]);
+
+        $this->actingAs($admin)
+            ->putJson("/api/admin/users/{$target->id}", ['role' => 'support', 'password' => 'password'])
+            ->assertOk();
+
+        $alert = UserMessage::where('user_id', $admin->id)->sole();
+        $this->assertLessThanOrEqual(255, mb_strlen($alert->title));
+        $this->assertStringContainsString($longEmail, $alert->body);
+    }
+
+    #[Test]
+    public function bot_token_command_keeps_the_working_token_when_issuing_fails(): void
+    {
+        $bot = User::factory()->support()->create(['email' => 'bot@example.com']);
+        $bot->createToken(IssueBotToken::TOKEN_NAME);
+
+        PersonalAccessToken::creating(function (): void {
+            throw new \RuntimeException('token store unavailable');
+        });
+
+        try {
+            $this->artisan('bot:issue-token', ['email' => 'bot@example.com'])->run();
+            $this->fail('The command should surface the failure.');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('token store unavailable', $e->getMessage());
+        } finally {
+            PersonalAccessToken::flushEventListeners();
+        }
+
+        $this->assertSame(1, PersonalAccessToken::where('name', IssueBotToken::TOKEN_NAME)->count());
+    }
+
+    #[Test]
+    public function bot_token_command_warns_when_reveals_are_not_password_protected(): void
+    {
+        User::factory()->support()->create([
+            'email' => 'bot@example.com',
+            'guest_recovery_public_key' => str_repeat('ab', 32),
+        ]);
+
+        $this->artisan('bot:issue-token', ['email' => 'bot@example.com'])
+            ->expectsOutputToContain('not password-protected')
+            ->assertSuccessful();
+    }
+
+    #[Test]
     public function bot_token_command_rotates_to_an_expiring_token(): void
     {
         $bot = User::factory()->support()->create(['email' => 'bot@example.com']);
@@ -277,11 +399,22 @@ class AdminStaffAccessHardeningTest extends TestCase
         $check = $health->runChecks()['tokens'];
         $this->assertFalse($check['ok']);
         $this->assertStringContainsString('soon', $check['detail']);
+        $soonId = PersonalAccessToken::where('name', 'soon')->value('id');
+        // The rotation command would not touch this token - say so by id.
+        $this->assertStringContainsString("revoke or replace token #{$soonId} by id", $check['detail']);
+        $this->assertStringNotContainsString('bot:issue-token', $check['detail']);
 
         PersonalAccessToken::where('name', 'soon')->delete();
         $bot->createToken('forever');
         $check = $health->runChecks()['tokens'];
         $this->assertFalse($check['ok']);
         $this->assertStringContainsString('never expires', $check['detail']);
+
+        PersonalAccessToken::where('name', 'forever')->delete();
+        $bot->tokens()->where('name', IssueBotToken::TOKEN_NAME)->update(['expires_at' => now()->addDays(2)]);
+        $check = $health->runChecks()['tokens'];
+        $this->assertFalse($check['ok']);
+        $this->assertStringContainsString('php artisan bot:issue-token <bot-email>', $check['detail']);
+        $this->assertStringNotContainsString('by id', $check['detail']);
     }
 }
