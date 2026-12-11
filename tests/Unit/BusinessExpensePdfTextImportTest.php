@@ -731,6 +731,9 @@ class BusinessExpensePdfTextImportTest extends TestCase
             'a document number on the next row' => ["Invoice no.:\nJPY4800\nDue date: 2026-11-15\nTotal due: 48.00", false],
             'a document number before a page counter' => ["Invoice no.: JPY4800 strana 1/2\nDue date: 2026-11-15\nTotal due: 48.00", false],
             'a code-like start of an identifier with a slash' => ["Invoice no.: INV-008\nDue date: 2026-11-15\nOrder: PHP2026/001\nTotal due: 48.00", false],
+            'an unsupported code a wide column gap after an amount' => ["Invoice no.: INV-008\nDue date: 2026-11-15\nSynthetic goods\t4800".str_repeat(' ', 41).'JPY', true],
+            'an unsupported code a wide column gap before an amount' => ["Invoice no.: INV-008\nDue date: 2026-11-15\nSynthetic goods\tJPY".str_repeat(' ', 41).'4800', true],
+            'an unsupported code after many wide column gaps' => ["Invoice no.: INV-008\nDue date: 2026-11-15\n".str_repeat('1'.str_repeat(' ', 60), 3000)."x\nSynthetic goods\tJPY 4800", true],
             'an unsupported code after a long row of numbers' => ["Invoice no.: INV-008\nDue date: 2026-11-15\n".str_repeat('1 ', 20000)."x\nSynthetic goods\tJPY 4800", true],
         ];
     }

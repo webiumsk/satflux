@@ -95,6 +95,11 @@ identifier or a date and no longer evidence, which replaces the eighth round's
 statement about the slash; `CAD 10/month` stays evidence, and `PHP 2026` alone
 still sets the mark.
 
+Tenth review round, same day. The bound of the ninth round also limited the
+gap after a number, so an amount followed by more than about forty spaces and a
+code was missed. Only the number is bounded now; the spaces before the code can
+be any run, as they already could after a code.
+
 ## Standalone e-invoice XML for expenses - 2026-12-10
 
 The owner approves reading standalone UBL and Cross Industry Invoice XML uploads

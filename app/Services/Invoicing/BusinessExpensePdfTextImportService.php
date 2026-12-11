@@ -588,8 +588,8 @@ class BusinessExpensePdfTextImportService
         // Neither side continues an identifier such as "INV-TOP2026", "PHP2026-001" or "PHP2026/001". A minus after a
         // space is a sign, and a slash before a word, as in "10/month", is a price per unit.
         $start = '(?<![\p{L}\p{N}\/._*])(?<![\p{L}\p{N}]-)';
-        // The bounded runs keep the scan linear on long rows of numbers.
-        $found = $rows === null ? false : preg_match('/'.$start.'\d[\d .,]{0,40}+\t?'.$codes.'\b'
+        // The bounded numbers keep the scan linear on long rows of numbers. The gap to the code can be any width.
+        $found = $rows === null ? false : preg_match('/'.$start.'\d[\d .,]{0,40}+[ ]*+\t?'.$codes.'\b'
             .'|'.$start.$codes.'(?:[ ]*|\t|[ \t]+[+\-][ ]*)\d[\d .,]{0,40}(?![\p{L}\p{N}_*-]|\/\d)/u', $rows);
 
         // A scan that fails proves nothing, so the currency stays in doubt.
