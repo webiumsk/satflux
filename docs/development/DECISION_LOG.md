@@ -83,6 +83,18 @@ identifiers are told by their shape alone, so an order number such as
 the number is not taken as part of an identifier, because a price such as
 `CAD 10/month` must stay evidence.
 
+Ninth review round, same day. Three corrections to the code scan. It
+backtracked over every start in a long row of numbers: a row of 6,000 spaced
+digits took about 17 seconds, and where the engine gives up instead, the
+failure read as "no currency". The number runs are now bounded and a scan that
+fails sets the mark. The removal of the document number took a whole following
+row, so a goods row with `JPY 4800` under an empty label was lost; only a value
+that the reader would accept as the number is removed now. And a number
+followed by a slash and a digit, as in `PHP2026/001` or `PHP 2026/001`, is an
+identifier or a date and no longer evidence, which replaces the eighth round's
+statement about the slash; `CAD 10/month` stays evidence, and `PHP 2026` alone
+still sets the mark.
+
 ## Standalone e-invoice XML for expenses - 2026-12-10
 
 The owner approves reading standalone UBL and Cross Industry Invoice XML uploads

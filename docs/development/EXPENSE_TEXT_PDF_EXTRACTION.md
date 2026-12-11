@@ -249,9 +249,12 @@ and added to its draft.
   read), or when an amount stands beside one of the other ISO 4217 codes
   or `BTC`, which the reader lists but does not resolve: before or after it,
   joined, across spaces or one cell boundary, also with a sign, such as
-  `48.00 JPY`, `JPY4800` or `JPY -4800`. The row of the document number is left
-  out, and so is a code or number that continues an identifier, such as
-  `INV-TOP2026` or `PHP2026-001`. Such a draft takes neither amount nor currency from a code, so the
+  `48.00 JPY`, `JPY4800` or `JPY -4800`. A document number that the reader
+  would accept after its label is left out, and so is a code or number that
+  continues an identifier, such as `INV-TOP2026`, `PHP2026-001` or
+  `PHP2026/001`; a slash before a word, as in `CAD 10/month`, is a price per
+  unit and stays evidence. If the scan itself fails, the draft is marked as
+  well. Such a draft takes neither amount nor currency from a code, so the
   amount is taken only where the text is known to name no currency or names the
   one of the code. In the same way the reader marks a draft without a total as
   `total_unresolved` when any page that is not an annex prints a total row that

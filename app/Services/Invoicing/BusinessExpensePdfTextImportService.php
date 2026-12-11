@@ -580,15 +580,20 @@ class BusinessExpensePdfTextImportService
     /** Whether an amount stands beside a currency code that the reader does not resolve. A part of an identifier is no amount. */
     private function namesOtherCurrency(string $text): bool
     {
-        // A document number is an identifier whatever it looks like. The same text in another row can still be an amount.
-        $rows = (string) preg_replace('/(?<![\p{L}\p{N}])(?:'.self::NUMBER_LABELS.')(?![\p{L}\p{N}])\h*:?[ \t]*(?:\n[ \t]*)?[^\n\r\t]+/iu', '', $text);
+        // A document number is an identifier whatever it looks like. Only a value that the reader would take for the
+        // number is left out, so a goods row under an empty label and the same text in another row still count.
+        $rows = preg_replace('/(?<![\p{L}\p{N}])(?:'.self::NUMBER_LABELS.')(?![\p{L}\p{N}])\h*:?[ \t]*(?:\n[ \t]*)?'
+            .'[\p{L}\p{N}][\p{L}\p{N}\/._*-]{0,63}(?:\h+strana\h+\d+\/\d+)?\h*(?=[\n\r\t]|$)/iu', '', $text);
         $codes = '(?:'.self::OTHER_CURRENCY_CODES.')';
-        // Neither side continues an identifier such as "INV-TOP2026" or "PHP2026-001". A minus after a space is a sign.
+        // Neither side continues an identifier such as "INV-TOP2026", "PHP2026-001" or "PHP2026/001". A minus after a
+        // space is a sign, and a slash before a word, as in "10/month", is a price per unit.
         $start = '(?<![\p{L}\p{N}\/._*])(?<![\p{L}\p{N}]-)';
-        $gap = '(?:[ ]*|\t)';
+        // The bounded runs keep the scan linear on long rows of numbers.
+        $found = $rows === null ? false : preg_match('/'.$start.'\d[\d .,]{0,40}+\t?'.$codes.'\b'
+            .'|'.$start.$codes.'(?:[ ]*|\t|[ \t]+[+\-][ ]*)\d[\d .,]{0,40}(?![\p{L}\p{N}_*-]|\/\d)/u', $rows);
 
-        return preg_match('/'.$start.'\d[\d .,]*'.$gap.$codes.'\b'
-            .'|'.$start.$codes.'(?:'.$gap.'|[ \t]+[+\-][ ]*)\d[\d .,]*(?![\p{L}\p{N}_*-])/u', $rows) === 1;
+        // A scan that fails proves nothing, so the currency stays in doubt.
+        return $found !== 0;
     }
 
     private function documentType(string $text): ?string

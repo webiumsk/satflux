@@ -727,6 +727,11 @@ class BusinessExpensePdfTextImportTest extends TestCase
             'a code-like start of another identifier' => ["Invoice no.: INV-008\nDue date: 2026-11-15\nOrder: PHP2026-001\nTotal due: 48.00", false],
             'a code-like word without a number' => ["Invoice no.: INV-008\nDue date: 2026-11-15\nALL SYNTHETIC GOODS\nTotal due: 48.00", false],
             'a code-like end of an identifier' => ["Invoice no.: INV-2026TOP\nDue date: 2026-11-15\nTotal due: 48.00", false],
+            'a goods row under an empty document number' => ["Invoice no.:\nSynthetic goods JPY 4800\nDue date: 2026-11-15", true],
+            'a document number on the next row' => ["Invoice no.:\nJPY4800\nDue date: 2026-11-15\nTotal due: 48.00", false],
+            'a document number before a page counter' => ["Invoice no.: JPY4800 strana 1/2\nDue date: 2026-11-15\nTotal due: 48.00", false],
+            'a code-like start of an identifier with a slash' => ["Invoice no.: INV-008\nDue date: 2026-11-15\nOrder: PHP2026/001\nTotal due: 48.00", false],
+            'an unsupported code after a long row of numbers' => ["Invoice no.: INV-008\nDue date: 2026-11-15\n".str_repeat('1 ', 20000)."x\nSynthetic goods\tJPY 4800", true],
         ];
     }
 
