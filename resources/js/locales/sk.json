@@ -5015,6 +5015,8 @@
       "role": "Rola",
       "cancel": "Zrušiť",
       "save": "Uložiť",
+      "confirm_password": "Vaše heslo",
+      "confirm_password_hint": "Zmena support alebo admin účtu vyžaduje vaše heslo.",
       "delete_user": "Odstrániť používateľa",
       "delete_confirm": "Naozaj chcete odstrániť používateľa {email}? Táto akcia sa nedá vrátiť späť a odstráni aj všetky súvisiace obchody."
     },

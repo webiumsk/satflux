@@ -272,6 +272,24 @@
                 placeholder="Select role"
               />
             </div>
+            <div v-if="needsReauth && canUsePassword">
+              <label
+                for="detail-confirm-password"
+                class="block text-sm font-medium text-gray-300 mb-2"
+                >{{ t("admin.user_detail.confirm_password") }}</label
+              >
+              <input
+                id="detail-confirm-password"
+                v-model="editPassword"
+                type="password"
+                autocomplete="current-password"
+                required
+                class="appearance-none block w-full px-4 py-2 border border-gray-600 rounded-lg shadow-sm placeholder-gray-500 text-white bg-gray-700/50 focus:outline-none focus:ring-2 focus:ring-indigo-500 sm:text-sm"
+              />
+              <p class="text-xs text-gray-400 mt-2">
+                {{ t("admin.user_detail.confirm_password_hint") }}
+              </p>
+            </div>
             <div
               v-if="editError"
               class="rounded-lg bg-red-500/10 border border-red-500/20 p-3"
@@ -351,6 +369,10 @@ import api from "../../services/api";
 import Select from "../../components/ui/Select.vue";
 import WalletTypeIcon from "../../components/WalletTypeIcon.vue";
 import { getApiErrorMessage } from "../../composables/useApiError";
+import {
+  isStaffAccountChange,
+  type AdminEditableUser,
+} from "../../utils/staffAccountChange";
 
 const { t } = useI18n();
 const route = useRoute();
@@ -362,12 +384,21 @@ const user = ref<any>(null);
 const showEditModal = ref(false);
 const showDeleteConfirm = ref(false);
 const editForm = ref({ email: "", role: "free" });
+const editOriginal = ref<AdminEditableUser>({ email: "", role: "free" });
+const editPassword = ref("");
 const updateLoading = ref(false);
 const deleteLoading = ref(false);
 const editError = ref("");
 const deleteError = ref("");
 
 const currentUser = computed(() => authStore.user);
+const needsReauth = computed(() =>
+  isStaffAccountChange(editOriginal.value, editForm.value),
+);
+// Accounts signed in with a recovery phrase have no password to confirm with.
+const canUsePassword = computed(
+  () => authStore.user?.can_use_password_login !== false,
+);
 
 const roleEditOptions = [
   { label: "Free", value: "free" },
@@ -412,12 +443,15 @@ onMounted(loadUser);
 const openEditModal = () => {
   if (!user.value) return;
   editForm.value = { email: user.value.email, role: user.value.role || "free" };
+  editOriginal.value = { ...editForm.value };
+  editPassword.value = "";
   editError.value = "";
   showEditModal.value = true;
 };
 
 const closeEditModal = () => {
   showEditModal.value = false;
+  editPassword.value = "";
 };
 
 const handleUpdateUser = async () => {
@@ -425,7 +459,12 @@ const handleUpdateUser = async () => {
   updateLoading.value = true;
   editError.value = "";
   try {
-    await api.put(`/admin/users/${user.value.id}`, editForm.value);
+    await api.put(`/admin/users/${user.value.id}`, {
+      ...editForm.value,
+      ...(needsReauth.value && canUsePassword.value
+        ? { password: editPassword.value }
+        : {}),
+    });
     user.value = { ...user.value, ...editForm.value };
     closeEditModal();
   } catch (e) {

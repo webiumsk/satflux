@@ -2454,6 +2454,8 @@
       "role": "Rol",
       "cancel": "Cancelar",
       "save": "Guardar",
+      "confirm_password": "Tu contraseña",
+      "confirm_password_hint": "Cambiar una cuenta de soporte o de administrador requiere tu contraseña.",
       "delete_user": "Eliminar usuario",
       "delete_confirm": "¿Está seguro de que desea eliminar al usuario {email}? Esta acción no se puede deshacer y también eliminará todas las tiendas asociadas."
     },

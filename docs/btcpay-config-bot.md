@@ -25,6 +25,24 @@ npm install
 
 `npm install` pulls Playwright’s Chromium build, but **Chromium still needs host OS libraries**. On a minimal VPS/Docker-host image, the browser may fail immediately with errors like **`libnspr4.so: cannot open shared object file`** (exit code 127).
 
+### Panel account and API token
+
+The bot signs in to the panel with a Sanctum personal access token named `btcpay-config-bot`. Treat that token like a password:
+
+- **Give the bot account the `support` role, not `admin`.** It only calls `/api/support/wallet-connections/*`. The admin API (`/api/admin/*`) refuses personal access tokens altogether, so a leaked token can never manage users or roles.
+- **Issue the token with the command, never by hand:**
+
+  ```bash
+  docker exec -it satflux_php_standalone php artisan user:set-role bot@example.com support
+  docker exec -it satflux_php_standalone php artisan bot:issue-token bot@example.com --days=90
+  ```
+
+  The command revokes the bot's previous tokens, prints the new one once and sets its expiry. Put it straight into `PANEL_BOT_TOKEN` in the bot environment and restart the poller.
+- **Never write a real token into documentation, an issue, a commit or a chat.** This repository is public and Git history is permanent - a token that was ever committed must be rotated, removing the file is not enough.
+- **Rotate before expiry.** The admin System Health page has a `tokens` check that fails when any API token has no expiry, has expired, or expires within 14 days. An expired token makes the bot stop configuring wallets.
+
+Revealing a secret additionally needs the bot account's password (`PANEL_BOT_PASSWORD`), so the token alone cannot read wallet secrets.
+
 ### Lightning wallet recovery
 
 A rejected replacement keeps the previous local wallet. A lost response creates a durable hold until `btcpay:reconcile-wallet-updates` confirms the desired configuration. Seeing the previous configuration after a timeout does not release the hold; an operator must first verify that no write remains in flight and explicitly use `--store=LOCAL_ID --confirm-rejected`. Do not use the browser bot to bypass an API rejection.

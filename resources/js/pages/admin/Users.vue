@@ -270,6 +270,25 @@
               />
             </div>
 
+            <div v-if="needsReauth && canUsePassword">
+              <label
+                for="edit-confirm-password"
+                class="block text-sm font-medium text-gray-300 mb-2"
+                >{{ t("admin.user_detail.confirm_password") }}</label
+              >
+              <input
+                id="edit-confirm-password"
+                v-model="editPassword"
+                type="password"
+                autocomplete="current-password"
+                required
+                class="appearance-none block w-full px-4 py-2 border border-gray-600 rounded-lg shadow-sm placeholder-gray-500 text-white bg-gray-700/50 focus:outline-none focus:ring-2 focus:ring-indigo-500 sm:text-sm"
+              />
+              <p class="text-xs text-gray-400 mt-2">
+                {{ t("admin.user_detail.confirm_password_hint") }}
+              </p>
+            </div>
+
             <div
               v-if="editError"
               class="rounded-lg bg-red-500/10 border border-red-500/20 p-3"
@@ -350,7 +369,13 @@ import { useAuthStore } from "../../store/auth";
 import Select from "../../components/ui/Select.vue";
 import { getApiErrorMessage } from "../../composables/useApiError";
 import { formatDateTime } from "../../utils/formatDateTime";
+import { useI18n } from "vue-i18n";
+import {
+  isStaffAccountChange,
+  type AdminEditableUser,
+} from "../../utils/staffAccountChange";
 
+const { t } = useI18n();
 const authStore = useAuthStore();
 const currentUser = computed(() => authStore.user);
 
@@ -390,6 +415,15 @@ const editForm = ref({
   email: "",
   role: "free",
 });
+const editOriginal = ref<AdminEditableUser>({ email: "", role: "free" });
+const editPassword = ref("");
+const needsReauth = computed(() =>
+  isStaffAccountChange(editOriginal.value, editForm.value),
+);
+// Accounts signed in with a recovery phrase have no password to confirm with.
+const canUsePassword = computed(
+  () => authStore.user?.can_use_password_login !== false,
+);
 const updateLoading = ref(false);
 const editError = ref("");
 
@@ -441,6 +475,8 @@ const openEditModal = (user: AdminUserRow) => {
     email: user.email,
     role: user.role || "merchant",
   };
+  editOriginal.value = { email: editForm.value.email, role: editForm.value.role };
+  editPassword.value = "";
   editError.value = "";
   showEditModal.value = true;
 };
@@ -452,6 +488,7 @@ const closeEditModal = () => {
     email: "",
     role: "free",
   };
+  editPassword.value = "";
   editError.value = "";
 };
 
@@ -465,6 +502,9 @@ const handleUpdateUser = async () => {
     await api.put(`/admin/users/${editForm.value.id}`, {
       email: editForm.value.email,
       role: editForm.value.role,
+      ...(needsReauth.value && canUsePassword.value
+        ? { password: editPassword.value }
+        : {}),
     });
 
     closeEditModal();

@@ -5011,6 +5011,8 @@
       "role": "Rolle",
       "cancel": "Abbrechen",
       "save": "Speichern",
+      "confirm_password": "Ihr Passwort",
+      "confirm_password_hint": "Die Änderung eines Support- oder Admin-Kontos erfordert Ihr Passwort.",
       "delete_user": "Benutzer löschen",
       "delete_confirm": "Möchten Sie den Benutzer {email} wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden und löscht auch alle zugehörigen Stores."
     },

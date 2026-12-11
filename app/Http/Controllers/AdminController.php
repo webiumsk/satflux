@@ -3,15 +3,18 @@
 namespace App\Http\Controllers;
 
 use App\Models\App;
+use App\Models\AuditLog;
 use App\Models\PosOrder;
 use App\Models\PosTerminal;
 use App\Models\Store;
 use App\Models\User;
 use App\Models\WalletConnection;
+use App\Services\Auth\SensitiveActionAuthorization;
 use App\Services\PlatformOrderStatsService;
 use App\Services\StatsService;
 use App\Services\SubscriptionEntitlementService;
 use App\Services\WalletConnectionValidator;
+use App\Services\WalletSecurity\WalletSecurityNotifier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -22,6 +25,9 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdminController extends Controller
 {
+    /** Roles that can read other merchants' data or manage accounts. */
+    private const STAFF_ROLES = ['support', 'admin'];
+
     /**
      * Platform-wide stats for admin dashboard.
      */
@@ -432,24 +438,37 @@ class AdminController extends Controller
                 'string',
                 Rule::in(['free', 'support', 'admin', 'pro', 'enterprise']),
             ],
+            'password' => ['nullable', 'string'],
         ]);
 
-        $roleChanged = false;
+        $oldRole = $user->role ?? 'free';
+        $oldEmail = $user->email;
+        $newRole = $request->has('role') ? (string) $request->role : $oldRole;
+        $emailChanged = $request->has('email') && $request->email !== $oldEmail;
+        $roleChanged = $newRole !== $oldRole;
 
-        DB::transaction(function () use ($request, $user, &$roleChanged) {
+        // Granting a staff role, or touching an account that already holds one
+        // (its email is a password-reset path into that role), is a privilege
+        // change: the acting admin must re-authenticate, so a hijacked session
+        // alone cannot mint or take over a staff account.
+        $privilegedChange = ($roleChanged && in_array($newRole, self::STAFF_ROLES, true))
+            || (($roleChanged || $emailChanged) && in_array($oldRole, self::STAFF_ROLES, true));
+
+        if ($privilegedChange) {
+            SensitiveActionAuthorization::assertAllowed($request->user(), $request);
+        }
+
+        DB::transaction(function () use ($request, $user, $oldRole, $oldEmail, $newRole, $emailChanged, $roleChanged, $privilegedChange) {
             $updated = [];
 
             if ($request->has('email')) {
-                $oldEmail = $user->email;
                 $user->email = $request->email;
                 $updated['email'] = $oldEmail;
             }
 
             if ($request->has('role')) {
-                $oldRole = $user->role ?? 'free';
-                $user->role = $request->role;
+                $user->role = $newRole;
                 $updated['role'] = $oldRole;
-                $roleChanged = true;
             }
 
             $user->save();
@@ -457,6 +476,17 @@ class AdminController extends Controller
             // Clear cached limits when role changes so the new plan takes effect immediately
             if (isset($updated['role'])) {
                 Cache::forget('user_limits_'.$user->id);
+            }
+
+            if ($privilegedChange) {
+                // audit_logs.target_id is a uuid column - user ids go in metadata.
+                AuditLog::log('admin.user.privilege_changed', 'user', null, [
+                    'target_user_id' => $user->id,
+                    'old_role' => $oldRole,
+                    'new_role' => $newRole,
+                    'role_changed' => $roleChanged,
+                    'email_changed' => $emailChanged,
+                ]);
             }
 
             Log::info('Admin updated user', [
@@ -467,10 +497,22 @@ class AdminController extends Controller
             ]);
         });
 
-        if ($roleChanged) {
+        // Runs whenever a role is submitted (even unchanged), as before: saving
+        // a user re-syncs the subscription that backs a paid role.
+        if ($request->has('role')) {
             app(SubscriptionEntitlementService::class)->syncSubscriptionForAdminRole(
                 $user->fresh() ?? $user,
                 $user->role ?? 'free',
+            );
+        }
+
+        if ($privilegedChange) {
+            app(WalletSecurityNotifier::class)->staffAccountChanged(
+                $user,
+                $request->user(),
+                $oldRole,
+                $newRole,
+                $emailChanged ? $oldEmail : null,
             );
         }
 

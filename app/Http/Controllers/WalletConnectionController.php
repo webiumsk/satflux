@@ -20,6 +20,7 @@ use App\Services\WalletConnectionDetector;
 use App\Services\WalletConnectionService;
 use App\Services\WalletConnectionValidator;
 use App\Services\WalletSecurity\WalletSecurityNotifier;
+use App\Support\Auth\ApiTokenAuth;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -561,6 +562,15 @@ class WalletConnectionController extends Controller
         $store = $connection->store;
         if ($store instanceof Store) {
             $this->securityNotifier->secretRevealed($store, $connection, $request->user(), 'support reveal');
+        }
+
+        // A person revealing someone else's secret is rare and worth every
+        // admin's attention; the config bot (token auth) does it for each new
+        // connection and would only bury that signal.
+        $actor = $request->user();
+        if (! ApiTokenAuth::usesPersonalAccessToken($request)
+            && (! $store instanceof Store || (int) $store->user_id !== (int) $actor->id)) {
+            $this->securityNotifier->staffSecretRevealed($store instanceof Store ? $store : null, $connection, $actor);
         }
 
         return response()->json([
