@@ -246,8 +246,12 @@ and added to its draft.
   text reader marks a draft without a currency as `currency_unresolved` when the
   text shows a currency token or a currency label that it could not resolve
   (several currencies, an unknown one, an ambiguous dollar, one outside the rows
-  read), or when a number stands directly beside one of the other ISO 4217 codes
-  or `BTC`, which the reader lists but does not resolve; such a draft takes neither amount nor currency from a code, so the
+  read), or when an amount stands beside one of the other ISO 4217 codes
+  or `BTC`, which the reader lists but does not resolve: before or after it,
+  joined, across spaces or one cell boundary, also with a sign, such as
+  `48.00 JPY`, `JPY4800` or `JPY -4800`. The row of the document number is left
+  out, and so is a code or number that continues an identifier, such as
+  `INV-TOP2026` or `PHP2026-001`. Such a draft takes neither amount nor currency from a code, so the
   amount is taken only where the text is known to name no currency or names the
   one of the code. In the same way the reader marks a draft without a total as
   `total_unresolved` when any page that is not an annex prints a total row that
@@ -256,7 +260,8 @@ and added to its draft.
   exception is a row such as `Total items: 2`: its label ends in `item(s)`,
   `line(s)`, `position(s)`, `quantity`, `qty`, `unit(s)`, `piece(s)`, `pcs`,
   `package(s)`, `hour(s)`, `day(s)`, `page(s)` or `weight`, and its value is a
-  whole number, alone or followed by one of these words, `h`, `hr(s)` or `kg`.
+  whole number of at most nine digits, alone or followed by one of these words,
+  `h`, `hr(s)` or `kg`. A longer number, such as `1000000000`, sets the mark.
   No other word is recognized, and a decimal, a currency or an unreadable value
   under such a label sets the mark
   (totals that disagree, also across pages whose payment summary was therefore

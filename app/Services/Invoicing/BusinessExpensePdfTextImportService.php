@@ -577,12 +577,18 @@ class BusinessExpensePdfTextImportService
         return $matches[0];
     }
 
-    /** Whether a number stands directly beside a currency code that the reader does not resolve. The end of an identifier is no number. */
+    /** Whether an amount stands beside a currency code that the reader does not resolve. A part of an identifier is no amount. */
     private function namesOtherCurrency(string $text): bool
     {
+        // A document number is an identifier whatever it looks like. The same text in another row can still be an amount.
+        $rows = (string) preg_replace('/(?<![\p{L}\p{N}])(?:'.self::NUMBER_LABELS.')(?![\p{L}\p{N}])\h*:?[ \t]*(?:\n[ \t]*)?[^\n\r\t]+/iu', '', $text);
         $codes = '(?:'.self::OTHER_CURRENCY_CODES.')';
+        // Neither side continues an identifier such as "INV-TOP2026" or "PHP2026-001". A minus after a space is a sign.
+        $start = '(?<![\p{L}\p{N}\/._*])(?<![\p{L}\p{N}]-)';
+        $gap = '(?:[ ]*|\t)';
 
-        return preg_match('/(?<![\p{L}\p{N}\/._*])(?<![\p{L}\p{N}]-)\d[\d .,]*\h?'.$codes.'\b|\b'.$codes.'\h?\d/u', $text) === 1;
+        return preg_match('/'.$start.'\d[\d .,]*'.$gap.$codes.'\b'
+            .'|'.$start.$codes.'(?:'.$gap.'|[ \t]+[+\-][ ]*)\d[\d .,]*(?![\p{L}\p{N}_*-])/u', $rows) === 1;
     }
 
     private function documentType(string $text): ?string

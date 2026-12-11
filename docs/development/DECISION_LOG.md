@@ -72,6 +72,17 @@ code is also a word, such as `PHP 8`; they only withhold the amount of a code.
 A currency that the reader resolves is not disputed by such a code elsewhere in
 the text.
 
+Eighth review round, same day. The code scan missed `JPY  4800` and
+`JPY -4800` and took a document number such as `JPY4800` for an amount. The gap
+between code and amount is now any run of spaces or one cell boundary, a sign
+after a space is accepted, the row of the document number is left out, and a
+code or number that continues an identifier (`INV-TOP2026`, `PHP2026-001`) is
+no evidence. Only the labelled document number is removed as a row; other
+identifiers are told by their shape alone, so an order number such as
+`PHP 2026` or `PHP2026/001` without a label still sets the mark. A slash after
+the number is not taken as part of an identifier, because a price such as
+`CAD 10/month` must stay evidence.
+
 ## Standalone e-invoice XML for expenses - 2026-12-10
 
 The owner approves reading standalone UBL and Cross Industry Invoice XML uploads
