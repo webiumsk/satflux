@@ -2456,6 +2456,12 @@
       "save": "Guardar",
       "confirm_password": "Tu contraseña",
       "confirm_password_hint": "Cambiar una cuenta de soporte o de administrador requiere tu contraseña.",
+      "confirm_code_hint": "Cambiar una cuenta de soporte o de administrador requiere un código de confirmación enviado a tu correo.",
+      "send_code": "Enviar código",
+      "code_sent": "Código enviado a {email}. Es válido durante 10 minutos y solo para este cambio.",
+      "code_label": "Código de confirmación",
+      "resend_code": "Enviar un código nuevo",
+      "code_send_failed": "No se pudo enviar el código. Inténtalo de nuevo.",
       "delete_user": "Eliminar usuario",
       "delete_confirm": "¿Está seguro de que desea eliminar al usuario {email}? Esta acción no se puede deshacer y también eliminará todas las tiendas asociadas."
     },

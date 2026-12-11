@@ -270,24 +270,16 @@
               />
             </div>
 
-            <div v-if="needsReauth && canUsePassword">
-              <label
-                for="edit-confirm-password"
-                class="block text-sm font-medium text-gray-300 mb-2"
-                >{{ t("admin.user_detail.confirm_password") }}</label
-              >
-              <input
-                id="edit-confirm-password"
-                v-model="editPassword"
-                type="password"
-                autocomplete="current-password"
-                required
-                class="appearance-none block w-full px-4 py-2 border border-gray-600 rounded-lg shadow-sm placeholder-gray-500 text-white bg-gray-700/50 focus:outline-none focus:ring-2 focus:ring-indigo-500 sm:text-sm"
-              />
-              <p class="text-xs text-gray-400 mt-2">
-                {{ t("admin.user_detail.confirm_password_hint") }}
-              </p>
-            </div>
+            <StaffChangeConfirmation
+              v-if="needsReauth"
+              v-model:password="editPassword"
+              v-model:code="editCode"
+              :user-id="editForm.id"
+              :email="editForm.email"
+              :role="editForm.role"
+              :can-use-password="canUsePassword"
+              id-prefix="edit"
+            />
 
             <div
               v-if="editError"
@@ -367,15 +359,14 @@ import { ref, computed, onMounted } from "vue";
 import api from "../../services/api";
 import { useAuthStore } from "../../store/auth";
 import Select from "../../components/ui/Select.vue";
+import StaffChangeConfirmation from "../../components/admin/StaffChangeConfirmation.vue";
 import { getApiErrorMessage } from "../../composables/useApiError";
 import { formatDateTime } from "../../utils/formatDateTime";
-import { useI18n } from "vue-i18n";
 import {
   isStaffAccountChange,
   type AdminEditableUser,
 } from "../../utils/staffAccountChange";
 
-const { t } = useI18n();
 const authStore = useAuthStore();
 const currentUser = computed(() => authStore.user);
 
@@ -417,6 +408,7 @@ const editForm = ref({
 });
 const editOriginal = ref<AdminEditableUser>({ email: "", role: "free" });
 const editPassword = ref("");
+const editCode = ref("");
 const needsReauth = computed(() =>
   isStaffAccountChange(editOriginal.value, editForm.value),
 );
@@ -477,6 +469,7 @@ const openEditModal = (user: AdminUserRow) => {
   };
   editOriginal.value = { email: editForm.value.email, role: editForm.value.role };
   editPassword.value = "";
+  editCode.value = "";
   editError.value = "";
   showEditModal.value = true;
 };
@@ -489,6 +482,7 @@ const closeEditModal = () => {
     role: "free",
   };
   editPassword.value = "";
+  editCode.value = "";
   editError.value = "";
 };
 
@@ -502,8 +496,10 @@ const handleUpdateUser = async () => {
     await api.put(`/admin/users/${editForm.value.id}`, {
       email: editForm.value.email,
       role: editForm.value.role,
-      ...(needsReauth.value && canUsePassword.value
-        ? { password: editPassword.value }
+      ...(needsReauth.value
+        ? canUsePassword.value
+          ? { password: editPassword.value }
+          : { code: editCode.value }
         : {}),
     });
 

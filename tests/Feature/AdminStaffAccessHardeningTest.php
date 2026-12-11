@@ -173,22 +173,6 @@ class AdminStaffAccessHardeningTest extends TestCase
     }
 
     #[Test]
-    public function passwordless_admin_can_grant_from_a_session_but_never_with_a_token(): void
-    {
-        $admin = User::factory()->admin()->create([
-            'guest_recovery_public_key' => str_repeat('a', 64),
-            'guest_recovery_enrolled_at' => now(),
-        ]);
-        $target = User::factory()->create(['role' => 'free']);
-
-        $this->actingAs($admin)
-            ->putJson("/api/admin/users/{$target->id}", ['role' => 'support'])
-            ->assertOk();
-
-        $this->assertSame('support', $target->fresh()->role);
-    }
-
-    #[Test]
     public function staff_reveal_from_a_session_alerts_admins_but_bot_token_reveal_does_not(): void
     {
         $admin = User::factory()->admin()->create();

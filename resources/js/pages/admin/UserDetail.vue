@@ -272,24 +272,16 @@
                 placeholder="Select role"
               />
             </div>
-            <div v-if="needsReauth && canUsePassword">
-              <label
-                for="detail-confirm-password"
-                class="block text-sm font-medium text-gray-300 mb-2"
-                >{{ t("admin.user_detail.confirm_password") }}</label
-              >
-              <input
-                id="detail-confirm-password"
-                v-model="editPassword"
-                type="password"
-                autocomplete="current-password"
-                required
-                class="appearance-none block w-full px-4 py-2 border border-gray-600 rounded-lg shadow-sm placeholder-gray-500 text-white bg-gray-700/50 focus:outline-none focus:ring-2 focus:ring-indigo-500 sm:text-sm"
-              />
-              <p class="text-xs text-gray-400 mt-2">
-                {{ t("admin.user_detail.confirm_password_hint") }}
-              </p>
-            </div>
+            <StaffChangeConfirmation
+              v-if="needsReauth"
+              v-model:password="editPassword"
+              v-model:code="editCode"
+              :user-id="user?.id ?? null"
+              :email="editForm.email"
+              :role="editForm.role"
+              :can-use-password="canUsePassword"
+              id-prefix="detail"
+            />
             <div
               v-if="editError"
               class="rounded-lg bg-red-500/10 border border-red-500/20 p-3"
@@ -367,6 +359,7 @@ import { useI18n } from "vue-i18n";
 import { useAuthStore } from "../../store/auth";
 import api from "../../services/api";
 import Select from "../../components/ui/Select.vue";
+import StaffChangeConfirmation from "../../components/admin/StaffChangeConfirmation.vue";
 import WalletTypeIcon from "../../components/WalletTypeIcon.vue";
 import { getApiErrorMessage } from "../../composables/useApiError";
 import {
@@ -386,6 +379,7 @@ const showDeleteConfirm = ref(false);
 const editForm = ref({ email: "", role: "free" });
 const editOriginal = ref<AdminEditableUser>({ email: "", role: "free" });
 const editPassword = ref("");
+const editCode = ref("");
 const updateLoading = ref(false);
 const deleteLoading = ref(false);
 const editError = ref("");
@@ -445,6 +439,7 @@ const openEditModal = () => {
   editForm.value = { email: user.value.email, role: user.value.role || "free" };
   editOriginal.value = { ...editForm.value };
   editPassword.value = "";
+  editCode.value = "";
   editError.value = "";
   showEditModal.value = true;
 };
@@ -452,6 +447,7 @@ const openEditModal = () => {
 const closeEditModal = () => {
   showEditModal.value = false;
   editPassword.value = "";
+  editCode.value = "";
 };
 
 const handleUpdateUser = async () => {
@@ -461,8 +457,10 @@ const handleUpdateUser = async () => {
   try {
     await api.put(`/admin/users/${user.value.id}`, {
       ...editForm.value,
-      ...(needsReauth.value && canUsePassword.value
-        ? { password: editPassword.value }
+      ...(needsReauth.value
+        ? canUsePassword.value
+          ? { password: editPassword.value }
+          : { code: editCode.value }
         : {}),
     });
     user.value = { ...user.value, ...editForm.value };

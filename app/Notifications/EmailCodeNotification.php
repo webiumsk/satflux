@@ -41,6 +41,8 @@ class EmailCodeNotification extends Notification
             $mail->line('Someone asked to change the wallet connection of your satflux.io store. Enter this code in satflux.io to continue:');
         } elseif ($this->purpose === EmailVerificationChallenge::PURPOSE_CASHU_CHANGE_RECOVERY) {
             $mail->line('Someone requested Cashu change recovery for your satflux.io store. Enter this code only for the export or verification action you requested:');
+        } elseif ($this->purpose === EmailVerificationChallenge::PURPOSE_STAFF_ACCESS_CHANGE) {
+            $mail->line('Someone signed in as you asked to change support or admin access on satflux.io. Enter this code only if you started that change yourself:');
         } else {
             $mail->line('Enter this code in satflux.io to confirm your email address:');
         }

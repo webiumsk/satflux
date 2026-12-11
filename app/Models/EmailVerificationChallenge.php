@@ -37,10 +37,14 @@ class EmailVerificationChallenge extends Model
 
     public const PURPOSE_CASHU_CHANGE_RECOVERY = 'cashu_change_recovery';
 
+    /** Admin granting, removing or re-pointing a staff account (StaffAccessChangeConfirmation). */
+    public const PURPOSE_STAFF_ACCESS_CHANGE = 'staff_access_change';
+
     public const PURPOSES = [
         self::PURPOSE_GUEST_UPGRADE,
         self::PURPOSE_WALLET_CONNECTION_CHANGE,
         self::PURPOSE_CASHU_CHANGE_RECOVERY,
+        self::PURPOSE_STAFF_ACCESS_CHANGE,
     ];
 
     protected $fillable = [

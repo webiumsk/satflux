@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\EmailCodeChallengeException;
 use App\Models\App;
 use App\Models\AuditLog;
 use App\Models\PosOrder;
@@ -9,7 +10,8 @@ use App\Models\PosTerminal;
 use App\Models\Store;
 use App\Models\User;
 use App\Models\WalletConnection;
-use App\Services\Auth\SensitiveActionAuthorization;
+use App\Services\Auth\EmailCodeChallengeService;
+use App\Services\Auth\StaffAccessChangeConfirmation;
 use App\Services\PlatformOrderStatsService;
 use App\Services\StatsService;
 use App\Services\SubscriptionEntitlementService;
@@ -26,6 +28,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class AdminController extends Controller
 {
     /** Roles that can read other merchants' data or manage accounts. */
+    private const ROLES = ['free', 'support', 'admin', 'pro', 'enterprise'];
+
     private const STAFF_ROLES = ['support', 'admin'];
 
     /**
@@ -420,6 +424,68 @@ class AdminController extends Controller
     }
 
     /**
+     * Step 1 of a staff access change for an admin without a password: email
+     * the acting admin a code bound to exactly this change. Password accounts
+     * are told to confirm with their password instead (no mail is sent).
+     */
+    public function requestStaffChangeCode(Request $request, User $user): JsonResponse
+    {
+        $request->validate([
+            'email' => ['sometimes', 'required', 'email', 'max:255'],
+            'role' => ['sometimes', 'required', 'string', Rule::in(self::ROLES)],
+        ]);
+
+        $actor = $request->user();
+        $oldRole = $user->role ?? 'free';
+        $newRole = $request->has('role') ? (string) $request->role : $oldRole;
+        $newEmail = $request->has('email') ? (string) $request->email : (string) $user->email;
+
+        if (! self::isPrivilegedChange($oldRole, $newRole, $newEmail !== $user->email)) {
+            return response()->json(['data' => ['required' => false]]);
+        }
+
+        $confirmation = app(StaffAccessChangeConfirmation::class);
+        if ($confirmation->method($actor) === StaffAccessChangeConfirmation::METHOD_PASSWORD) {
+            return response()->json(['data' => [
+                'required' => true,
+                'method' => StaffAccessChangeConfirmation::METHOD_PASSWORD,
+            ]]);
+        }
+
+        try {
+            $challenge = $confirmation->issueCode($actor, [
+                'target_user_id' => $user->id,
+                'role' => $newRole,
+                'email' => $newEmail,
+            ]);
+        } catch (EmailCodeChallengeException $e) {
+            throw $e;
+        } catch (\RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], 502);
+        }
+
+        return response()->json(['data' => [
+            'required' => true,
+            'method' => StaffAccessChangeConfirmation::METHOD_EMAIL_CODE,
+            'challenge' => app(EmailCodeChallengeService::class)->summary($challenge),
+        ]]);
+    }
+
+    /**
+     * Granting a staff role, or touching an account that already holds one
+     * (its email is a password-reset path into that role), is a privilege
+     * change: the acting admin must confirm it a second time, so a hijacked
+     * session alone cannot mint or take over a staff account.
+     */
+    private static function isPrivilegedChange(string $oldRole, string $newRole, bool $emailChanged): bool
+    {
+        $roleChanged = $newRole !== $oldRole;
+
+        return ($roleChanged && in_array($newRole, self::STAFF_ROLES, true))
+            || (($roleChanged || $emailChanged) && in_array($oldRole, self::STAFF_ROLES, true));
+    }
+
+    /**
      * Update a user.
      */
     public function update(Request $request, User $user)
@@ -436,14 +502,19 @@ class AdminController extends Controller
                 'sometimes',
                 'required',
                 'string',
-                Rule::in(['free', 'support', 'admin', 'pro', 'enterprise']),
+                Rule::in(self::ROLES),
             ],
             'password' => ['nullable', 'string'],
+            'code' => ['nullable', 'string', 'max:16'],
         ]);
 
         $actor = $request->user();
+        $confirmation = app(StaffAccessChangeConfirmation::class);
+        // Checked before the transaction opens so a wrong guess is counted
+        // even though the request is rejected.
+        $grant = $confirmation->verifySubmittedCode($actor, $request);
 
-        $change = DB::transaction(function () use ($request, $user, $actor) {
+        $change = DB::transaction(function () use ($request, $user, $actor, $confirmation, $grant) {
             // Decide on the locked row, not on the route-bound copy: if a
             // promotion commits between route binding and this write, an email
             // change judged against the stale "free" role would skip the
@@ -456,15 +527,15 @@ class AdminController extends Controller
             $emailChanged = $request->has('email') && $request->email !== $oldEmail;
             $roleChanged = $newRole !== $oldRole;
 
-            // Granting a staff role, or touching an account that already holds
-            // one (its email is a password-reset path into that role), is a
-            // privilege change: the acting admin must re-authenticate, so a
-            // hijacked session alone cannot mint or take over a staff account.
-            $privilegedChange = ($roleChanged && in_array($newRole, self::STAFF_ROLES, true))
-                || (($roleChanged || $emailChanged) && in_array($oldRole, self::STAFF_ROLES, true));
+            $privilegedChange = self::isPrivilegedChange($oldRole, $newRole, $emailChanged);
 
+            $confirmedBy = null;
             if ($privilegedChange) {
-                SensitiveActionAuthorization::assertAllowed($actor, $request);
+                $confirmedBy = $confirmation->assertConfirmed($actor, $request, $grant, [
+                    'target_user_id' => $target->id,
+                    'role' => $newRole,
+                    'email' => $request->has('email') ? (string) $request->email : (string) $oldEmail,
+                ]);
             }
 
             $updated = [];
@@ -494,6 +565,7 @@ class AdminController extends Controller
                     'new_role' => $newRole,
                     'role_changed' => $roleChanged,
                     'email_changed' => $emailChanged,
+                    'confirmed_by' => $confirmedBy,
                 ], $actor->id);
             }
 

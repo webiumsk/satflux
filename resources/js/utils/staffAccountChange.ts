@@ -8,8 +8,9 @@ export interface AdminEditableUser {
 
 /**
  * Mirrors AdminController::update: granting a staff role, or changing the
- * role or email of an account that already holds one, needs the acting
- * admin's password.
+ * role or email of an account that already holds one, needs a second
+ * confirmation from the acting admin (password, or an emailed code for
+ * accounts without one).
  */
 export function isStaffAccountChange(
   original: AdminEditableUser,

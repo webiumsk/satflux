@@ -5013,6 +5013,12 @@
       "save": "Uložit",
       "confirm_password": "Vaše heslo",
       "confirm_password_hint": "Změna support nebo admin účtu vyžaduje vaše heslo.",
+      "confirm_code_hint": "Změna účtu podpory nebo admina vyžaduje potvrzovací kód zaslaný na váš email.",
+      "send_code": "Poslat kód",
+      "code_sent": "Kód jsme poslali na {email}. Platí 10 minut a jen pro tuto změnu.",
+      "code_label": "Potvrzovací kód",
+      "resend_code": "Poslat nový kód",
+      "code_send_failed": "Kód se nepodařilo odeslat. Zkuste to znovu.",
       "delete_user": "Smazat uživatele",
       "delete_confirm": "Opravdu chcete smazat uživatele {email}? Tuto akci nelze vrátit a smaže i všechny související obchody."
     },

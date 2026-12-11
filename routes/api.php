@@ -1140,6 +1140,8 @@ Route::middleware(['auth:sanctum', RequireVerifiedEmail::class, 'throttle:api-us
         Route::get('/admin/users/{user}', [AdminController::class, 'show']);
         Route::put('/admin/users/{user}', [AdminController::class, 'update'])
             ->middleware(AuditLog::class.':admin.user.updated');
+        Route::post('/admin/users/{user}/staff-change-code', [AdminController::class, 'requestStaffChangeCode'])
+            ->middleware('throttle:email-code-send');
         Route::delete('/admin/users/{user}', [AdminController::class, 'destroy'])
             ->middleware(AuditLog::class.':admin.user.deleted');
 
