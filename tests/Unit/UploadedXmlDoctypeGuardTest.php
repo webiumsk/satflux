@@ -57,6 +57,19 @@ class UploadedXmlDoctypeGuardTest extends TestCase
     }
 
     #[Test]
+    public function an_empty_or_malformed_bank_statement_is_a_validation_error(): void
+    {
+        foreach (['', '   ', '<Document><Ntry>'] as $contents) {
+            try {
+                (new Camt053Parser)->parse($contents);
+                $this->fail('Expected a validation error for '.json_encode($contents));
+            } catch (ValidationException $e) {
+                $this->assertSame(['Invalid CAMT.053 XML file.'], $e->errors()['file']);
+            }
+        }
+    }
+
+    #[Test]
     public function bank_statement_with_entities_is_rejected_before_any_value_is_read(): void
     {
         $xml = $this->statement('<!DOCTYPE Document [<!ENTITY a "AAAAAAAAAA">]>', str_repeat('&a;', 50));

@@ -31,7 +31,8 @@ class Camt053Parser implements BankStatementParser
             // A bank statement has no document type declaration. One that
             // declares entities expands them when values are read, in memory
             // PHP's limit does not cover - a small upload could exhaust the host.
-            $xml = $document->loadXML($contents, LIBXML_NONET) && $document->doctype === null
+            // loadXML() throws on an empty string instead of returning false.
+            $xml = $contents !== '' && $document->loadXML($contents, LIBXML_NONET) && $document->doctype === null
                 ? simplexml_import_dom($document)
                 : null;
         } finally {
