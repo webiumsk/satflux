@@ -832,6 +832,15 @@ async function handleSettingsSubmit() {
     // A save that left the policy out returns none and changes nothing here.
     if (settings.value && typeof saved?.speed_policy === "string") {
       settings.value.speed_policy = saved.speed_policy;
+      // An edit made while the save was in flight can hold the retired
+      // policy this save just removed from the choices; fall back to what
+      // was saved. Any choice still on offer stays as the user left it.
+      const offered = speedPolicyOptions.value.some(
+        (option) => option.value === settingsForm.value.speed_policy,
+      );
+      if (!offered) {
+        settingsForm.value.speed_policy = saved.speed_policy;
+      }
     }
     flashStore.success(t("settings.settings_updated"));
     emit("update-store"); // Notify parent to refresh store data if needed

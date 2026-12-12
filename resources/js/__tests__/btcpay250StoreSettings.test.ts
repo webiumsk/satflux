@@ -131,6 +131,27 @@ describe('confirmation choices after a save', () => {
     expect(policies(wrapper)).toEqual({ legacy: false, values: ['MediumSpeed', 'LowMediumSpeed', 'LowSpeed'] });
   });
 
+  it.each([
+    ['falls back to the saved policy when the form returned to the retired one', 'HighSpeed', 'MediumSpeed'],
+    ['keeps a choice that is still offered', 'LowSpeed', 'LowSpeed'],
+  ])('after an edit during the save, %s', async (_name, editedDuringSave, expected) => {
+    const wrapper = await settings({ speed_policy: 'HighSpeed' });
+    const form = wrapper.findComponent({ name: 'StoreSettingsPayment' }).props('form');
+    form.speed_policy = 'MediumSpeed';
+    let finishSave!: (saved: Record<string, unknown>) => void;
+    mocks.update.mockReturnValue(new Promise(resolve => { finishSave = resolve; }));
+    (wrapper.get('form').element as HTMLFormElement).requestSubmit();
+    await flushPromises();
+    expect(mocks.update.mock.calls[0][1].speed_policy).toBe('MediumSpeed');
+
+    form.speed_policy = editedDuringSave;
+    finishSave({ speed_policy: 'MediumSpeed' });
+    await flushPromises();
+
+    expect(policies(wrapper)).toEqual({ legacy: false, values: ['MediumSpeed', 'LowMediumSpeed', 'LowSpeed'] });
+    expect(wrapper.findComponent({ name: 'StoreSettingsPayment' }).props('form').speed_policy).toBe(expected);
+  });
+
   it('keeps the loaded choices when the save fails', async () => {
     const wrapper = await settings({ speed_policy: 'HighSpeed' });
     wrapper.findComponent({ name: 'StoreSettingsPayment' }).props('form').speed_policy = 'MediumSpeed';
