@@ -1,6 +1,16 @@
 {
     # Email pre Let's Encrypt (použije sa len pri HTTPS doméne)
     email {$ACME_EMAIL:admin@localhost}
+
+    # Production sits behind Cloudflare. Without this the app only ever sees
+    # Cloudflare edge addresses, so audit logs and rate limits cannot tell
+    # clients apart. CF-Connecting-IP is honoured ONLY when the connection
+    # comes from a Cloudflare range (https://www.cloudflare.com/ips/ - keep in
+    # sync); a direct connection keeps its own address and cannot spoof one.
+    servers {
+        trusted_proxies static 173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32
+        client_ip_headers CF-Connecting-IP
+    }
 }
 
 # SITE_ADDRESS určuje mód:
@@ -11,7 +21,10 @@
     bind 0.0.0.0
 
     # Proxy na nginx (ktorý spracuje PHP cez PHP-FPM)
-    reverse_proxy nginx:80
+    # Hand nginx/PHP exactly one address: the client resolved above.
+    reverse_proxy nginx:80 {
+        header_up X-Forwarded-For {client_ip}
+    }
 
     # Logovanie (stdout = Docker-friendly)
     log {

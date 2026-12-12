@@ -3161,6 +3161,20 @@
             "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
         },
         {
+            "route": "POST api/admin/users/{user}/staff-change-code",
+            "action": "App\\Http\\Controllers\\AdminController@requestStaffChangeCode",
+            "middleware": [
+                "api",
+                "auth:sanctum",
+                "App\\Http\\Middleware\\RequireVerifiedEmail",
+                "throttle:api-user",
+                "App\\Http\\Middleware\\EnsureAdminRole",
+                "throttle:email-code-send"
+            ],
+            "status": "excluded",
+            "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
+        },
+        {
             "route": "POST api/admin/wallet-connections/{connection}/accept-payee",
             "action": "App\\Http\\Controllers\\Admin\\WalletChangeLogController@acceptPayee",
             "middleware": [

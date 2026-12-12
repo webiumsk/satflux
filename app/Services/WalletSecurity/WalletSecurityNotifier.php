@@ -10,6 +10,7 @@ use App\Notifications\WalletConfigDriftNotification;
 use App\Notifications\WalletPayeeMismatchNotification;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 /**
  * Security-grade wallet events for merchants and admins: in-app "security"
@@ -20,6 +21,8 @@ use Illuminate\Support\Facades\Log;
 class WalletSecurityNotifier
 {
     public const TYPE = 'security';
+
+    public const MAX_TITLE_LENGTH = 255;
 
     public function walletReplaced(Store $store, WalletConnection $connection, ?User $actor): void
     {
@@ -46,6 +49,57 @@ class WalletSecurityNotifier
             .' ('.$context.'). If this was not you, rotate the credential in your wallet app and reconnect.',
             connection: $connection,
         );
+    }
+
+    /**
+     * A support/admin person revealed a merchant's wallet secret from a browser
+     * session. Bot reveals (personal access token) are routine and stay out of
+     * the admin feed; the merchant is told about every reveal either way.
+     */
+    public function staffSecretRevealed(?Store $store, WalletConnection $connection, User $actor): void
+    {
+        $owner = $store?->user;
+        $this->adminAlert(
+            'Wallet secret revealed by staff: '.($store->name ?? 'unknown store'),
+            'Wallet connection secret of "'.($store->name ?? 'unknown store').'" (owner '
+            .($owner instanceof User && $owner->email ? $owner->email : 'unknown').', '.$this->typeLabel($connection).') was revealed by '
+            .self::describeUser($actor).' ('.($actor->role ?? 'free').') from a browser session.'
+            .' If this was not an expected support action, treat the account as compromised.',
+            16753920,
+            $connection,
+            '/support/wallet-connections',
+            'Support wallet connections',
+        );
+    }
+
+    /**
+     * A staff role was granted or removed, or the email of a staff account was
+     * changed (its password-reset path). Every admin sees who did it.
+     */
+    public function staffAccountChanged(User $target, User $actor, string $oldRole, string $newRole, ?string $oldEmail = null): void
+    {
+        $changes = [];
+        if ($oldRole !== $newRole) {
+            $changes[] = 'role '.$oldRole.' -> '.$newRole;
+        }
+        if ($oldEmail !== null) {
+            $changes[] = 'email '.$oldEmail.' -> '.($target->email ?: 'none');
+        }
+
+        $this->adminAlert(
+            'Staff access changed: '.self::describeUser($target),
+            'Account '.self::describeUser($target).' was changed by '.self::describeUser($actor).': '.implode(', ', $changes).'.'
+            .' If you did not expect this, revoke the role and sign the acting admin out everywhere.',
+            16711680,
+            null,
+            '/admin/users/'.$target->id,
+            'User detail',
+        );
+    }
+
+    private static function describeUser(User $user): string
+    {
+        return ($user->email ?: 'no email').' (#'.$user->id.')';
     }
 
     /** @param array{changed: string[], added: string[], removed: string[], details?: array<string, array{expected: string|null, actual: string|null}>} $diff */
@@ -145,12 +199,16 @@ class WalletSecurityNotifier
     }
 
     /** In-app security message for every admin plus the support Discord webhook. */
-    public function adminAlert(string $title, string $body, int $color, ?WalletConnection $connection = null): void
+    public function adminAlert(string $title, string $body, int $color, ?WalletConnection $connection = null, ?string $path = null, string $linkText = 'Wallet change log'): void
     {
-        $link = rtrim((string) config('app.url'), '/').'/admin/wallet-changes';
+        $link = rtrim((string) config('app.url'), '/').($path ?? '/admin/wallet-changes');
+        // user_messages.title is varchar(255); an over-long title (a 255-char
+        // e-mail, a long store name) would fail the insert and drop the alert.
+        // The body always carries the full identity.
+        $title = Str::limit($title, self::MAX_TITLE_LENGTH - 3, '...');
         try {
-            User::query()->where('role', 'admin')->each(function (User $admin) use ($title, $body, $link, $connection) {
-                UserMessage::createForUser($admin->id, $title, $body, self::TYPE, $link, 'Wallet change log', $connection?->id);
+            User::query()->where('role', 'admin')->each(function (User $admin) use ($title, $body, $link, $linkText, $connection) {
+                UserMessage::createForUser($admin->id, $title, $body, self::TYPE, $link, $linkText, $connection?->id);
             });
         } catch (\Throwable $e) {
             Log::error('Failed to create admin wallet security message', ['error' => $e->getMessage()]);

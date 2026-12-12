@@ -3,9 +3,11 @@
 namespace App\Services;
 
 use App\Models\WebhookEvent;
+use App\Support\Auth\ApiTokenAuth;
 use App\Support\ErrorRateCounter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Laravel\Sanctum\PersonalAccessToken;
 
 /**
  * System health checks (P1 phase 7). Each check returns ok/failed with a
@@ -14,7 +16,10 @@ use Illuminate\Support\Facades\Http;
  */
 class SystemHealthService
 {
-    public const CHECKS = ['database', 'queue', 'btcpay', 'relay', 'disk', 'webhooks', 'errors'];
+    public const CHECKS = ['database', 'queue', 'btcpay', 'relay', 'disk', 'webhooks', 'errors', 'tokens'];
+
+    /** API tokens this close to expiry (or without one) fail the tokens check. */
+    public const TOKEN_EXPIRY_WARNING_DAYS = 14;
 
     /** Free disk space below this fails the disk check. */
     public const MIN_FREE_DISK_BYTES = 500 * 1024 * 1024;
@@ -161,6 +166,62 @@ class SystemHealthService
         return [
             'ok' => $ageHours <= self::WEBHOOK_STALE_HOURS,
             'detail' => 'last event '.round($ageHours, 1).'h ago',
+        ];
+    }
+
+    /**
+     * API tokens are bearer secrets for headless clients (the BTCPay config
+     * bot). One that never expires stays usable forever if it leaks; one that
+     * is about to expire will silently stop the bot.
+     *
+     * @return array{ok: bool, detail: string}
+     */
+    protected function checkTokens(): array
+    {
+        $tokens = PersonalAccessToken::query()->get(['id', 'name', 'expires_at']);
+        if ($tokens->isEmpty()) {
+            return ['ok' => true, 'detail' => 'no API tokens'];
+        }
+
+        $warnBefore = now()->addDays(self::TOKEN_EXPIRY_WARNING_DAYS);
+        $problems = [];
+        $botTokenAffected = false;
+        $otherTokenIds = [];
+        foreach ($tokens as $token) {
+            $label = $token->name.' #'.$token->id;
+            if ($token->expires_at === null) {
+                $problems[] = $label.' never expires';
+            } elseif ($token->expires_at->isPast()) {
+                $problems[] = $label.' expired '.$token->expires_at->toDateString();
+            } elseif ($token->expires_at->lte($warnBefore)) {
+                $problems[] = $label.' expires '.$token->expires_at->toDateString();
+            } else {
+                continue;
+            }
+
+            if ($token->name === ApiTokenAuth::CONFIG_BOT_TOKEN_NAME) {
+                $botTokenAffected = true;
+            } else {
+                $otherTokenIds[] = '#'.$token->id;
+            }
+        }
+
+        if ($problems === []) {
+            return ['ok' => true, 'detail' => $tokens->count().' API token(s), none near expiry'];
+        }
+
+        // The rotation command only replaces the bot's own named tokens.
+        $remedies = [];
+        if ($botTokenAffected) {
+            $remedies[] = 'rotate the bot token with: php artisan bot:issue-token <bot-email>';
+        }
+        if ($otherTokenIds !== []) {
+            $remedies[] = 'revoke or replace token '.implode(', ', $otherTokenIds).' by id';
+        }
+
+        return [
+            'ok' => false,
+            'detail' => implode('; ', $problems).' - '.implode('; ', $remedies),
         ];
     }
 }

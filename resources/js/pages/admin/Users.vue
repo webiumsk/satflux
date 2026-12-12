@@ -270,6 +270,17 @@
               />
             </div>
 
+            <StaffChangeConfirmation
+              v-if="needsReauth"
+              v-model:password="editPassword"
+              v-model:code="editCode"
+              :user-id="editForm.id"
+              :email="editForm.email"
+              :role="editForm.role"
+              :can-use-password="canUsePassword"
+              id-prefix="edit"
+            />
+
             <div
               v-if="editError"
               class="rounded-lg bg-red-500/10 border border-red-500/20 p-3"
@@ -348,8 +359,13 @@ import { ref, computed, onMounted } from "vue";
 import api from "../../services/api";
 import { useAuthStore } from "../../store/auth";
 import Select from "../../components/ui/Select.vue";
+import StaffChangeConfirmation from "../../components/admin/StaffChangeConfirmation.vue";
 import { getApiErrorMessage } from "../../composables/useApiError";
 import { formatDateTime } from "../../utils/formatDateTime";
+import {
+  isStaffAccountChange,
+  type AdminEditableUser,
+} from "../../utils/staffAccountChange";
 
 const authStore = useAuthStore();
 const currentUser = computed(() => authStore.user);
@@ -390,6 +406,16 @@ const editForm = ref({
   email: "",
   role: "free",
 });
+const editOriginal = ref<AdminEditableUser>({ email: "", role: "free" });
+const editPassword = ref("");
+const editCode = ref("");
+const needsReauth = computed(() =>
+  isStaffAccountChange(editOriginal.value, editForm.value),
+);
+// Accounts signed in with a recovery phrase have no password to confirm with.
+const canUsePassword = computed(
+  () => authStore.user?.can_use_password_login !== false,
+);
 const updateLoading = ref(false);
 const editError = ref("");
 
@@ -441,6 +467,9 @@ const openEditModal = (user: AdminUserRow) => {
     email: user.email,
     role: user.role || "merchant",
   };
+  editOriginal.value = { email: editForm.value.email, role: editForm.value.role };
+  editPassword.value = "";
+  editCode.value = "";
   editError.value = "";
   showEditModal.value = true;
 };
@@ -452,6 +481,8 @@ const closeEditModal = () => {
     email: "",
     role: "free",
   };
+  editPassword.value = "";
+  editCode.value = "";
   editError.value = "";
 };
 
@@ -465,6 +496,11 @@ const handleUpdateUser = async () => {
     await api.put(`/admin/users/${editForm.value.id}`, {
       email: editForm.value.email,
       role: editForm.value.role,
+      ...(needsReauth.value
+        ? canUsePassword.value
+          ? { password: editPassword.value }
+          : { code: editCode.value }
+        : {}),
     });
 
     closeEditModal();
