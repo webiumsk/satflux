@@ -101,7 +101,6 @@ watch(
   () => [props.userId, props.email, props.role],
   () => {
     changeGeneration++;
-    sending.value = false;
     sentTo.value = "";
     sendError.value = "";
     code.value = "";
@@ -128,9 +127,10 @@ const sendCode = async () => {
     if (requestedFor !== changeGeneration) return;
     sendError.value = getApiErrorMessage(e, t("admin.user_detail.code_send_failed"));
   } finally {
-    if (requestedFor === changeGeneration) {
-      sending.value = false;
-    }
+    // Only one request is ever in flight (the button is disabled meanwhile),
+    // so it alone ends the sending state - editing the form must not allow
+    // a second send before this one has settled.
+    sending.value = false;
   }
 };
 </script>
