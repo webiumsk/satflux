@@ -114,6 +114,40 @@ describe('store settings on either BTCPay generation', () => {
   });
 });
 
+describe('confirmation choices after a save', () => {
+  const policies = (wrapper: Awaited<ReturnType<typeof settings>>) => {
+    const payment = wrapper.findComponent({ name: 'StoreSettingsPayment' });
+    return {
+      legacy: payment.props('legacyZeroConfirmation'),
+      values: (payment.props('speedPolicyOptions') as { value: string }[]).map(option => option.value),
+    };
+  };
+
+  it('drops the retired policy and its hint once the store saved another one', async () => {
+    const wrapper = await settings({ speed_policy: 'HighSpeed' });
+    wrapper.findComponent({ name: 'StoreSettingsPayment' }).props('form').speed_policy = 'MediumSpeed';
+    mocks.update.mockResolvedValue({ speed_policy: 'MediumSpeed' });
+    expect((await savedPayload(wrapper)).speed_policy).toBe('MediumSpeed');
+    expect(policies(wrapper)).toEqual({ legacy: false, values: ['MediumSpeed', 'LowMediumSpeed', 'LowSpeed'] });
+  });
+
+  it('keeps the loaded choices when the save fails', async () => {
+    const wrapper = await settings({ speed_policy: 'HighSpeed' });
+    wrapper.findComponent({ name: 'StoreSettingsPayment' }).props('form').speed_policy = 'MediumSpeed';
+    mocks.update.mockRejectedValue(new Error('synthetic save failure'));
+    await savedPayload(wrapper);
+    expect(mocks.error).toHaveBeenCalledOnce();
+    expect(policies(wrapper)).toEqual({ legacy: true, values: ['HighSpeed', 'MediumSpeed', 'LowMediumSpeed', 'LowSpeed'] });
+  });
+
+  it('keeps the loaded choices when the save did not carry a policy', async () => {
+    const wrapper = await settings({ speed_policy: 'HighSpeed' });
+    mocks.update.mockResolvedValue({ speed_policy: null });
+    await savedPayload(wrapper);
+    expect(policies(wrapper).legacy).toBe(true);
+  });
+});
+
 describe('checkout tab language controls', () => {
   function checkout(checkoutLanguageSupported: boolean) {
     return mount(StoreSettingsCheckout, {

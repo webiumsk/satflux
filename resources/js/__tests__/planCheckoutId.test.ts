@@ -3,24 +3,32 @@ import { planCheckoutIdFromQuery } from '../utils/planCheckoutId';
 
 describe('planCheckoutIdFromQuery', () => {
   it('reads the BTCPay 2.5.0 parameter', () => {
-    expect(planCheckoutIdFromQuery({ planCheckoutId: 'checkout_new' })).toBe('checkout_new');
+    expect(planCheckoutIdFromQuery({ planCheckoutId: 'checkout_new' })).toEqual({ status: 'found', id: 'checkout_new' });
   });
 
   it('reads the parameter older BTCPay hosts append', () => {
-    expect(planCheckoutIdFromQuery({ checkoutPlanId: 'checkout_old' })).toBe('checkout_old');
+    expect(planCheckoutIdFromQuery({ checkoutPlanId: 'checkout_old' })).toEqual({ status: 'found', id: 'checkout_old' });
   });
 
-  it('prefers the new parameter when both are present', () => {
-    expect(planCheckoutIdFromQuery({ planCheckoutId: 'checkout_new', checkoutPlanId: 'checkout_old' })).toBe('checkout_new');
+  it('accepts both parameters when they name the same checkout', () => {
+    expect(planCheckoutIdFromQuery({ planCheckoutId: 'checkout_same', checkoutPlanId: 'checkout_same' })).toEqual({ status: 'found', id: 'checkout_same' });
+    expect(planCheckoutIdFromQuery({ planCheckoutId: ['checkout_same', 'checkout_same'] })).toEqual({ status: 'found', id: 'checkout_same' });
   });
 
-  it('uses the first value of a repeated parameter', () => {
-    expect(planCheckoutIdFromQuery({ planCheckoutId: ['checkout_first', 'checkout_second'] })).toBe('checkout_first');
+  it('reports a conflict instead of preferring one of two different checkouts', () => {
+    expect(planCheckoutIdFromQuery({ planCheckoutId: 'checkout_new', checkoutPlanId: 'checkout_old' })).toEqual({ status: 'conflict' });
+    expect(planCheckoutIdFromQuery({ planCheckoutId: ['checkout_first', 'checkout_second'] })).toEqual({ status: 'conflict' });
+    expect(planCheckoutIdFromQuery({ checkoutPlanId: ['checkout_first', 'checkout_second'] })).toEqual({ status: 'conflict' });
   });
 
-  it('returns null without a usable identifier', () => {
-    expect(planCheckoutIdFromQuery({})).toBeNull();
-    expect(planCheckoutIdFromQuery({ planCheckoutId: '' })).toBeNull();
-    expect(planCheckoutIdFromQuery({ planCheckoutId: null })).toBeNull();
+  it('ignores an empty alias next to a usable one', () => {
+    expect(planCheckoutIdFromQuery({ planCheckoutId: '', checkoutPlanId: 'checkout_old' })).toEqual({ status: 'found', id: 'checkout_old' });
+    expect(planCheckoutIdFromQuery({ planCheckoutId: 'checkout_new', checkoutPlanId: null })).toEqual({ status: 'found', id: 'checkout_new' });
+  });
+
+  it('reports a missing identifier', () => {
+    expect(planCheckoutIdFromQuery({})).toEqual({ status: 'missing' });
+    expect(planCheckoutIdFromQuery({ planCheckoutId: '' })).toEqual({ status: 'missing' });
+    expect(planCheckoutIdFromQuery({ planCheckoutId: null })).toEqual({ status: 'missing' });
   });
 });

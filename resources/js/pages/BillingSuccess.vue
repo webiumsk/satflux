@@ -94,9 +94,15 @@ const success = ref(false);
 onMounted(async () => {
   // BTCPay appends the checkout ID to the return URL: `planCheckoutId` since
   // BTCPay 2.5.0, `checkoutPlanId` on older hosts.
-  const planCheckoutId = planCheckoutIdFromQuery(route.query);
+  const checkout = planCheckoutIdFromQuery(route.query);
 
-  if (planCheckoutId) {
+  if (checkout.status === 'conflict') {
+    error.value = 'This link names two different checkouts. Please contact support.';
+    return;
+  }
+
+  if (checkout.status === 'found') {
+    const planCheckoutId = checkout.id;
     processing.value = true;
     try {
       // Call backend to process subscription success and update user role

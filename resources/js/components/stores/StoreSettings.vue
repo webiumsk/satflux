@@ -826,7 +826,13 @@ async function handleSettingsSubmit() {
       ];
       checkoutFields.forEach((key) => delete payload[key]);
     }
-    await storesApi.settings.update(props.store.id, payload as UpdateStoreSettingsPayload);
+    const saved = await storesApi.settings.update(props.store.id, payload as UpdateStoreSettingsPayload);
+    // Keep the loaded snapshot in step with the save, so the confirmation
+    // choices and the retired-policy hint describe the store as it is now.
+    // A save that left the policy out returns none and changes nothing here.
+    if (settings.value && typeof saved?.speed_policy === "string") {
+      settings.value.speed_policy = saved.speed_policy;
+    }
     flashStore.success(t("settings.settings_updated"));
     emit("update-store"); // Notify parent to refresh store data if needed
   } catch (rawError) {
