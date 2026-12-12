@@ -39,6 +39,20 @@ class StoreSettingsTest extends TestCase
         });
     }
 
+    /**
+     * Like fakeStoreGet, but the test can change what the host returns between requests.
+     *
+     * @param  array<string, mixed>  $btcpayStore
+     */
+    protected function fakeChangingStore(string $storeId, array &$btcpayStore): void
+    {
+        Http::fake(function ($request) use ($storeId, &$btcpayStore) {
+            return (string) $request->url() === "https://btcpay.test/api/v1/stores/{$storeId}"
+                ? Http::response($btcpayStore, 200)
+                : Http::response([], 404);
+        });
+    }
+
     public function test_unauthenticated_user_cannot_access_store_settings(): void
     {
         $user = User::factory()->create();
@@ -194,6 +208,118 @@ class StoreSettingsTest extends TestCase
         ]);
 
         $response->assertStatus(403);
+    }
+
+    public function test_settings_report_whether_the_host_still_configures_checkout_language(): void
+    {
+        $user = User::factory()->create(['btcpay_api_key' => 'merchant-key']);
+        $store = Store::factory()->create(['user_id' => $user->id, 'btcpay_store_id' => 'store-1']);
+
+        // Hosts before BTCPay 2.5.0 always return payJoinEnabled; defaultLang is omitted while unset.
+        $btcpayStore = ['id' => 'store-1', 'payJoinEnabled' => false, 'autoDetectLanguage' => true, 'defaultLang' => 'sk-SK'];
+        $this->fakeChangingStore('store-1', $btcpayStore);
+        $this->actingAs($user)->getJson("/api/stores/{$store->id}/settings")->assertOk()
+            ->assertJsonPath('data.capabilities.checkout_language', true)
+            ->assertJsonPath('data.default_lang', 'sk-SK')
+            ->assertJsonPath('data.auto_detect_language', true);
+
+        $btcpayStore = ['id' => 'store-1', 'payJoinEnabled' => false];
+        $this->getJson("/api/stores/{$store->id}/settings")->assertOk()
+            ->assertJsonPath('data.capabilities.checkout_language', true);
+
+        // BTCPay 2.5.0 removed the three fields from the store API.
+        $btcpayStore = ['id' => 'store-1', 'speedPolicy' => 'MediumSpeed', 'publicInvoiceExpiration' => null];
+        $this->getJson("/api/stores/{$store->id}/settings")->assertOk()
+            ->assertJsonPath('data.capabilities.checkout_language', false)
+            ->assertJsonPath('data.speed_policy', 'MediumSpeed');
+    }
+
+    public function test_settings_are_always_read_fresh_from_btcpay(): void
+    {
+        $user = User::factory()->create(['btcpay_api_key' => 'merchant-key']);
+        $store = Store::factory()->create(['user_id' => $user->id, 'btcpay_store_id' => 'store-1']);
+
+        $btcpayStore = ['id' => 'store-1', 'speedPolicy' => 'LowSpeed'];
+        $this->fakeChangingStore('store-1', $btcpayStore);
+        $this->actingAs($user)->getJson("/api/stores/{$store->id}/settings")->assertJsonPath('data.speed_policy', 'LowSpeed');
+        $btcpayStore['speedPolicy'] = 'MediumSpeed';
+        $this->getJson("/api/stores/{$store->id}/settings")->assertJsonPath('data.speed_policy', 'MediumSpeed');
+    }
+
+    public function test_update_keeps_public_link_lifetimes_btcpay_250_would_otherwise_reset(): void
+    {
+        $user = User::factory()->create(['btcpay_api_key' => 'merchant-key']);
+        $store = Store::factory()->create(['user_id' => $user->id, 'btcpay_store_id' => 'store-1']);
+        $this->fakeStoreGet('store-1', [
+            'id' => 'store-1',
+            'publicInvoiceExpiration' => 7,
+            'receipt' => ['enabled' => true, 'showQR' => true, 'showPayments' => true, 'publicReceiptExpiration' => 0],
+        ]);
+
+        $this->actingAs($user)->putJson("/api/stores/{$store->id}/settings", [
+            'name' => 'Store', 'default_currency' => 'EUR', 'timezone' => 'UTC',
+            'default_lang' => 'sk-SK', 'auto_detect_language' => true, 'pay_join_enabled' => true,
+        ])->assertOk()
+            ->assertJsonPath('data.capabilities.checkout_language', false)
+            ->assertJsonPath('data.default_lang', 'en')
+            ->assertJsonPath('data.auto_detect_language', false)
+            ->assertJsonPath('data.pay_join_enabled', false);
+        Http::assertSent(fn ($request) => $request->method() === 'PUT'
+            && $request['publicInvoiceExpiration'] === 7
+            && $request['receipt'] === ['publicReceiptExpiration' => 0]);
+
+        // The receipt toggles Satflux edits travel together with the kept lifetime.
+        $this->putJson("/api/stores/{$store->id}/settings", [
+            'name' => 'Store', 'default_currency' => 'EUR', 'timezone' => 'UTC',
+            'receipt' => ['enabled' => true, 'show_qr' => false, 'show_payments' => true],
+        ])->assertOk();
+        Http::assertSent(fn ($request) => $request->method() === 'PUT'
+            && $request['publicInvoiceExpiration'] === 7
+            && $request['receipt'] === ['enabled' => true, 'showQR' => false, 'showPayments' => true, 'publicReceiptExpiration' => 0]);
+    }
+
+    public function test_update_on_a_host_before_btcpay_250_sends_the_payload_unchanged(): void
+    {
+        $user = User::factory()->create(['btcpay_api_key' => 'merchant-key']);
+        $store = Store::factory()->create(['user_id' => $user->id, 'btcpay_store_id' => 'store-1']);
+        $this->fakeStoreGet('store-1', [
+            'id' => 'store-1', 'payJoinEnabled' => false, 'autoDetectLanguage' => false, 'defaultLang' => 'en',
+            'receipt' => ['enabled' => true, 'showQR' => true, 'showPayments' => true],
+        ]);
+
+        $this->actingAs($user)->putJson("/api/stores/{$store->id}/settings", [
+            'name' => 'Store', 'default_currency' => 'EUR', 'timezone' => 'UTC',
+            'default_lang' => 'sk-SK', 'auto_detect_language' => true,
+        ])->assertOk()
+            ->assertJsonPath('data.capabilities.checkout_language', true)
+            ->assertJsonPath('data.default_lang', 'sk-SK')
+            ->assertJsonPath('data.auto_detect_language', true);
+        Http::assertSent(function ($request) {
+            if ($request->method() !== 'PUT') {
+                return false;
+            }
+            $payload = $request->data();
+
+            return $payload['defaultLang'] === 'sk-SK' && $payload['autoDetectLanguage'] === true
+                && ! array_key_exists('publicInvoiceExpiration', $payload) && ! array_key_exists('receipt', $payload);
+        });
+    }
+
+    public function test_speed_policy_accepts_every_btcpay_confirmation_policy(): void
+    {
+        $user = User::factory()->create(['btcpay_api_key' => 'merchant-key']);
+        $store = Store::factory()->create(['user_id' => $user->id, 'btcpay_store_id' => 'store-1']);
+        $this->fakeStoreGet('store-1', ['id' => 'store-1']);
+        $settings = ['name' => 'Store', 'default_currency' => 'EUR', 'timezone' => 'UTC'];
+
+        foreach (['MediumSpeed', 'LowMediumSpeed', 'LowSpeed', 'HighSpeed'] as $policy) {
+            $this->actingAs($user)->putJson("/api/stores/{$store->id}/settings", $settings + ['speed_policy' => $policy])
+                ->assertOk()->assertJsonPath('data.speed_policy', $policy);
+            Http::assertSent(fn ($request) => $request->method() === 'PUT' && $request['speedPolicy'] === $policy);
+        }
+
+        $this->putJson("/api/stores/{$store->id}/settings", $settings + ['speed_policy' => 'InstantSpeed'])
+            ->assertUnprocessable()->assertJsonValidationErrors('speed_policy');
     }
 
     public function test_website_rejects_non_http_and_relative_urls_before_btcpay_calls(): void

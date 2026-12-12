@@ -56,7 +56,9 @@ class StoreUpdateRequest extends FormRequest
             'refund_bolt11_expiration' => ['nullable', 'integer', 'min:1'],
             'display_expiration_timer' => ['nullable', 'integer', 'min:60', 'max:2073600'],
             'monitoring_expiration' => ['nullable', 'integer', 'min:600', 'max:2073600'],
-            'speed_policy' => ['nullable', 'string', 'in:HighSpeed,MediumSpeed,LowSpeed'],
+            // HighSpeed (zero confirmations) stays accepted for stores on hosts older
+            // than BTCPay 2.5.0, which treats it as MediumSpeed.
+            'speed_policy' => ['nullable', 'string', 'in:HighSpeed,MediumSpeed,LowMediumSpeed,LowSpeed'],
             'lightning_description_template' => ['nullable', 'string', 'max:500'],
             'payment_tolerance' => ['nullable', 'numeric', 'min:0'],
             'archived' => ['nullable', 'boolean'],

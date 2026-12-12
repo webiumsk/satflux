@@ -103,6 +103,9 @@
             @show-upgrade="showUpgradeModal = true"
             :speed-policy-options="speedPolicyOptions"
             :network-fee-mode-options="networkFeeModeOptions"
+            :legacy-zero-confirmation="
+              settings?.speed_policy === LEGACY_ZERO_CONFIRMATION_POLICY
+            "
           />
           <StoreSettingsRates
             v-show="activeSettingsTab === 'rates'"
@@ -120,6 +123,7 @@
               paymentMethodCriteriaTypeOptions
             "
             :default-lang-options="defaultLangOptions"
+            :checkout-language-supported="checkoutLanguageSupported"
           />
           <StoreSettingsLightning
             v-show="activeSettingsTab === 'lightning'"
@@ -349,6 +353,11 @@ import StoreSettingsCheckout from "./StoreSettingsCheckout.vue";
 import StoreSettingsLightning from "./StoreSettingsLightning.vue";
 import StoreSettingsEmailRules from "./StoreSettingsEmailRules.vue";
 import UpgradeModal from "./UpgradeModal.vue";
+import {
+  DEFAULT_SPEED_POLICY,
+  LEGACY_ZERO_CONFIRMATION_POLICY,
+  speedPolicyOptions as buildSpeedPolicyOptions,
+} from "../../utils/speedPolicyOptions";
 
 const { t } = useI18n();
 
@@ -405,7 +414,7 @@ const settingsForm = ref<StoreSettingsForm>({
   refund_bolt11_expiration: 30,
   display_expiration_timer: 5,
   monitoring_expiration: 1440,
-  speed_policy: "HighSpeed",
+  speed_policy: DEFAULT_SPEED_POLICY,
   lightning_description_template: "",
   payment_tolerance: 0,
   archived: false,
@@ -506,11 +515,14 @@ const timezones = [
 
 const timezoneOptions = timezones.map((tz) => ({ label: tz, value: tz }));
 
-const speedPolicyOptions = [
-  { label: "High speed (1 confirmation)", value: "HighSpeed" },
-  { label: "Medium speed (2-3 confirmations)", value: "MediumSpeed" },
-  { label: "Low speed (6+ confirmations)", value: "LowSpeed" },
-];
+const speedPolicyOptions = computed(() =>
+  buildSpeedPolicyOptions(t, settings.value?.speed_policy),
+);
+
+// BTCPay 2.5.0 no longer lets the store API set the checkout language.
+const checkoutLanguageSupported = computed(
+  () => settings.value?.capabilities?.checkout_language === true,
+);
 
 const defaultPaymentMethodOptions = [
   { label: "BTC-LN", value: "BTC-LN" },
@@ -646,7 +658,7 @@ async function fetchSettings() {
     settingsForm.value.monitoring_expiration = Math.round(
       (d.monitoring_expiration ?? 86400) / 60,
     );
-    settingsForm.value.speed_policy = d.speed_policy ?? "HighSpeed";
+    settingsForm.value.speed_policy = d.speed_policy ?? DEFAULT_SPEED_POLICY;
     settingsForm.value.lightning_description_template =
       d.lightning_description_template ?? "";
     settingsForm.value.payment_tolerance = Number(d.payment_tolerance) || 0;
@@ -781,6 +793,12 @@ async function handleSettingsSubmit() {
         "lightning_description_template",
       ];
       paymentPaidFields.forEach((key) => delete payload[key]);
+    }
+    if (!checkoutLanguageSupported.value) {
+      // Removed from the BTCPay 2.5.0 store API together with the checkout language.
+      delete payload.default_lang;
+      delete payload.auto_detect_language;
+      delete payload.pay_join_enabled;
     }
     if (!canEditArchivedOption.value) {
       delete payload.archived;

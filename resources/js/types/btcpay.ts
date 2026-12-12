@@ -112,10 +112,17 @@ export interface StoreSettings {
     lnurl_enabled: boolean;
     lnurl_classic_mode: boolean;
     lnurl_allow_payee_comment: boolean;
+    capabilities: StoreSettingsCapabilities;
 }
 
-/** PUT /stores/{id}/settings body - name is required, id is never sent, the rest is optional. */
-export type UpdateStoreSettingsPayload = Partial<Omit<StoreSettings, 'id'>> & { name: string };
+/** What the BTCPay host behind the store still lets Satflux configure. */
+export interface StoreSettingsCapabilities {
+    /** False since BTCPay 2.5.0: `default_lang` and `auto_detect_language` are no longer applied. */
+    checkout_language: boolean;
+}
+
+/** PUT /stores/{id}/settings body - name is required, id and capabilities are never sent, the rest is optional. */
+export type UpdateStoreSettingsPayload = Partial<Omit<StoreSettings, 'id' | 'capabilities'>> & { name: string };
 
 /** One BTCPay payment-method criterion as edited in the settings form. */
 export interface StoreSettingsPaymentCriterion {

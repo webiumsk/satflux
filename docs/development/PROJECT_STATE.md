@@ -1,5 +1,30 @@
 # Project state
 
+## BTCPay 2.5.0 compatibility for Satflux - 2026-12-12
+
+Branch `fix/btcpay-250-compatibility` is based on `master` after PR #476 and
+works on a host with BTCPay 2.4.7 or 2.5.0, so it can be deployed before the
+host is upgraded. The subscription return page and
+`GET /api/subscriptions/success` accept `planCheckoutId`, the name 2.5.0 uses,
+next to `checkoutPlanId`. Store settings report `capabilities.checkout_language`:
+a host that no longer returns `payJoinEnabled`, `autoDetectLanguage` or
+`defaultLang` in the store payload is treated as 2.5.0, where the form replaces
+the two checkout language controls with a note and stops sending the three
+fields. The on-chain confirmation choice now names what the host does - 1, 2
+or 6 confirmations - accepts `LowMediumSpeed`, and shows the retired
+zero-confirmation policy only for a store that still has it. Every store
+update first reads the store and resends `publicInvoiceExpiration` and
+`receipt.publicReceiptExpiration`, which 2.5.0 otherwise resets to its
+defaults on each save. The settings page now really bypasses the store cache;
+its earlier cache key never matched the one the service writes.
+
+Verified against the 2.4.7 and 2.5.0 sources, not a running 2.5.0 host. Open:
+the POS and Crowdfund `htmlLang` inputs stay visible and have no effect on
+2.5.0; the checkout language of a store can be changed only in the BTCPay
+interface until the Greenfield store API exposes it; the two BTCPay plugins
+that do not build against 2.5.0 (Satflux Tickets, BTCPay Raffle) are separate
+work in the plugin repository. Nothing is merged or deployed.
+
 ## Payment QR codes on expense text PDFs - 2026-12-10
 
 Branch `feat/expense-payment-qr-import` is based on `master` after PR #472. After

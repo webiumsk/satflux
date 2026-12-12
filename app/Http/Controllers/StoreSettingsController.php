@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreUpdateRequest;
 use App\Services\BtcPay\StoreService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 
 class StoreSettingsController extends Controller
 {
@@ -26,13 +25,8 @@ class StoreSettingsController extends Controller
         // Load merchant API key from store owner
         $userApiKey = $store->user->getBtcPayApiKeyOrFail();
 
-        // Clear cache before fetching to ensure we get the latest data
-        $apiKeyHash = md5($userApiKey);
-        $cacheKey = "btcpay:store:{$store->btcpay_store_id}:{$apiKeyHash}";
-        Cache::forget($cacheKey);
-
-        // Get store data from BTCPay using merchant token
-        $btcpayStore = $this->storeService->getStore($store->btcpay_store_id, $userApiKey);
+        // Bypass the store cache so the form always edits the latest data
+        $btcpayStore = $this->storeService->getStore($store->btcpay_store_id, $userApiKey, fresh: true);
 
         $data = $this->mapBtcPayStoreToResponse($btcpayStore, $store);
 
@@ -96,7 +90,30 @@ class StoreSettingsController extends Controller
             'lnurl_enabled' => $get('lnurlEnabled', true),
             'lnurl_classic_mode' => $get('lnurlClassicMode', true),
             'lnurl_allow_payee_comment' => $get('allowPayeeToPassComment', true),
+            'capabilities' => $this->hostCapabilities($btcpayStore),
         ];
+    }
+
+    /**
+     * What the BTCPay host behind this store still lets Satflux configure.
+     *
+     * BTCPay 2.5.0 dropped the per-store checkout language (`defaultLang`,
+     * `autoDetectLanguage`) together with Payjoin from the store API. A host
+     * returns those fields only while it applies them - `payJoinEnabled` on
+     * every response - so their presence tells the generations apart without
+     * probing the server version. The replacement storefront language is not
+     * part of the Greenfield store API.
+     *
+     * @param  array<string, mixed>  $btcpayStore
+     * @return array{checkout_language: bool}
+     */
+    protected function hostCapabilities(array $btcpayStore): array
+    {
+        $legacyStoreFields = array_key_exists('payJoinEnabled', $btcpayStore)
+            || array_key_exists('autoDetectLanguage', $btcpayStore)
+            || array_key_exists('defaultLang', $btcpayStore);
+
+        return ['checkout_language' => $legacyStoreFields];
     }
 
     protected function normalizeReceipt($receipt): array
@@ -124,7 +141,7 @@ class StoreSettingsController extends Controller
 
         $updateData = $this->buildBtcPayUpdatePayload($request);
 
-        $this->storeService->updateStore($store->btcpay_store_id, $updateData, $userApiKey);
+        $updatedStore = $this->storeService->updateStore($store->btcpay_store_id, $updateData, $userApiKey);
 
         // Update local record
         $localSettings = [
@@ -139,6 +156,13 @@ class StoreSettingsController extends Controller
 
         // Build response from request so the client gets the updated values without a second API call
         $data = $this->buildResponseFromRequest($request, $store->fresh());
+        $data['capabilities'] = $this->hostCapabilities($updatedStore);
+        if (! $data['capabilities']['checkout_language']) {
+            // The host ignored these fields; report what a reload would show.
+            $data['default_lang'] = 'en';
+            $data['auto_detect_language'] = false;
+            $data['pay_join_enabled'] = false;
+        }
 
         return response()->json([
             'data' => $data,

@@ -185,8 +185,9 @@
             t("stores.settings_lightning_satoshis")
           }}</span>
         </label>
-        <div class="flex items-start gap-3">
+        <div v-if="checkoutLanguageSupported" class="flex items-start gap-3">
           <input
+            id="auto_detect_language"
             v-model="form.auto_detect_language"
             type="checkbox"
             class="mt-1 h-5 w-5 text-indigo-600 focus:ring-indigo-500 border-gray-600 bg-gray-800 rounded"
@@ -202,7 +203,7 @@
             </p>
           </div>
         </div>
-        <div>
+        <div v-if="checkoutLanguageSupported">
           <label
             for="default_lang"
             class="block text-sm font-medium text-gray-300 mb-1"
@@ -215,6 +216,13 @@
             :placeholder="t('stores.settings_select_language')"
           />
         </div>
+        <p
+          v-else
+          data-testid="checkout-language-managed"
+          class="text-sm text-gray-400"
+        >
+          {{ t("stores.settings_checkout_language_managed") }}
+        </p>
         <div>
           <label
             for="html_title"
@@ -321,6 +329,8 @@ defineProps<{
   defaultPaymentMethodOptions: { label: string; value: string }[];
   paymentMethodCriteriaTypeOptions: { label: string; value: string }[];
   defaultLangOptions: { label: string; value: string }[];
+  /** False on BTCPay 2.5.0 and later, where the store API no longer sets the checkout language. */
+  checkoutLanguageSupported: boolean;
 }>();
 
 defineEmits<{
