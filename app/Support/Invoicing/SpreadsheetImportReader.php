@@ -15,8 +15,11 @@ use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
  *
  * - only the formats the upload validation names (XLSX, XLS, CSV) are opened,
  *   so a text file cannot pick one of the library's other readers;
- * - cells past the row and column budget are never materialised, however
- *   large the sheet claims to be;
+ * - a sheet with values past the row or column budget is refused, on the
+ *   dimensions a streaming pass reports, so nothing is dropped without the
+ *   user learning of it. The read filter stays as the hard bound on what is
+ *   materialised; it cannot tell the overflow itself, because the library
+ *   also asks it about rows and columns that carry formatting only;
  * - formulas are never calculated. A formula cell yields the result its
  *   author's spreadsheet program saved with it, formatted like any other cell.
  */
@@ -27,15 +30,18 @@ final class SpreadsheetImportReader
     private const READERS = [IOFactory::READER_XLSX, IOFactory::READER_XLS, IOFactory::READER_CSV];
 
     /**
-     * Formatted cell values of the first sheet, header row included. At most
-     * one row more than the header plus $maxDataRows is returned, so the
-     * caller can still tell that the file held more than it accepts.
+     * Formatted cell values of the first sheet, header row included.
      *
      * @return list<list<mixed>>
+     *
+     * @throws \InvalidArgumentException when the file is not a readable
+     *                                   spreadsheet, or has values below row
+     *                                   $maxDataRows + 1 or right of column
+     *                                   MAX_COLUMNS
      */
     public static function rows(string $path, int $maxDataRows): array
     {
-        $lastRow = $maxDataRows + 2;
+        $lastRow = $maxDataRows + 1;
 
         try {
             $reader = IOFactory::createReaderForFile($path, self::READERS);
@@ -56,12 +62,27 @@ final class SpreadsheetImportReader
                     && Coordinate::columnIndexFromString($columnAddress) <= $this->lastColumn;
             }
         });
+        // Cells that carry formatting but no value are neither counted nor loaded.
+        $reader->setReadEmptyCells(false);
 
         try {
+            $dimensions = [];
+            foreach ($reader->listWorksheetInfo($path) as $info) {
+                $dimensions[(string) $info['worksheetName']] = [(int) $info['totalRows'], (int) $info['totalColumns']];
+            }
+            if (count($dimensions) === 1) {
+                // The usual file: refuse it before any cell is loaded.
+                self::assertWithinLimits(array_values($dimensions), $maxDataRows);
+            }
             $sheet = $reader->load($path)->getActiveSheet();
         } catch (ReaderException) {
             throw new \InvalidArgumentException('Could not read the spreadsheet.');
         }
+        // Which sheet is read is known only now. One the pass above did not name is held to the largest.
+        self::assertWithinLimits(
+            isset($dimensions[$sheet->getTitle()]) ? [$dimensions[$sheet->getTitle()]] : array_values($dimensions),
+            $maxDataRows,
+        );
 
         $highestRow = min($sheet->getHighestDataRow(), $lastRow);
         $highestColumnIndex = min(Coordinate::columnIndexFromString($sheet->getHighestDataColumn()), self::MAX_COLUMNS);
@@ -87,5 +108,18 @@ final class SpreadsheetImportReader
         }
 
         return $rows;
+    }
+
+    /** @param  list<array{int, int}>  $dimensions  Rows and columns with values, per sheet. */
+    private static function assertWithinLimits(array $dimensions, int $maxDataRows): void
+    {
+        foreach ($dimensions as [$rows, $columns]) {
+            if ($rows > $maxDataRows + 1) {
+                throw new \InvalidArgumentException('Row limit exceeded ('.$maxDataRows.'). Split the file into smaller ones.');
+            }
+            if ($columns > self::MAX_COLUMNS) {
+                throw new \InvalidArgumentException('Column limit exceeded ('.self::MAX_COLUMNS.').');
+            }
+        }
     }
 }

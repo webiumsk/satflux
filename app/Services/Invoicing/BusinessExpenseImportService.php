@@ -104,6 +104,14 @@ class BusinessExpenseImportService
             ]);
         }
         $embedded = $inspection['embedded_files'];
+        // The inspection hands over no attachments when their list is
+        // incomplete or one is past the limits. The ISDOC library would then
+        // read exactly the attachments the inspection refused to.
+        if ($embedded === []) {
+            throw ValidationException::withMessages([
+                'file' => ['The attachments of this PDF could not be read safely. Upload the .isdoc / XML file itself.'],
+            ]);
+        }
         // The same order as extraction, so that both read the same source of one file.
         if ($this->isdoc->hasIsdocInAttachments($embedded) && ! $this->isdoc->hasIsdocInUpload($file)) {
             return $this->isdoc->extractFromAttachments($embedded);

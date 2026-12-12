@@ -95,18 +95,97 @@ class SpreadsheetImportReaderTest extends TestCase
     }
 
     #[Test]
-    public function rows_past_the_budget_are_not_read(): void
+    public function a_sheet_within_the_budget_is_read_whole_blank_rows_included(): void
     {
         $data = [['Name']];
-        for ($i = 1; $i <= 60; $i++) {
-            $data[] = ['Row '.$i];
+        for ($i = 1; $i <= 10; $i++) {
+            $data[] = [$i % 3 === 0 ? null : 'Row '.$i];
         }
 
         $rows = SpreadsheetImportReader::rows($this->xlsx($data, false), 10);
 
-        // Header, ten data rows and one more that tells the importer the file was longer.
-        $this->assertCount(12, $rows);
-        $this->assertSame('Row 11', $rows[11][0]);
+        $this->assertCount(11, $rows);
+        $this->assertNull($rows[3][0]);
+        $this->assertSame('Row 10', $rows[10][0]);
+    }
+
+    #[Test]
+    public function values_below_the_row_budget_refuse_the_file_even_behind_blank_rows(): void
+    {
+        // Three values in all, far fewer than the budget - but the last one
+        // sits below it and would otherwise vanish without a word.
+        $data = array_fill(0, 13, [null]);
+        $data[0] = ['Name'];
+        $data[1] = ['First'];
+        $data[12] = ['Thirteenth row'];
+
+        foreach ([$this->xlsx($data, false), $this->text("Name\nFirst\n".str_repeat("\n", 10)."Thirteenth row\n")] as $path) {
+            try {
+                SpreadsheetImportReader::rows($path, 10);
+                $this->fail('A file with values below the budget must be refused.');
+            } catch (\InvalidArgumentException $e) {
+                $this->assertStringContainsString('Row limit exceeded (10)', $e->getMessage());
+            }
+        }
+    }
+
+    #[Test]
+    public function values_right_of_the_column_budget_refuse_the_file(): void
+    {
+        $header = array_fill(0, SpreadsheetImportReader::MAX_COLUMNS, null);
+        $header[0] = 'Name';
+        $header[SpreadsheetImportReader::MAX_COLUMNS] = 'Column 257';
+
+        foreach ([$this->xlsx([$header, ['A']], false), $this->text('Name'.str_repeat(',', SpreadsheetImportReader::MAX_COLUMNS)."Column 257\nA".str_repeat(',', SpreadsheetImportReader::MAX_COLUMNS)."\n")] as $path) {
+            try {
+                SpreadsheetImportReader::rows($path, 10);
+                $this->fail('A file with values right of the budget must be refused.');
+            } catch (\InvalidArgumentException $e) {
+                $this->assertStringContainsString('Column limit exceeded (256)', $e->getMessage());
+            }
+        }
+    }
+
+    #[Test]
+    public function formatting_without_values_past_the_budget_does_not_refuse_the_file(): void
+    {
+        $spreadsheet = new Spreadsheet;
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->fromArray([['Name'], ['Only row']]);
+        // What spreadsheet programs leave behind: widths and borders far past the data.
+        $sheet->getColumnDimension('ZZ')->setWidth(30);
+        $sheet->getRowDimension(900)->setRowHeight(40);
+        $sheet->getStyle('A500:C600')->getFont()->setBold(true);
+        $path = tempnam(sys_get_temp_dir(), 'sf-reader-');
+        $this->files[] = $path;
+        (new Xlsx($spreadsheet))->save($path);
+
+        $rows = SpreadsheetImportReader::rows($path, 10);
+
+        $this->assertSame([['Name'], ['Only row']], $rows);
+    }
+
+    #[Test]
+    public function the_sheet_that_is_read_is_the_one_held_to_the_budget(): void
+    {
+        $spreadsheet = new Spreadsheet;
+        $spreadsheet->getActiveSheet()->setTitle('Import')->fromArray([['Name'], ['Only row']]);
+        $archive = $spreadsheet->createSheet()->setTitle('Archive');
+        for ($i = 1; $i <= 40; $i++) {
+            $archive->setCellValue([1, $i], 'Old '.$i);
+        }
+        $path = tempnam(sys_get_temp_dir(), 'sf-reader-');
+        $this->files[] = $path;
+
+        $spreadsheet->setActiveSheetIndex(0);
+        (new Xlsx($spreadsheet))->save($path);
+        $this->assertSame([['Name'], ['Only row']], SpreadsheetImportReader::rows($path, 10));
+
+        $spreadsheet->setActiveSheetIndex(1);
+        (new Xlsx($spreadsheet))->save($path);
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Row limit exceeded (10)');
+        SpreadsheetImportReader::rows($path, 10);
     }
 
     #[Test]

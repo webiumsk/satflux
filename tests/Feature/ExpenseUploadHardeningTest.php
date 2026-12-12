@@ -313,6 +313,60 @@ class ExpenseUploadHardeningTest extends TestCase
     }
 
     #[Test]
+    public function direct_import_refuses_a_pdf_whose_attachments_the_inspection_withheld(): void
+    {
+        // Too many attachments, one past the size limit, or one the
+        // inspection could not list: it reports attachments but hands none over.
+        $this->mock(BusinessExpensePdfTextImportService::class, function (MockInterface $mock): void {
+            $mock->shouldReceive('inspectFromPath')->once()->andReturn([
+                'has_embedded_files' => true, 'text' => '', 'embedded_files' => [],
+            ]);
+        });
+        $this->mock(BusinessExpenseIsdocImportService::class, function (MockInterface $mock): void {
+            $mock->shouldNotReceive('extractFromUpload');
+            $mock->shouldNotReceive('hasIsdocInUpload');
+        });
+
+        $this->actingAs($this->user)
+            ->postJson("/api/invoicing/companies/{$this->company->id}/expenses/import", [
+                'file' => UploadedFile::fake()->createWithContent('invoice.pdf', "%PDF-1.4\n%%EOF\n"),
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('file');
+
+        $this->assertDatabaseCount('business_expenses', 0);
+    }
+
+    #[Test]
+    public function attachments_migrated_without_a_size_count_toward_the_company_ceiling(): void
+    {
+        config(['invoicing.expense_attachments.max_company_megabytes' => 1]);
+        $legacy = $this->expense('N-1');
+        $path = "companies/{$this->company->id}/expenses/{$legacy->id}/legacy.pdf";
+        Storage::disk('local')->put($path, str_repeat('x', 700 * 1024));
+        $migrated = $legacy->attachments()->create([
+            'disk' => 'local', 'path' => $path, 'original_filename' => 'legacy.pdf',
+            'mime' => 'application/pdf', 'size_bytes' => null,
+        ]);
+        $gone = $legacy->attachments()->create([
+            'disk' => 'local', 'path' => 'companies/none/missing.pdf', 'original_filename' => 'missing.pdf',
+            'mime' => 'application/pdf', 'size_bytes' => null,
+        ]);
+
+        $this->actingAs($this->user)
+            ->postJson($this->attachmentUrl($this->expense('N-2')), ['file' => UploadedFile::fake()->create('b.pdf', 600, 'application/pdf')])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('file');
+
+        $this->assertSame(700 * 1024, $migrated->fresh()->size_bytes);
+        $this->assertSame(0, $gone->fresh()->size_bytes);
+
+        $this->actingAs($this->user)
+            ->postJson($this->attachmentUrl($this->expense('N-3')), ['file' => UploadedFile::fake()->create('c.pdf', 200, 'application/pdf')])
+            ->assertOk();
+    }
+
+    #[Test]
     public function every_upload_route_has_a_named_rate_limit(): void
     {
         $expected = [

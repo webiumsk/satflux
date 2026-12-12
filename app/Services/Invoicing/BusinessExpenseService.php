@@ -499,6 +499,9 @@ class BusinessExpenseService
         $filename = ($safeName !== '' ? $safeName.'-' : '').uniqid().'.'.$ext;
         $path = "companies/{$expense->company_id}/expenses/{$expense->id}/{$filename}";
 
+        // Before the transaction, so that a refused upload keeps the measured sizes.
+        $this->recordUnknownAttachmentSizes($expense->company_id);
+
         return DB::transaction(function () use ($expense, $file, $disk, $path, $filename) {
             // One upload per company at a time: parallel requests must not
             // each find room under the same remaining quota.
@@ -515,7 +518,7 @@ class BusinessExpenseService
                     'path' => $path,
                     'original_filename' => $file->getClientOriginalName(),
                     'mime' => ExpenseAttachmentMime::forFilename($filename),
-                    'size_bytes' => $file->getSize() ?: null,
+                    'size_bytes' => (int) $file->getSize(),
                 ]);
 
                 $this->syncLegacyPrimaryAttachment($expense->fresh());
@@ -558,6 +561,9 @@ class BusinessExpenseService
             }
         }
 
+        // A floor, not an exact reservation: parallel uploads can each pass it,
+        // and logs, exports and PHP's own upload files fill the same disk
+        // without asking. Keep it well above workers x upload size.
         $minFreeMegabytes = (int) config('invoicing.expense_attachments.min_free_disk_megabytes');
         if ($minFreeMegabytes > 0) {
             $free = @disk_free_space(Storage::disk('local')->path(''));
@@ -572,6 +578,29 @@ class BusinessExpenseService
                 ]);
             }
         }
+    }
+
+    /**
+     * Attachments migrated from the single-file columns have no recorded
+     * size and would not count toward the company's storage. Their files are
+     * measured once; a file that no longer exists counts as empty.
+     */
+    protected function recordUnknownAttachmentSizes(string $companyId): void
+    {
+        BusinessExpenseAttachment::query()
+            ->whereNull('size_bytes')
+            ->whereHas('expense', fn (Builder $expense) => $expense->where('company_id', $companyId))
+            ->eachById(function (BusinessExpenseAttachment $attachment): void {
+                $bytes = 0;
+                try {
+                    if ($attachment->disk && $attachment->path && Storage::disk($attachment->disk)->exists($attachment->path)) {
+                        $bytes = Storage::disk($attachment->disk)->size($attachment->path);
+                    }
+                } catch (\Throwable) {
+                    // Unreadable counts as empty rather than blocking every upload.
+                }
+                $attachment->forceFill(['size_bytes' => min($bytes, 2_147_483_647)])->saveQuietly();
+            });
     }
 
     public function removeAttachment(BusinessExpenseAttachment $attachment): BusinessExpense

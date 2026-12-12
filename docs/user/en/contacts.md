@@ -23,7 +23,7 @@ Open **Contacts** in your company and choose **New contact**. Fill in the detail
 
 Have an existing list? Use the **import** option to bring contacts in from a spreadsheet (CSV/XLSX). Map the columns once and Satflux creates or updates the contacts.
 
-The file can be XLSX, XLS or CSV, at most **5 MB** and **5,000 rows**. Formulas are not calculated: a formula cell is read as the result your spreadsheet program saved in the file, and formula-looking text in a CSV stays text.
+The file can be XLSX, XLS or CSV, at most **5 MB**, **5,000 rows** and **256 columns**. A larger file is refused as a whole - split it into smaller files. Formulas are not calculated: a formula cell is read as the result your spreadsheet program saved in the file, and formula-looking text in a CSV stays text.
 
 ## Peppol / e-invoicing IDs
 
