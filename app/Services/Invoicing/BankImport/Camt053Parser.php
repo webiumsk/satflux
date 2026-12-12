@@ -6,6 +6,7 @@ use App\Enums\BankTransactionDirection;
 use App\Support\Invoicing\BankSymbolNormalizer;
 use App\Support\Invoicing\ParsedBankTransaction;
 use Carbon\Carbon;
+use DOMDocument;
 use Illuminate\Validation\ValidationException;
 use SimpleXMLElement;
 
@@ -25,11 +26,21 @@ class Camt053Parser implements BankStatementParser
     public function parse(string $contents): array
     {
         $previous = libxml_use_internal_errors(true);
-        $xml = simplexml_load_string($contents);
-        libxml_clear_errors();
-        libxml_use_internal_errors($previous);
+        try {
+            $document = new DOMDocument;
+            // A bank statement has no document type declaration. One that
+            // declares entities expands them when values are read, in memory
+            // PHP's limit does not cover - a small upload could exhaust the host.
+            // loadXML() throws on an empty string instead of returning false.
+            $xml = $contents !== '' && $document->loadXML($contents, LIBXML_NONET) && $document->doctype === null
+                ? simplexml_import_dom($document)
+                : null;
+        } finally {
+            libxml_clear_errors();
+            libxml_use_internal_errors($previous);
+        }
 
-        if ($xml === false) {
+        if (! $xml instanceof SimpleXMLElement) {
             throw ValidationException::withMessages([
                 'file' => ['Invalid CAMT.053 XML file.'],
             ]);
