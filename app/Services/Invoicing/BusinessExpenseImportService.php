@@ -83,6 +83,35 @@ class BusinessExpenseImportService
         }
     }
 
+    /**
+     * Draft from ISDOC only, for the direct import that creates the expense
+     * without a review step. A PDF first passes the same bounded inspection as
+     * extractFromUpload, so the ISDOC library never parses a PDF that exceeds
+     * the size, object or attachment limits.
+     *
+     * @return array<string, mixed>
+     */
+    public function extractIsdocFromUpload(UploadedFile $file): array
+    {
+        if (strtolower($file->getClientOriginalExtension()) !== 'pdf') {
+            return $this->isdoc->extractFromUpload($file);
+        }
+
+        $inspection = $this->pdfText->inspectFromPath($this->path($file));
+        if (! $inspection['has_embedded_files']) {
+            throw ValidationException::withMessages([
+                'file' => ['No ISDOC data found in this PDF. Use a PDF with embedded ISDOC or upload .isdoc / XML.'],
+            ]);
+        }
+        $embedded = $inspection['embedded_files'];
+        // The same order as extraction, so that both read the same source of one file.
+        if ($this->isdoc->hasIsdocInAttachments($embedded) && ! $this->isdoc->hasIsdocInUpload($file)) {
+            return $this->isdoc->extractFromAttachments($embedded);
+        }
+
+        return $this->isdoc->extractFromUpload($file);
+    }
+
     private function path(UploadedFile $file): string
     {
         $path = $file->getRealPath();

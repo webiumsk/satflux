@@ -3441,7 +3441,8 @@
                 "App\\Http\\Middleware\\RequireVerifiedEmail",
                 "throttle:api-user",
                 "App\\Http\\Middleware\\EnsurePlanAllowsBusinessInvoicing",
-                "App\\Http\\Middleware\\EnsureCompanyOwnership"
+                "App\\Http\\Middleware\\EnsureCompanyOwnership",
+                "throttle:bulk-import"
             ],
             "status": "excluded",
             "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
@@ -3581,7 +3582,8 @@
                 "App\\Http\\Middleware\\RequireVerifiedEmail",
                 "throttle:api-user",
                 "App\\Http\\Middleware\\EnsurePlanAllowsBusinessInvoicing",
-                "App\\Http\\Middleware\\EnsureCompanyOwnership"
+                "App\\Http\\Middleware\\EnsureCompanyOwnership",
+                "throttle:bulk-import"
             ],
             "status": "excluded",
             "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
@@ -3595,7 +3597,8 @@
                 "App\\Http\\Middleware\\RequireVerifiedEmail",
                 "throttle:api-user",
                 "App\\Http\\Middleware\\EnsurePlanAllowsBusinessInvoicing",
-                "App\\Http\\Middleware\\EnsureCompanyOwnership"
+                "App\\Http\\Middleware\\EnsureCompanyOwnership",
+                "throttle:bulk-import"
             ],
             "status": "excluded",
             "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
@@ -3806,7 +3809,8 @@
                 "App\\Http\\Middleware\\RequireVerifiedEmail",
                 "throttle:api-user",
                 "App\\Http\\Middleware\\EnsurePlanAllowsBusinessInvoicing",
-                "App\\Http\\Middleware\\EnsureCompanyOwnership"
+                "App\\Http\\Middleware\\EnsureCompanyOwnership",
+                "throttle:bulk-import"
             ],
             "status": "excluded",
             "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
@@ -3820,7 +3824,8 @@
                 "App\\Http\\Middleware\\RequireVerifiedEmail",
                 "throttle:api-user",
                 "App\\Http\\Middleware\\EnsurePlanAllowsBusinessInvoicing",
-                "App\\Http\\Middleware\\EnsureCompanyOwnership"
+                "App\\Http\\Middleware\\EnsureCompanyOwnership",
+                "throttle:bulk-import"
             ],
             "status": "excluded",
             "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
@@ -4146,7 +4151,8 @@
                 "App\\Http\\Middleware\\RequireVerifiedEmail",
                 "throttle:api-user",
                 "App\\Http\\Middleware\\EnsurePlanAllowsBusinessInvoicing",
-                "App\\Http\\Middleware\\EnsureCompanyOwnership"
+                "App\\Http\\Middleware\\EnsureCompanyOwnership",
+                "throttle:document-extract"
             ],
             "status": "excluded",
             "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
@@ -4174,7 +4180,8 @@
                 "App\\Http\\Middleware\\RequireVerifiedEmail",
                 "throttle:api-user",
                 "App\\Http\\Middleware\\EnsurePlanAllowsBusinessInvoicing",
-                "App\\Http\\Middleware\\EnsureCompanyOwnership"
+                "App\\Http\\Middleware\\EnsureCompanyOwnership",
+                "throttle:document-extract"
             ],
             "status": "excluded",
             "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
@@ -4188,7 +4195,8 @@
                 "App\\Http\\Middleware\\RequireVerifiedEmail",
                 "throttle:api-user",
                 "App\\Http\\Middleware\\EnsurePlanAllowsBusinessInvoicing",
-                "App\\Http\\Middleware\\EnsureCompanyOwnership"
+                "App\\Http\\Middleware\\EnsureCompanyOwnership",
+                "throttle:document-extract"
             ],
             "status": "excluded",
             "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
@@ -4202,7 +4210,8 @@
                 "App\\Http\\Middleware\\RequireVerifiedEmail",
                 "throttle:api-user",
                 "App\\Http\\Middleware\\EnsurePlanAllowsBusinessInvoicing",
-                "App\\Http\\Middleware\\EnsureCompanyOwnership"
+                "App\\Http\\Middleware\\EnsureCompanyOwnership",
+                "throttle:bulk-import"
             ],
             "status": "excluded",
             "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
@@ -4216,7 +4225,8 @@
                 "App\\Http\\Middleware\\RequireVerifiedEmail",
                 "throttle:api-user",
                 "App\\Http\\Middleware\\EnsurePlanAllowsBusinessInvoicing",
-                "App\\Http\\Middleware\\EnsureCompanyOwnership"
+                "App\\Http\\Middleware\\EnsureCompanyOwnership",
+                "throttle:bulk-import"
             ],
             "status": "excluded",
             "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
@@ -4230,7 +4240,8 @@
                 "App\\Http\\Middleware\\RequireVerifiedEmail",
                 "throttle:api-user",
                 "App\\Http\\Middleware\\EnsurePlanAllowsBusinessInvoicing",
-                "App\\Http\\Middleware\\EnsureCompanyOwnership"
+                "App\\Http\\Middleware\\EnsureCompanyOwnership",
+                "throttle:bulk-import"
             ],
             "status": "excluded",
             "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
@@ -4244,7 +4255,8 @@
                 "App\\Http\\Middleware\\RequireVerifiedEmail",
                 "throttle:api-user",
                 "App\\Http\\Middleware\\EnsurePlanAllowsBusinessInvoicing",
-                "App\\Http\\Middleware\\EnsureCompanyOwnership"
+                "App\\Http\\Middleware\\EnsureCompanyOwnership",
+                "throttle:bulk-import"
             ],
             "status": "excluded",
             "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
@@ -4272,7 +4284,8 @@
                 "App\\Http\\Middleware\\RequireVerifiedEmail",
                 "throttle:api-user",
                 "App\\Http\\Middleware\\EnsurePlanAllowsBusinessInvoicing",
-                "App\\Http\\Middleware\\EnsureCompanyOwnership"
+                "App\\Http\\Middleware\\EnsureCompanyOwnership",
+                "throttle:attachment-upload"
             ],
             "status": "excluded",
             "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
@@ -4512,7 +4525,8 @@
                 "App\\Http\\Middleware\\RequireVerifiedEmail",
                 "throttle:api-user",
                 "App\\Http\\Middleware\\EnsurePlanAllowsBusinessInvoicing",
-                "App\\Http\\Middleware\\EnsureCompanyOwnership"
+                "App\\Http\\Middleware\\EnsureCompanyOwnership",
+                "throttle:bulk-import"
             ],
             "status": "excluded",
             "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
@@ -4526,7 +4540,8 @@
                 "App\\Http\\Middleware\\RequireVerifiedEmail",
                 "throttle:api-user",
                 "App\\Http\\Middleware\\EnsurePlanAllowsBusinessInvoicing",
-                "App\\Http\\Middleware\\EnsureCompanyOwnership"
+                "App\\Http\\Middleware\\EnsureCompanyOwnership",
+                "throttle:bulk-import"
             ],
             "status": "excluded",
             "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."

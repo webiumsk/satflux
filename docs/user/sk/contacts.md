@@ -23,6 +23,8 @@ Vo firme otvorte **Kontakty** a zvoľte **Nový kontakt**. Vyplňte potrebné ú
 
 Máte existujúci zoznam? Použite **import** a načítajte kontakty z tabuľky (CSV/XLSX). Priraďte stĺpce raz a Satflux kontakty vytvorí alebo aktualizuje.
 
+Súbor môže byť XLSX, XLS alebo CSV, najviac **5 MB** a **5 000 riadkov**. Vzorce sa nevypočítavajú: bunka so vzorcom sa načíta ako výsledok, ktorý do súboru uložil váš tabuľkový program, a text v CSV, ktorý vyzerá ako vzorec, ostane textom.
+
 ## Peppol / e-fakturačné ID
 
 Ak posielate e-faktúry (napríklad slovenská e-fakturácia), vaši zákazníci môžu potrebovať Peppol participant ID. Satflux ho vie odvodiť z daňového ID, kde je to možné, a kontrolný zoznam pripravenosti na e-fakturáciu označí kontakty, ktorým ešte chýba.

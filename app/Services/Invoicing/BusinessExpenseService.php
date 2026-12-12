@@ -17,6 +17,7 @@ use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -498,23 +499,79 @@ class BusinessExpenseService
         $filename = ($safeName !== '' ? $safeName.'-' : '').uniqid().'.'.$ext;
         $path = "companies/{$expense->company_id}/expenses/{$expense->id}/{$filename}";
 
-        Storage::disk($disk)->putFileAs(
-            dirname($path),
-            $file,
-            basename($path),
-        );
+        return DB::transaction(function () use ($expense, $file, $disk, $path, $filename) {
+            // One upload per company at a time: parallel requests must not
+            // each find room under the same remaining quota.
+            Company::query()->whereKey($expense->company_id)->lockForUpdate()->first();
+            $this->assertAttachmentStorageAvailable($expense, (int) $file->getSize());
 
-        $attachment = $expense->attachments()->create([
-            'disk' => $disk,
-            'path' => $path,
-            'original_filename' => $file->getClientOriginalName(),
-            'mime' => ExpenseAttachmentMime::forFilename($filename),
-            'size_bytes' => $file->getSize() ?: null,
-        ]);
+            if (Storage::disk($disk)->putFileAs(dirname($path), $file, basename($path)) === false) {
+                throw new \RuntimeException('Expense attachment could not be stored.');
+            }
 
-        $this->syncLegacyPrimaryAttachment($expense->fresh());
+            try {
+                $attachment = $expense->attachments()->create([
+                    'disk' => $disk,
+                    'path' => $path,
+                    'original_filename' => $file->getClientOriginalName(),
+                    'mime' => ExpenseAttachmentMime::forFilename($filename),
+                    'size_bytes' => $file->getSize() ?: null,
+                ]);
 
-        return $attachment;
+                $this->syncLegacyPrimaryAttachment($expense->fresh());
+            } catch (\Throwable $error) {
+                // The row goes away with the transaction; the file would stay
+                // behind with nothing pointing at it.
+                Storage::disk($disk)->delete($path);
+
+                throw $error;
+            }
+
+            return $attachment;
+        });
+    }
+
+    /**
+     * Refuses an attachment that would exceed the storage limits in
+     * config/invoicing.php (expense_attachments). Call with the company row
+     * locked.
+     */
+    protected function assertAttachmentStorageAvailable(BusinessExpense $expense, int $incomingBytes): void
+    {
+        $maxPerExpense = (int) config('invoicing.expense_attachments.max_per_expense');
+        if ($maxPerExpense > 0 && $expense->attachments()->count() >= $maxPerExpense) {
+            throw ValidationException::withMessages([
+                'file' => ["An expense can hold at most {$maxPerExpense} attachments. Remove one before adding another."],
+            ]);
+        }
+
+        $maxCompanyMegabytes = (int) config('invoicing.expense_attachments.max_company_megabytes');
+        if ($maxCompanyMegabytes > 0) {
+            $usedBytes = (int) DB::table('business_expense_attachments')
+                ->join('business_expenses', 'business_expenses.id', '=', 'business_expense_attachments.business_expense_id')
+                ->where('business_expenses.company_id', $expense->company_id)
+                ->sum('business_expense_attachments.size_bytes');
+            if ($usedBytes + $incomingBytes > $maxCompanyMegabytes * 1024 * 1024) {
+                throw ValidationException::withMessages([
+                    'file' => ["The attachment storage of this company is full ({$maxCompanyMegabytes} MB). Remove attachments you no longer need."],
+                ]);
+            }
+        }
+
+        $minFreeMegabytes = (int) config('invoicing.expense_attachments.min_free_disk_megabytes');
+        if ($minFreeMegabytes > 0) {
+            $free = @disk_free_space(Storage::disk('local')->path(''));
+            if ($free !== false && $free - $incomingBytes < $minFreeMegabytes * 1024 * 1024) {
+                Log::error('Expense attachment refused: storage disk is nearly full', [
+                    'free_megabytes' => (int) round($free / (1024 * 1024)),
+                    'required_free_megabytes' => $minFreeMegabytes,
+                ]);
+
+                throw ValidationException::withMessages([
+                    'file' => ['Attachments cannot be stored right now. Please try again later.'],
+                ]);
+            }
+        }
     }
 
     public function removeAttachment(BusinessExpenseAttachment $attachment): BusinessExpense
