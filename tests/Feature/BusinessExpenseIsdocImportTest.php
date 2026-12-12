@@ -723,7 +723,7 @@ class BusinessExpenseIsdocImportTest extends TestCase
             });
         });
         $this->actingAs($this->user)->postJson("/api/invoicing/companies/{$this->company->id}/expenses/import", [
-            'file' => UploadedFile::fake()->createWithContent('synthetic.pdf', "%PDF-1.4\n%%EOF\n"),
+            'file' => UploadedFile::fake()->createWithContent('synthetic.isdoc', '<Invoice/>'),
         ])->assertUnprocessable()->assertJsonValidationErrors('quota');
         $this->assertDatabaseCount('business_expenses', 0);
         $this->assertDatabaseCount('business_expense_attachments', 0);
@@ -747,7 +747,7 @@ class BusinessExpenseIsdocImportTest extends TestCase
         $this->withoutExceptionHandling();
         try {
             $this->actingAs($this->user)->postJson("/api/invoicing/companies/{$this->company->id}/expenses/import", [
-                'file' => UploadedFile::fake()->createWithContent('synthetic.pdf', "%PDF-1.4\n%%EOF\n"),
+                'file' => UploadedFile::fake()->createWithContent('synthetic.isdoc', '<Invoice/>'),
             ]);
             $this->fail('The synthetic persistence failure must propagate.');
         } catch (\RuntimeException $error) {
@@ -782,7 +782,7 @@ class BusinessExpenseIsdocImportTest extends TestCase
         $this->withoutExceptionHandling();
         try {
             $this->actingAs($this->user)->postJson("/api/invoicing/companies/{$this->company->id}/expenses/import", [
-                'file' => UploadedFile::fake()->createWithContent('synthetic.pdf', "%PDF-1.4\n%%EOF\n"),
+                'file' => UploadedFile::fake()->createWithContent('synthetic.isdoc', '<Invoice/>'),
             ]);
             $this->fail('An existing candidate directory must be rejected.');
         } catch (\LogicException $error) {

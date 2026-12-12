@@ -6,9 +6,9 @@ use App\Models\AuditLog;
 use App\Models\Company;
 use App\Models\CompanyWarehouse;
 use App\Support\Invoicing\CompanyStockItemImportFields;
+use App\Support\Invoicing\SpreadsheetImportReader;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -221,8 +221,7 @@ class CompanyStockItemImportService
             throw new \InvalidArgumentException('Could not read uploaded file.');
         }
 
-        $spreadsheet = IOFactory::load($path);
-        $rows = $spreadsheet->getActiveSheet()->toArray(null, true, true, false);
+        $rows = SpreadsheetImportReader::rows($path, self::MAX_ROWS);
 
         if (count($rows) < 2) {
             throw new \InvalidArgumentException('The spreadsheet has no data rows.');

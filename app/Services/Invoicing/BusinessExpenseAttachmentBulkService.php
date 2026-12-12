@@ -6,7 +6,9 @@ use App\Models\BusinessExpense;
 use App\Models\Company;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use ZipArchive;
 
 class BusinessExpenseAttachmentBulkService
@@ -43,6 +45,21 @@ class BusinessExpenseAttachmentBulkService
     public function import(Company $company, UploadedFile $upload): array
     {
         $entries = $this->collectPdfEntries($upload);
+
+        try {
+            return $this->attachEntries($company, $entries);
+        } finally {
+            // Extracted files never outlive the request, whatever went wrong.
+            $this->cleanupEntries($entries);
+        }
+    }
+
+    /**
+     * @param  list<array{filename: string, path: string}>  $entries
+     * @return array{attached: int, skipped: int, errors: list<array{filename: string, message: string}>}
+     */
+    protected function attachEntries(Company $company, array $entries): array
+    {
         $preview = $this->buildPreview($company, $entries);
 
         $attached = 0;
@@ -82,17 +99,32 @@ class BusinessExpenseAttachmentBulkService
                 continue;
             }
 
+            if (! $this->looksLikePdf($entry['path'])) {
+                $skipped++;
+                $errors[] = ['filename' => $row['filename'], 'message' => 'This file is not a PDF.'];
+
+                continue;
+            }
+
             try {
                 $uploaded = $this->toUploadedFile($entry['path'], $entry['filename']);
                 $this->expenseService->addAttachment($expense, $uploaded);
                 $attached++;
-            } catch (\Throwable $e) {
+            } catch (ValidationException $e) {
+                // Written for the user (storage limits).
                 $skipped++;
                 $errors[] = ['filename' => $row['filename'], 'message' => $e->getMessage()];
+            } catch (\Throwable $e) {
+                // Storage and database errors can name paths or queries.
+                Log::error('Bulk expense attachment import failed for one file', [
+                    'company_id' => $company->id,
+                    'expense_id' => $expense->id,
+                    'error' => $e->getMessage(),
+                ]);
+                $skipped++;
+                $errors[] = ['filename' => $row['filename'], 'message' => 'Could not attach this file.'];
             }
         }
-
-        $this->cleanupEntries($entries);
 
         return [
             'attached' => $attached,
@@ -319,6 +351,14 @@ class BusinessExpenseAttachmentBulkService
             'expense' => $best,
             'matched_by' => $bestField,
         ];
+    }
+
+    /** The extension is only a name: a stored PDF must start like one. */
+    protected function looksLikePdf(string $path): bool
+    {
+        $head = @file_get_contents($path, false, null, 0, 1024);
+
+        return is_string($head) && str_contains($head, '%PDF-');
     }
 
     protected function toUploadedFile(string $path, string $originalName): UploadedFile

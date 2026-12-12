@@ -17,6 +17,7 @@ use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -24,6 +25,9 @@ use Illuminate\Validation\ValidationException;
 
 class BusinessExpenseService
 {
+    /** What an attachment of unknown size counts for in the storage limit: the largest file an upload can store. */
+    private const UNKNOWN_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+
     public function __construct(
         protected DocumentSequenceService $sequenceService,
     ) {}
@@ -498,23 +502,118 @@ class BusinessExpenseService
         $filename = ($safeName !== '' ? $safeName.'-' : '').uniqid().'.'.$ext;
         $path = "companies/{$expense->company_id}/expenses/{$expense->id}/{$filename}";
 
-        Storage::disk($disk)->putFileAs(
-            dirname($path),
-            $file,
-            basename($path),
-        );
+        // Before the transaction, so that a refused upload keeps the measured sizes.
+        $this->recordUnknownAttachmentSizes($expense->company_id);
 
-        $attachment = $expense->attachments()->create([
-            'disk' => $disk,
-            'path' => $path,
-            'original_filename' => $file->getClientOriginalName(),
-            'mime' => ExpenseAttachmentMime::forFilename($filename),
-            'size_bytes' => $file->getSize() ?: null,
-        ]);
+        return DB::transaction(function () use ($expense, $file, $disk, $path, $filename) {
+            // One upload per company at a time: parallel requests must not
+            // each find room under the same remaining quota.
+            Company::query()->whereKey($expense->company_id)->lockForUpdate()->first();
+            $this->assertAttachmentStorageAvailable($expense, (int) $file->getSize());
 
-        $this->syncLegacyPrimaryAttachment($expense->fresh());
+            if (Storage::disk($disk)->putFileAs(dirname($path), $file, basename($path)) === false) {
+                throw new \RuntimeException('Expense attachment could not be stored.');
+            }
 
-        return $attachment;
+            try {
+                $attachment = $expense->attachments()->create([
+                    'disk' => $disk,
+                    'path' => $path,
+                    'original_filename' => $file->getClientOriginalName(),
+                    'mime' => ExpenseAttachmentMime::forFilename($filename),
+                    'size_bytes' => (int) $file->getSize(),
+                ]);
+
+                $this->syncLegacyPrimaryAttachment($expense->fresh());
+            } catch (\Throwable $error) {
+                // The row goes away with the transaction; the file would stay
+                // behind with nothing pointing at it.
+                Storage::disk($disk)->delete($path);
+
+                throw $error;
+            }
+
+            return $attachment;
+        });
+    }
+
+    /**
+     * Refuses an attachment that would exceed the storage limits in
+     * config/invoicing.php (expense_attachments). Call with the company row
+     * locked.
+     */
+    protected function assertAttachmentStorageAvailable(BusinessExpense $expense, int $incomingBytes): void
+    {
+        $maxPerExpense = (int) config('invoicing.expense_attachments.max_per_expense');
+        if ($maxPerExpense > 0 && $expense->attachments()->count() >= $maxPerExpense) {
+            throw ValidationException::withMessages([
+                'file' => ["An expense can hold at most {$maxPerExpense} attachments. Remove one before adding another."],
+            ]);
+        }
+
+        $maxCompanyMegabytes = (int) config('invoicing.expense_attachments.max_company_megabytes');
+        if ($maxCompanyMegabytes > 0) {
+            $used = DB::table('business_expense_attachments')
+                ->join('business_expenses', 'business_expenses.id', '=', 'business_expense_attachments.business_expense_id')
+                ->where('business_expenses.company_id', $expense->company_id)
+                ->selectRaw('COALESCE(SUM(business_expense_attachments.size_bytes), 0) AS bytes')
+                ->selectRaw('SUM(CASE WHEN business_expense_attachments.size_bytes IS NULL THEN 1 ELSE 0 END) AS unknown')
+                ->first();
+            // A file that could not be measured is not free: it counts as the largest one possible.
+            $usedBytes = (int) ($used->bytes ?? 0) + (int) ($used->unknown ?? 0) * self::UNKNOWN_ATTACHMENT_BYTES;
+            if ($usedBytes + $incomingBytes > $maxCompanyMegabytes * 1024 * 1024) {
+                throw ValidationException::withMessages([
+                    'file' => ["The attachment storage of this company is full ({$maxCompanyMegabytes} MB). Remove attachments you no longer need."],
+                ]);
+            }
+        }
+
+        // A floor, not an exact reservation: parallel uploads can each pass it,
+        // and logs, exports and PHP's own upload files fill the same disk
+        // without asking. Keep it well above workers x upload size.
+        $minFreeMegabytes = (int) config('invoicing.expense_attachments.min_free_disk_megabytes');
+        if ($minFreeMegabytes > 0) {
+            $free = @disk_free_space(Storage::disk('local')->path(''));
+            if ($free !== false && $free - $incomingBytes < $minFreeMegabytes * 1024 * 1024) {
+                Log::error('Expense attachment refused: storage disk is nearly full', [
+                    'free_megabytes' => (int) round($free / (1024 * 1024)),
+                    'required_free_megabytes' => $minFreeMegabytes,
+                ]);
+
+                throw ValidationException::withMessages([
+                    'file' => ['Attachments cannot be stored right now. Please try again later.'],
+                ]);
+            }
+        }
+    }
+
+    /**
+     * Attachments migrated from the single-file columns have no recorded
+     * size. Their files are measured once; a file that no longer exists
+     * counts as empty. One that cannot be measured stays unknown - the limit
+     * counts it at the maximum - and is tried again on the next upload.
+     */
+    protected function recordUnknownAttachmentSizes(string $companyId): void
+    {
+        BusinessExpenseAttachment::query()
+            ->whereNull('size_bytes')
+            ->whereHas('expense', fn (Builder $expense) => $expense->where('company_id', $companyId))
+            ->eachById(function (BusinessExpenseAttachment $attachment): void {
+                $bytes = 0;
+                try {
+                    if ($attachment->disk && $attachment->path && Storage::disk($attachment->disk)->exists($attachment->path)) {
+                        $bytes = Storage::disk($attachment->disk)->size($attachment->path);
+                    }
+                } catch (\Throwable $error) {
+                    Log::warning('Expense attachment size could not be measured', [
+                        'attachment_id' => $attachment->id,
+                        'error' => $error->getMessage(),
+                    ]);
+
+                    return;
+                }
+                $attachment->forceFill(['size_bytes' => min($bytes, 2_147_483_647)])->saveQuietly();
+            });
     }
 
     public function removeAttachment(BusinessExpenseAttachment $attachment): BusinessExpense

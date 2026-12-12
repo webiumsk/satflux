@@ -72,7 +72,7 @@ class BusinessExpenseImportController extends Controller
     public function attachmentsPreview(Request $request, Company $company): JsonResponse
     {
         $validated = $request->validate([
-            'file' => ['required', 'file', 'max:51200', 'mimes:zip,pdf'],
+            'file' => ['required', 'file', 'max:20480', 'mimes:zip,pdf'],
         ]);
 
         try {
@@ -87,7 +87,7 @@ class BusinessExpenseImportController extends Controller
     public function attachmentsImport(Request $request, Company $company): JsonResponse
     {
         $validated = $request->validate([
-            'file' => ['required', 'file', 'max:51200', 'mimes:zip,pdf'],
+            'file' => ['required', 'file', 'max:20480', 'mimes:zip,pdf'],
         ]);
 
         try {

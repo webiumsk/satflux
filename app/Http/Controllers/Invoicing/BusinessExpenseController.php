@@ -11,7 +11,6 @@ use App\Models\BusinessExpenseAttachment;
 use App\Models\Company;
 use App\Services\Invoicing\BusinessExpenseBulkService;
 use App\Services\Invoicing\BusinessExpenseImportService;
-use App\Services\Invoicing\BusinessExpenseIsdocImportService;
 use App\Services\Invoicing\BusinessExpenseIsdocPackService;
 use App\Services\Invoicing\BusinessExpenseIsdocQuotaService;
 use App\Services\Invoicing\BusinessExpenseReconciliationService;
@@ -31,7 +30,6 @@ class BusinessExpenseController extends Controller
     public function __construct(
         protected BusinessExpenseService $expenseService,
         protected BusinessExpenseBulkService $bulkService,
-        protected BusinessExpenseIsdocImportService $isdocImportService,
         protected BusinessExpenseIsdocQuotaService $isdocQuotaService,
         protected BusinessExpenseIsdocPackService $isdocPackService,
         protected BusinessExpenseImportService $documentImportService,
@@ -210,7 +208,7 @@ class BusinessExpenseController extends Controller
         $user = $request->user();
         $this->isdocQuotaService->assertCanExtract($user);
 
-        $draft = $this->isdocImportService->extractFromUpload($request->file('file'));
+        $draft = $this->documentImportService->extractIsdocFromUpload($request->file('file'));
 
         $expense = $this->isdocQuotaService->withExtractionQuotaLock($user, function ($lockedUser) use ($company, $draft, $request) {
             $ownedDirectory = null;

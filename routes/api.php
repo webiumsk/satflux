@@ -541,9 +541,9 @@ Route::middleware(['auth:sanctum', RequireVerifiedEmail::class, 'throttle:api-us
             Route::get('/companies/{company}/contacts/import/example', [CompanyContactController::class, 'importExample'])
                 ->middleware(EnsureCompanyOwnership::class);
             Route::post('/companies/{company}/contacts/import/preview', [CompanyContactController::class, 'importPreview'])
-                ->middleware(EnsureCompanyOwnership::class);
+                ->middleware([EnsureCompanyOwnership::class, 'throttle:bulk-import']);
             Route::post('/companies/{company}/contacts/import', [CompanyContactController::class, 'import'])
-                ->middleware(EnsureCompanyOwnership::class);
+                ->middleware([EnsureCompanyOwnership::class, 'throttle:bulk-import']);
             Route::post('/companies/{company}/contacts/bulk', [CompanyContactController::class, 'bulk'])
                 ->middleware(EnsureCompanyOwnership::class);
             Route::get('/companies/{company}/contacts/{contact}', [CompanyContactController::class, 'show'])
@@ -558,9 +558,9 @@ Route::middleware(['auth:sanctum', RequireVerifiedEmail::class, 'throttle:api-us
             Route::get('/companies/{company}/stock-items/import/example', [CompanyStockItemController::class, 'importExample'])
                 ->middleware(EnsureCompanyOwnership::class);
             Route::post('/companies/{company}/stock-items/import/preview', [CompanyStockItemController::class, 'importPreview'])
-                ->middleware(EnsureCompanyOwnership::class);
+                ->middleware([EnsureCompanyOwnership::class, 'throttle:bulk-import']);
             Route::post('/companies/{company}/stock-items/import', [CompanyStockItemController::class, 'import'])
-                ->middleware(EnsureCompanyOwnership::class);
+                ->middleware([EnsureCompanyOwnership::class, 'throttle:bulk-import']);
             Route::get('/companies/{company}/stock-items', [CompanyStockItemController::class, 'index'])
                 ->middleware(EnsureCompanyOwnership::class);
             Route::post('/companies/{company}/stock-items', [CompanyStockItemController::class, 'store'])
@@ -631,9 +631,9 @@ Route::middleware(['auth:sanctum', RequireVerifiedEmail::class, 'throttle:api-us
             Route::get('/companies/{company}/documents/import/example', [BusinessDocumentImportController::class, 'example'])
                 ->middleware(EnsureCompanyOwnership::class);
             Route::post('/companies/{company}/documents/import/preview', [BusinessDocumentImportController::class, 'preview'])
-                ->middleware(EnsureCompanyOwnership::class);
+                ->middleware([EnsureCompanyOwnership::class, 'throttle:bulk-import']);
             Route::post('/companies/{company}/documents/import', [BusinessDocumentImportController::class, 'import'])
-                ->middleware(EnsureCompanyOwnership::class);
+                ->middleware([EnsureCompanyOwnership::class, 'throttle:bulk-import']);
 
             Route::get('/companies/{company}/documents', [BusinessDocumentController::class, 'index'])
                 ->middleware(EnsureCompanyOwnership::class);
@@ -739,23 +739,23 @@ Route::middleware(['auth:sanctum', RequireVerifiedEmail::class, 'throttle:api-us
             Route::get('/companies/{company}/expenses/import/excel/fields', [BusinessExpenseImportController::class, 'fields'])
                 ->middleware(EnsureCompanyOwnership::class);
             Route::post('/companies/{company}/expenses/import/excel/preview', [BusinessExpenseImportController::class, 'preview'])
-                ->middleware(EnsureCompanyOwnership::class);
+                ->middleware([EnsureCompanyOwnership::class, 'throttle:bulk-import']);
             Route::post('/companies/{company}/expenses/import/excel', [BusinessExpenseImportController::class, 'import'])
-                ->middleware(EnsureCompanyOwnership::class);
+                ->middleware([EnsureCompanyOwnership::class, 'throttle:bulk-import']);
             Route::post('/companies/{company}/expenses/import/attachments/preview', [BusinessExpenseImportController::class, 'attachmentsPreview'])
-                ->middleware(EnsureCompanyOwnership::class);
+                ->middleware([EnsureCompanyOwnership::class, 'throttle:bulk-import']);
             Route::post('/companies/{company}/expenses/import/attachments', [BusinessExpenseImportController::class, 'attachmentsImport'])
-                ->middleware(EnsureCompanyOwnership::class);
+                ->middleware([EnsureCompanyOwnership::class, 'throttle:bulk-import']);
             Route::get('/companies/{company}/expenses/isdoc-extract-quota', [BusinessExpenseController::class, 'isdocExtractQuota'])
                 ->middleware(EnsureCompanyOwnership::class);
             Route::post('/companies/{company}/expenses/isdoc-packs/purchase', [BusinessExpenseController::class, 'purchaseIsdocPack'])
                 ->middleware(EnsureCompanyOwnership::class);
             Route::post('/companies/{company}/expenses/detect-isdoc', [BusinessExpenseController::class, 'detectIsdoc'])
-                ->middleware(EnsureCompanyOwnership::class);
+                ->middleware([EnsureCompanyOwnership::class, 'throttle:document-extract']);
             Route::post('/companies/{company}/expenses/extract', [BusinessExpenseController::class, 'extract'])
-                ->middleware(EnsureCompanyOwnership::class);
+                ->middleware([EnsureCompanyOwnership::class, 'throttle:document-extract']);
             Route::post('/companies/{company}/expenses/import', [BusinessExpenseController::class, 'importFromDocument'])
-                ->middleware(EnsureCompanyOwnership::class);
+                ->middleware([EnsureCompanyOwnership::class, 'throttle:document-extract']);
             Route::post('/companies/{company}/expenses/bulk', [BusinessExpenseController::class, 'bulk'])
                 ->middleware(EnsureCompanyOwnership::class);
             Route::get('/companies/{company}/expenses/{businessExpense}', [BusinessExpenseController::class, 'show'])
@@ -771,7 +771,7 @@ Route::middleware(['auth:sanctum', RequireVerifiedEmail::class, 'throttle:api-us
             Route::delete('/companies/{company}/expenses/{businessExpense}', [BusinessExpenseController::class, 'destroy'])
                 ->middleware(EnsureCompanyOwnership::class);
             Route::post('/companies/{company}/expenses/{businessExpense}/attachment', [BusinessExpenseController::class, 'uploadAttachment'])
-                ->middleware(EnsureCompanyOwnership::class);
+                ->middleware([EnsureCompanyOwnership::class, 'throttle:attachment-upload']);
             Route::get('/companies/{company}/expenses/{businessExpense}/attachment', [BusinessExpenseController::class, 'attachment'])
                 ->middleware(EnsureCompanyOwnership::class);
             Route::get('/companies/{company}/expenses/{businessExpense}/attachments/{businessExpenseAttachment}', [BusinessExpenseController::class, 'downloadStoredAttachment'])
@@ -786,7 +786,7 @@ Route::middleware(['auth:sanctum', RequireVerifiedEmail::class, 'throttle:api-us
             Route::get('/companies/{company}/bank-transactions/batches', [BankTransactionController::class, 'batches'])
                 ->middleware(EnsureCompanyOwnership::class);
             Route::post('/companies/{company}/bank-transactions/import', [BankTransactionController::class, 'import'])
-                ->middleware(EnsureCompanyOwnership::class);
+                ->middleware([EnsureCompanyOwnership::class, 'throttle:bulk-import']);
             Route::post('/companies/{company}/bank-transactions/batches/{batch}/auto-match', [BankTransactionController::class, 'autoMatchBatch'])
                 ->middleware(EnsureCompanyOwnership::class);
             Route::get('/companies/{company}/bank-transactions/inbound-email', [BankTransactionController::class, 'inboundEmailAddress'])
