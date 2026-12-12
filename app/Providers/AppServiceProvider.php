@@ -162,6 +162,21 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('document-email', function (Request $request) {
             return Limit::perHour(100)->by($request->user() ? 'user:'.$request->user()->id : 'ip:'.$request->ip());
         });
+        // Uploads that the server parses or stores. Named limiters, because
+        // every unnamed "throttle:N,M" shares one counter per user.
+        // Reading one document (detect + extract + direct import).
+        RateLimiter::for('document-extract', function (Request $request) {
+            return Limit::perMinute(20)->by($request->user() ? 'user:'.$request->user()->id : 'ip:'.$request->ip());
+        });
+        // Whole-file imports: spreadsheets, bank statements, ZIP of attachments
+        // (a preview and the import itself are two requests).
+        RateLimiter::for('bulk-import', function (Request $request) {
+            return Limit::perMinute(10)->by($request->user() ? 'user:'.$request->user()->id : 'ip:'.$request->ip());
+        });
+        // Single files stored on the application disk.
+        RateLimiter::for('attachment-upload', function (Request $request) {
+            return Limit::perMinute(60)->by($request->user() ? 'user:'.$request->user()->id : 'ip:'.$request->ip());
+        });
         // Per-user limiter for authenticated API endpoints (avoids shared-IP throttling)
         RateLimiter::for('api-user', function (Request $request) {
             return $request->user()

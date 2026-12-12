@@ -26,6 +26,26 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Expense attachments - storage limits
+    |--------------------------------------------------------------------------
+    | Files attached to expenses are stored on the application disk. Without a
+    | ceiling one account could fill it (10 MB per file, bulk ZIP import), so
+    | every stored attachment is checked against these limits:
+    |
+    | - max_per_expense: files on one expense.
+    | - max_company_megabytes: total size of all attachments of one company.
+    | - min_free_disk_megabytes: uploads are refused for everyone while the
+    |   disk has less free space than this (0 disables the check).
+    */
+
+    'expense_attachments' => [
+        'max_per_expense' => (int) env('EXPENSE_ATTACHMENTS_MAX_PER_EXPENSE', 25),
+        'max_company_megabytes' => (int) env('EXPENSE_ATTACHMENTS_MAX_COMPANY_MB', 2048),
+        'min_free_disk_megabytes' => (int) env('EXPENSE_ATTACHMENTS_MIN_FREE_DISK_MB', 1024),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | WooCommerce inbox PoC
     |--------------------------------------------------------------------------
     | When true, all WooCommerce create-document calls enqueue to the inbox
