@@ -2,13 +2,18 @@
 
 namespace Tests\Feature;
 
+use App\Exceptions\EmailCodeChallengeException;
 use App\Models\AuditLog;
 use App\Models\EmailVerificationChallenge;
 use App\Models\SubscriptionPlan;
 use App\Models\User;
 use App\Models\UserMessage;
 use App\Notifications\EmailCodeNotification;
+use App\Services\Auth\EmailCodeChallengeService;
+use App\Services\Auth\StaffAccessChangeConfirmation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use PHPUnit\Framework\Attributes\Test;
@@ -162,6 +167,74 @@ class AdminStaffChangeEmailCodeTest extends TestCase
         $this->assertSame(0, AuditLog::where('action', 'admin.user.privilege_changed')->count());
 
         // The requested change still goes through.
+        $this->actingAs($this->admin)
+            ->putJson("/api/admin/users/{$target->id}", ['role' => 'support', 'code' => $code])
+            ->assertOk();
+        $this->assertSame('support', $target->fresh()->role);
+    }
+
+    #[Test]
+    public function grant_that_was_spent_or_superseded_after_the_code_check_is_rejected(): void
+    {
+        $target = User::factory()->create(['role' => 'free']);
+        $change = ['target_user_id' => $target->id, 'role' => 'support', 'email' => (string) $target->email];
+        $confirmation = app(StaffAccessChangeConfirmation::class);
+        $codes = app(EmailCodeChallengeService::class);
+        $request = Request::create('/', 'PUT');
+
+        // A parallel request spent the code after this one had checked it.
+        $code = $this->requestCode($target, ['role' => 'support']);
+        $grant = $codes->verify($this->admin, EmailVerificationChallenge::PURPOSE_STAFF_ACCESS_CHANGE, $code);
+        $codes->consume(EmailVerificationChallenge::findOrFail($grant->id));
+        try {
+            $confirmation->assertConfirmed($this->admin, $request, $grant, $change);
+            $this->fail('A spent code must not confirm a change.');
+        } catch (EmailCodeChallengeException $e) {
+            $this->assertSame(EmailCodeChallengeException::CODE_MISSING, $e->errorCode);
+        }
+
+        // A newer code request superseded it.
+        $code = $this->requestCode($target, ['role' => 'support']);
+        $grant = $codes->verify($this->admin, EmailVerificationChallenge::PURPOSE_STAFF_ACCESS_CHANGE, $code);
+        $this->requestCode($target, ['role' => 'admin']);
+        try {
+            $confirmation->assertConfirmed($this->admin, $request, $grant, $change);
+            $this->fail('A superseded code must not confirm a change.');
+        } catch (EmailCodeChallengeException $e) {
+            $this->assertSame(EmailCodeChallengeException::CODE_MISSING, $e->errorCode);
+        }
+
+        // It expired between the check and the write.
+        $code = $this->requestCode($target, ['role' => 'support']);
+        $grant = $codes->verify($this->admin, EmailVerificationChallenge::PURPOSE_STAFF_ACCESS_CHANGE, $code);
+        $this->travel(EmailCodeChallengeService::DEFAULT_TTL_MINUTES + 1)->minutes();
+        try {
+            $confirmation->assertConfirmed($this->admin, $request, $grant, $change);
+            $this->fail('An expired code must not confirm a change.');
+        } catch (EmailCodeChallengeException $e) {
+            $this->assertSame(EmailCodeChallengeException::CODE_EXPIRED, $e->errorCode);
+        }
+    }
+
+    #[Test]
+    public function code_survives_a_change_that_rolls_back(): void
+    {
+        $target = User::factory()->create(['role' => 'free']);
+        $change = ['target_user_id' => $target->id, 'role' => 'support', 'email' => (string) $target->email];
+        $confirmation = app(StaffAccessChangeConfirmation::class);
+        $code = $this->requestCode($target, ['role' => 'support']);
+        $grant = app(EmailCodeChallengeService::class)
+            ->verify($this->admin, EmailVerificationChallenge::PURPOSE_STAFF_ACCESS_CHANGE, $code);
+
+        try {
+            DB::transaction(function () use ($confirmation, $grant, $change): void {
+                $confirmation->assertConfirmed($this->admin, Request::create('/', 'PUT'), $grant, $change);
+                throw new \RuntimeException('save failed');
+            });
+        } catch (\RuntimeException) {
+            // The change did not happen, so the code must still be usable.
+        }
+
         $this->actingAs($this->admin)
             ->putJson("/api/admin/users/{$target->id}", ['role' => 'support', 'code' => $code])
             ->assertOk();

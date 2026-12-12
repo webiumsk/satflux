@@ -2,6 +2,7 @@
 
 namespace App\Services\Auth;
 
+use App\Exceptions\EmailCodeChallengeException;
 use App\Models\EmailVerificationChallenge;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -59,6 +60,9 @@ class StaffAccessChangeConfirmation
     }
 
     /**
+     * Call this INSIDE the transaction that applies the change, so the code is
+     * spent atomically with it.
+     *
      * @param  array{target_user_id: int, role: string, email: string}  $change
      * @return string the method that confirmed the change
      */
@@ -74,12 +78,29 @@ class StaffAccessChangeConfirmation
             throw ValidationException::withMessages(['code' => [__('auth.staff_change_code_required')]]);
         }
 
+        // Judge the row as it is now, under a lock: between the code check and
+        // this transaction a parallel request may have spent the code, or a
+        // newer code request may have superseded it.
+        $current = EmailVerificationChallenge::query()
+            ->whereKey($grant->id)
+            ->where('user_id', $actor->id)
+            ->where('purpose', self::PURPOSE)
+            ->live()
+            ->lockForUpdate()
+            ->first();
+        if ($current === null || $current->verified_at === null) {
+            throw EmailCodeChallengeException::missing();
+        }
+        if ($current->isExpired()) {
+            throw EmailCodeChallengeException::expired();
+        }
+
         // The code only confirms the change it was requested for.
-        if (self::normalize($grant->payload ?? []) !== self::normalize($change)) {
+        if (self::normalize($current->payload ?? []) !== self::normalize($change)) {
             throw ValidationException::withMessages(['code' => [__('auth.staff_change_code_mismatch')]]);
         }
         // Spent with the change: it commits or rolls back together with it.
-        $this->emailCodes->consume($grant);
+        $this->emailCodes->consume($current);
 
         return self::METHOD_EMAIL_CODE;
     }

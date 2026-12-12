@@ -92,10 +92,16 @@ const sending = ref(false);
 const sentTo = ref("");
 const sendError = ref("");
 
+// Bumped whenever the change in the form is edited: a response that belongs
+// to an earlier change must not put its code state back.
+let changeGeneration = 0;
+
 // A code is bound to the change it was requested for.
 watch(
   () => [props.userId, props.email, props.role],
   () => {
+    changeGeneration++;
+    sending.value = false;
     sentTo.value = "";
     sendError.value = "";
     code.value = "";
@@ -104,6 +110,7 @@ watch(
 
 const sendCode = async () => {
   if (props.userId === null) return;
+  const requestedFor = changeGeneration;
   sending.value = true;
   sendError.value = "";
   try {
@@ -111,15 +118,19 @@ const sendCode = async () => {
       email: props.email,
       role: props.role,
     });
+    if (requestedFor !== changeGeneration) return;
     code.value = "";
     sentTo.value = res.data?.data?.challenge?.email ?? "";
     if (!sentTo.value) {
       sendError.value = t("admin.user_detail.code_send_failed");
     }
   } catch (e) {
+    if (requestedFor !== changeGeneration) return;
     sendError.value = getApiErrorMessage(e, t("admin.user_detail.code_send_failed"));
   } finally {
-    sending.value = false;
+    if (requestedFor === changeGeneration) {
+      sending.value = false;
+    }
   }
 };
 </script>

@@ -17,7 +17,7 @@ Optional Node automation: opens BTCPay in a headless browser and applies wallet 
 |----------|---------|
 | `PANEL_URL` or `BTCPAY_BOT_PANEL_URL` or `APP_URL` | Laravel panel base URL |
 | `PANEL_BOT_TOKEN` | Bearer token for bot API - issue with `php artisan bot:issue-token <email>`; it expires, see [docs/btcpay-config-bot.md](../../docs/btcpay-config-bot.md) |
-| `PANEL_BOT_PASSWORD` | Bot account password for reveal requests - only checked for a password-login account (a recovery-phrase account reveals without it) |
+| `PANEL_BOT_PASSWORD` | Bot account password - required, the bot sends it with every reveal request and the panel rejects a wrong one. It is a second factor next to the token only for a password-login account: a recovery-phrase account also accepts a reveal request that omits the password, see [docs/btcpay-config-bot.md](../../docs/btcpay-config-bot.md#panel-account-and-api-token) |
 | `BTCPAY_BASE_URL` | BTCPay Server URL |
 | `BTCPAY_BOT_EMAIL` | BTCPay login email |
 | `BTCPAY_BOT_PASSWORD` | BTCPay login password |
