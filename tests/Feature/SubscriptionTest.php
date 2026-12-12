@@ -8,6 +8,7 @@ use App\Services\BtcPay\BtcPayClient;
 use App\Services\SubscriptionCheckoutRegistry;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -623,8 +624,23 @@ class SubscriptionTest extends TestCase
         $this->assertSame('free', $attacker->role);
     }
 
+    /**
+     * BTCPay 2.5.0 returns `planCheckoutId`; older hosts return `checkoutPlanId`.
+     *
+     * @return array<string, array{string}>
+     */
+    public static function successRedirectQueries(): array
+    {
+        return [
+            'BTCPay 2.5.0 parameter' => ['planCheckoutId=checkout_paid123'],
+            'legacy parameter' => ['checkoutPlanId=checkout_paid123'],
+            'both parameters agreeing' => ['planCheckoutId=checkout_paid123&checkoutPlanId=checkout_paid123'],
+        ];
+    }
+
     #[Test]
-    public function subscription_success_activates_when_invoice_is_settled(): void
+    #[DataProvider('successRedirectQueries')]
+    public function subscription_success_activates_when_invoice_is_settled(string $query): void
     {
         $this->seedSubscriptionPlans();
 
@@ -667,7 +683,7 @@ class SubscriptionTest extends TestCase
             return Http::response([], 404);
         });
 
-        $response = $this->actingAs($user)->getJson('/api/subscriptions/success?checkoutPlanId=checkout_paid123');
+        $response = $this->actingAs($user)->getJson('/api/subscriptions/success?'.$query);
 
         $response->assertStatus(200)
             ->assertJsonPath('activated', true)
@@ -675,6 +691,24 @@ class SubscriptionTest extends TestCase
 
         $user->refresh();
         $this->assertSame('pro', $user->role);
+    }
+
+    #[Test]
+    public function subscription_success_rejects_conflicting_or_missing_checkout_identifiers(): void
+    {
+        $user = User::factory()->create(['role' => 'free']);
+        app(SubscriptionCheckoutRegistry::class)->bind('checkout_a', $user->id, 'pro');
+        app(SubscriptionCheckoutRegistry::class)->bind('checkout_b', $user->id, 'pro');
+        Http::fake();
+
+        $this->actingAs($user)
+            ->getJson('/api/subscriptions/success?planCheckoutId=checkout_a&checkoutPlanId=checkout_b')
+            ->assertStatus(400);
+        $this->actingAs($user)->getJson('/api/subscriptions/success')->assertStatus(400);
+        $this->actingAs($user)->getJson('/api/subscriptions/success?planCheckoutId[]=checkout_a')->assertStatus(400);
+
+        Http::assertNothingSent();
+        $this->assertSame('free', $user->refresh()->role);
     }
 
     #[Test]
