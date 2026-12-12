@@ -15,11 +15,13 @@ use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
  *
  * - only the formats the upload validation names (XLSX, XLS, CSV) are opened,
  *   so a text file cannot pick one of the library's other readers;
- * - a sheet with values past the row or column budget is refused, on the
- *   dimensions a streaming pass reports, so nothing is dropped without the
- *   user learning of it. The read filter stays as the hard bound on what is
- *   materialised; it cannot tell the overflow itself, because the library
- *   also asks it about rows and columns that carry formatting only;
+ * - a sheet with values past the row or column budget is refused, so
+ *   nothing is dropped without the user learning of it. The read filter is
+ *   the hard bound on what is materialised. For CSV it also tells the
+ *   overflow: it is asked about non-empty fields only. For XLSX and XLS the
+ *   library also asks it about rows and columns that carry formatting only,
+ *   so there the dimensions come from the reader's streaming pass, which
+ *   counts cells with a value;
  * - formulas are never calculated. A formula cell yields the result its
  *   author's spreadsheet program saved with it, formatted like any other cell.
  */
@@ -52,22 +54,31 @@ final class SpreadsheetImportReader
             // CSV has no cell types: identifiers and formula-looking values are text.
             $reader->setValueBinder(new StringValueBinder);
         }
-        $reader->setReadFilter(new class($lastRow, self::MAX_COLUMNS) implements IReadFilter
+        $filter = new class($lastRow, self::MAX_COLUMNS) implements IReadFilter
         {
+            public int $highestRow = 0;
+
+            public int $highestColumn = 0;
+
             public function __construct(private int $lastRow, private int $lastColumn) {}
 
             public function readCell(string $columnAddress, int $row, string $worksheetName = ''): bool
             {
-                return $row <= $this->lastRow
-                    && Coordinate::columnIndexFromString($columnAddress) <= $this->lastColumn;
+                $column = Coordinate::columnIndexFromString($columnAddress);
+                $this->highestRow = max($this->highestRow, $row);
+                $this->highestColumn = max($this->highestColumn, $column);
+
+                return $row <= $this->lastRow && $column <= $this->lastColumn;
             }
-        });
+        };
+        $reader->setReadFilter($filter);
         // Cells that carry formatting but no value are neither counted nor loaded.
         $reader->setReadEmptyCells(false);
 
         try {
             $dimensions = [];
-            foreach ($reader->listWorksheetInfo($path) as $info) {
+            // Not for CSV: this pass would count blank lines and empty trailing fields.
+            foreach ($reader instanceof Csv ? [] : $reader->listWorksheetInfo($path) as $info) {
                 $dimensions[(string) $info['worksheetName']] = [(int) $info['totalRows'], (int) $info['totalColumns']];
             }
             if (count($dimensions) === 1) {
@@ -79,10 +90,11 @@ final class SpreadsheetImportReader
             throw new \InvalidArgumentException('Could not read the spreadsheet.');
         }
         // Which sheet is read is known only now. One the pass above did not name is held to the largest.
-        self::assertWithinLimits(
-            isset($dimensions[$sheet->getTitle()]) ? [$dimensions[$sheet->getTitle()]] : array_values($dimensions),
-            $maxDataRows,
-        );
+        self::assertWithinLimits(match (true) {
+            $reader instanceof Csv => [[$filter->highestRow, $filter->highestColumn]],
+            isset($dimensions[$sheet->getTitle()]) => [$dimensions[$sheet->getTitle()]],
+            default => array_values($dimensions),
+        }, $maxDataRows);
 
         $highestRow = min($sheet->getHighestDataRow(), $lastRow);
         $highestColumnIndex = min(Coordinate::columnIndexFromString($sheet->getHighestDataColumn()), self::MAX_COLUMNS);

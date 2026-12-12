@@ -25,6 +25,9 @@ use Illuminate\Validation\ValidationException;
 
 class BusinessExpenseService
 {
+    /** What an attachment of unknown size counts for in the storage limit: the largest file an upload can store. */
+    private const UNKNOWN_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+
     public function __construct(
         protected DocumentSequenceService $sequenceService,
     ) {}
@@ -550,10 +553,14 @@ class BusinessExpenseService
 
         $maxCompanyMegabytes = (int) config('invoicing.expense_attachments.max_company_megabytes');
         if ($maxCompanyMegabytes > 0) {
-            $usedBytes = (int) DB::table('business_expense_attachments')
+            $used = DB::table('business_expense_attachments')
                 ->join('business_expenses', 'business_expenses.id', '=', 'business_expense_attachments.business_expense_id')
                 ->where('business_expenses.company_id', $expense->company_id)
-                ->sum('business_expense_attachments.size_bytes');
+                ->selectRaw('COALESCE(SUM(business_expense_attachments.size_bytes), 0) AS bytes')
+                ->selectRaw('SUM(CASE WHEN business_expense_attachments.size_bytes IS NULL THEN 1 ELSE 0 END) AS unknown')
+                ->first();
+            // A file that could not be measured is not free: it counts as the largest one possible.
+            $usedBytes = (int) ($used->bytes ?? 0) + (int) ($used->unknown ?? 0) * self::UNKNOWN_ATTACHMENT_BYTES;
             if ($usedBytes + $incomingBytes > $maxCompanyMegabytes * 1024 * 1024) {
                 throw ValidationException::withMessages([
                     'file' => ["The attachment storage of this company is full ({$maxCompanyMegabytes} MB). Remove attachments you no longer need."],
@@ -582,8 +589,9 @@ class BusinessExpenseService
 
     /**
      * Attachments migrated from the single-file columns have no recorded
-     * size and would not count toward the company's storage. Their files are
-     * measured once; a file that no longer exists counts as empty.
+     * size. Their files are measured once; a file that no longer exists
+     * counts as empty. One that cannot be measured stays unknown - the limit
+     * counts it at the maximum - and is tried again on the next upload.
      */
     protected function recordUnknownAttachmentSizes(string $companyId): void
     {
@@ -596,8 +604,13 @@ class BusinessExpenseService
                     if ($attachment->disk && $attachment->path && Storage::disk($attachment->disk)->exists($attachment->path)) {
                         $bytes = Storage::disk($attachment->disk)->size($attachment->path);
                     }
-                } catch (\Throwable) {
-                    // Unreadable counts as empty rather than blocking every upload.
+                } catch (\Throwable $error) {
+                    Log::warning('Expense attachment size could not be measured', [
+                        'attachment_id' => $attachment->id,
+                        'error' => $error->getMessage(),
+                    ]);
+
+                    return;
                 }
                 $attachment->forceFill(['size_bytes' => min($bytes, 2_147_483_647)])->saveQuietly();
             });

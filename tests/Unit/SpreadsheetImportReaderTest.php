@@ -159,10 +159,27 @@ class SpreadsheetImportReaderTest extends TestCase
         $path = tempnam(sys_get_temp_dir(), 'sf-reader-');
         $this->files[] = $path;
         (new Xlsx($spreadsheet))->save($path);
+        $zip = new \ZipArchive;
+        $zip->open($path);
+        $this->assertStringContainsString('<c r="A500"', (string) $zip->getFromName('xl/worksheets/sheet1.xml'));
+        $zip->close();
 
         $rows = SpreadsheetImportReader::rows($path, 10);
 
         $this->assertSame([['Name'], ['Only row']], $rows);
+    }
+
+    #[Test]
+    public function blank_csv_lines_and_empty_trailing_fields_past_the_budget_do_not_refuse_the_file(): void
+    {
+        $csv = 'Name,Phone'.str_repeat(',', 300)."\n"
+            .'A,1'.str_repeat(',', 300)."\n"
+            .str_repeat("\n", 40)
+            .str_repeat(str_repeat(',', 301)."\n", 5);
+
+        $rows = SpreadsheetImportReader::rows($this->text($csv), 10);
+
+        $this->assertSame([['Name', 'Phone'], ['A', '1']], $rows);
     }
 
     #[Test]

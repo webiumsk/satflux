@@ -367,6 +367,38 @@ class ExpenseUploadHardeningTest extends TestCase
     }
 
     #[Test]
+    public function an_attachment_that_cannot_be_measured_stays_unknown_and_counts_at_the_maximum(): void
+    {
+        config(['invoicing.expense_attachments.max_company_megabytes' => 15]);
+        $legacy = $this->expense('N-1');
+        // A disk that is not configured: measuring throws, now and on every retry.
+        $unmeasurable = $legacy->attachments()->create([
+            'disk' => 'retired-disk', 'path' => 'old/legacy.pdf', 'original_filename' => 'legacy.pdf',
+            'mime' => 'application/pdf', 'size_bytes' => null,
+        ]);
+
+        // 10 MB assumed for the unknown file + 6 MB would pass 15 MB; 4 MB fits.
+        $this->actingAs($this->user)
+            ->postJson($this->attachmentUrl($this->expense('N-2')), ['file' => UploadedFile::fake()->create('b.pdf', 6 * 1024, 'application/pdf')])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('file');
+        $this->assertNull($unmeasurable->fresh()->size_bytes);
+
+        $this->actingAs($this->user)
+            ->postJson($this->attachmentUrl($this->expense('N-3')), ['file' => UploadedFile::fake()->create('c.pdf', 4 * 1024, 'application/pdf')])
+            ->assertOk();
+        $this->assertNull($unmeasurable->fresh()->size_bytes);
+
+        // Once the file can be measured, the next upload records its real size.
+        Storage::fake('retired-disk');
+        Storage::disk('retired-disk')->put('old/legacy.pdf', str_repeat('x', 1024));
+        $this->actingAs($this->user)
+            ->postJson($this->attachmentUrl($this->expense('N-4')), ['file' => UploadedFile::fake()->create('d.pdf', 6 * 1024, 'application/pdf')])
+            ->assertOk();
+        $this->assertSame(1024, $unmeasurable->fresh()->size_bytes);
+    }
+
+    #[Test]
     public function every_upload_route_has_a_named_rate_limit(): void
     {
         $expected = [
