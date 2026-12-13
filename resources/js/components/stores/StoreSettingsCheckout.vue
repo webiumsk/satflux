@@ -216,6 +216,22 @@
             :placeholder="t('stores.settings_select_language')"
           />
         </div>
+        <div v-else-if="storefrontLanguageSupported">
+          <label
+            for="storefront_language"
+            class="block text-sm font-medium text-gray-300 mb-1"
+            >{{ t("stores.settings_storefront_language") }}</label
+          >
+          <Select
+            id="storefront_language"
+            v-model="form.storefront_language"
+            :options="storefrontLanguageOptions"
+            :placeholder="t('stores.settings_select_language')"
+          />
+          <p class="text-xs text-gray-500 mt-1">
+            {{ t("stores.settings_storefront_language_desc") }}
+          </p>
+        </div>
         <p
           v-else
           data-testid="checkout-language-managed"
@@ -331,6 +347,9 @@ defineProps<{
   defaultLangOptions: { label: string; value: string }[];
   /** False on BTCPay 2.5.0 and later, where the store API no longer sets the checkout language. */
   checkoutLanguageSupported: boolean;
+  /** True when a BTCPay 2.5.0+ host lets Satflux set the store's language. */
+  storefrontLanguageSupported: boolean;
+  storefrontLanguageOptions: { label: string; value: string }[];
 }>();
 
 defineEmits<{

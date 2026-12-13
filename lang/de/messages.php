@@ -16,4 +16,6 @@ return [
     'company_slot_purchase_temporarily_disabled' => 'Käufe zusätzlicher Unternehmensplätze sind vorübergehend ausgesetzt.',
     'isdoc_pack_purchase_temporarily_disabled' => 'Käufe von ISDOC-Paketen sind vorübergehend ausgesetzt.',
     'isdoc_extract_limit_reached_no_purchase' => 'Das Limit für ISDOC-Extraktionen wurde erreicht. Paketkäufe sind vorübergehend ausgesetzt.',
+    'store_language_not_installed' => 'Die gewählte Sprache ist auf dem Zahlungsserver nicht installiert.',
+    'store_language_unavailable' => 'Die Sprache kann hier nicht geändert werden. Wenden Sie sich an den Support.',
 ];

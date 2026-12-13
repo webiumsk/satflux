@@ -112,17 +112,31 @@ export interface StoreSettings {
     lnurl_enabled: boolean;
     lnurl_classic_mode: boolean;
     lnurl_allow_payee_comment: boolean;
+    /** BTCPay 2.5.0+: name of the installed translation the store uses; null = server language. */
+    storefront_language: string | null;
+    /** Name of the translation a store without its own language falls back to. */
+    storefront_server_language: string | null;
+    /** Translations installed on the BTCPay host; empty unless `capabilities.storefront_language`. */
+    storefront_languages: StorefrontLanguageOption[];
     capabilities: StoreSettingsCapabilities;
+}
+
+/** A translation installed on the BTCPay host that a store can use for its customer-facing pages. */
+export interface StorefrontLanguageOption {
+    name: string;
+    code: string | null;
 }
 
 /** What the BTCPay host behind the store still lets Satflux configure. */
 export interface StoreSettingsCapabilities {
     /** False since BTCPay 2.5.0: `default_lang` and `auto_detect_language` are no longer applied. */
     checkout_language: boolean;
+    /** True when a BTCPay 2.5.0+ host lets Satflux set the store's storefront language. */
+    storefront_language: boolean;
 }
 
 /** PUT /stores/{id}/settings body - name is required, id and capabilities are never sent, the rest is optional. */
-export type UpdateStoreSettingsPayload = Partial<Omit<StoreSettings, 'id' | 'capabilities'>> & { name: string };
+export type UpdateStoreSettingsPayload = Partial<Omit<StoreSettings, 'id' | 'capabilities' | 'storefront_server_language' | 'storefront_languages'>> & { name: string };
 
 /** One BTCPay payment-method criterion as edited in the settings form. */
 export interface StoreSettingsPaymentCriterion {
@@ -166,6 +180,8 @@ export interface StoreSettingsForm {
     show_recommended_fee: boolean;
     recommended_fee_block_target: number;
     default_lang: string;
+    /** Storefront language name; empty = the server language. */
+    storefront_language: string;
     html_title: string;
     network_fee_mode: string;
     pay_join_enabled: boolean;

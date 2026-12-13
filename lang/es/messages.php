@@ -145,4 +145,6 @@ return [
     'company_slot_purchase_temporarily_disabled' => 'Las compras de espacios para empresas están temporalmente suspendidas.',
     'isdoc_pack_purchase_temporarily_disabled' => 'Las compras de paquetes ISDOC están temporalmente suspendidas.',
     'isdoc_extract_limit_reached_no_purchase' => 'Se ha alcanzado el límite de extracciones ISDOC. Las compras de paquetes están temporalmente suspendidas.',
+    'store_language_not_installed' => 'El idioma seleccionado no está instalado en el servidor de pagos.',
+    'store_language_unavailable' => 'El idioma no se puede cambiar aquí. Contacta con soporte.',
 ];
