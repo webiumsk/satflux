@@ -184,7 +184,10 @@ class SubscriptionController extends Controller
     /**
      * Handle subscription success redirect from BTCPay.
      *
-     * GET /api/subscriptions/success?checkoutPlanId=...
+     * GET /api/subscriptions/success?planCheckoutId=...
+     *
+     * BTCPay 2.5.0 renamed the redirect parameter from checkoutPlanId to
+     * planCheckoutId. Both are accepted so the return works on either host.
      *
      * Syncs subscription state after redirect only when payment is settled on BTCPay
      * or a trial was started. Primary activation remains the HMAC-verified webhook.
@@ -198,13 +201,28 @@ class SubscriptionController extends Controller
             ], 401);
         }
 
-        $checkoutPlanId = $request->query('checkoutPlanId');
+        $checkoutIds = [];
+        foreach (['planCheckoutId', 'checkoutPlanId'] as $parameter) {
+            $value = $request->query($parameter);
+            if (is_string($value) && $value !== '') {
+                $checkoutIds[] = $value;
+            }
+        }
+        $checkoutIds = array_values(array_unique($checkoutIds));
 
-        if (! $checkoutPlanId) {
+        if ($checkoutIds === []) {
             return response()->json([
-                'message' => 'Missing checkoutPlanId parameter',
+                'message' => 'Missing planCheckoutId parameter',
             ], 400);
         }
+
+        if (count($checkoutIds) > 1) {
+            return response()->json([
+                'message' => 'Conflicting checkout identifiers',
+            ], 400);
+        }
+
+        $checkoutPlanId = $checkoutIds[0];
 
         $binding = app(SubscriptionCheckoutRegistry::class)->resolve($checkoutPlanId);
         if (! $binding || $binding['user_id'] !== $user->id) {

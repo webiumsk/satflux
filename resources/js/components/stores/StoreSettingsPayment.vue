@@ -208,6 +208,13 @@
             :options="speedPolicyOptions"
             :placeholder="t('stores.settings_select')"
           />
+          <p
+            v-if="legacyZeroConfirmation"
+            data-testid="speed-policy-legacy-hint"
+            class="mt-1 text-xs text-amber-400"
+          >
+            {{ t("stores.settings_speed_policy_high_legacy_hint") }}
+          </p>
         </div>
         <div>
           <label
@@ -240,6 +247,8 @@ defineProps<{
   isActive: boolean;
   timezoneOptions: { label: string; value: string }[];
   speedPolicyOptions: { label: string; value: string }[];
+  /** The store still settles on unconfirmed payments, a policy BTCPay 2.5.0 retired. */
+  legacyZeroConfirmation?: boolean;
   networkFeeModeOptions: { label: string; value: string }[];
 }>();
 

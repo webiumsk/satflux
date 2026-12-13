@@ -81,6 +81,7 @@ import { ref, onMounted } from 'vue';
 import { useRoute } from 'vue-router';
 import { useAuthStore } from '../store/auth';
 import api from '../services/api';
+import { planCheckoutIdFromQuery } from '../utils/planCheckoutId';
 import PublicHeader from '../components/layout/PublicHeader.vue';
 import AppFooter from '../components/layout/AppFooter.vue';
 
@@ -91,15 +92,22 @@ const error = ref('');
 const success = ref(false);
 
 onMounted(async () => {
-  // Extract checkoutPlanId from query params (BTCPay adds this)
-  const checkoutPlanId = route.query.checkoutPlanId as string;
-  
-  if (checkoutPlanId) {
+  // BTCPay appends the checkout ID to the return URL: `planCheckoutId` since
+  // BTCPay 2.5.0, `checkoutPlanId` on older hosts.
+  const checkout = planCheckoutIdFromQuery(route.query);
+
+  if (checkout.status === 'conflict') {
+    error.value = 'This link names two different checkouts. Please contact support.';
+    return;
+  }
+
+  if (checkout.status === 'found') {
+    const planCheckoutId = checkout.id;
     processing.value = true;
     try {
       // Call backend to process subscription success and update user role
       const response = await api.get('/subscriptions/success', {
-        params: { checkoutPlanId },
+        params: { planCheckoutId },
       });
 
       if (response.data.activated === true) {

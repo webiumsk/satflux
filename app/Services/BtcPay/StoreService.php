@@ -31,11 +31,15 @@ class StoreService
      * Get a store by ID.
      * If a user-level API key is provided, it will be used instead of server-level.
      */
-    public function getStore(string $storeId, ?string $userApiKey = null): array
+    public function getStore(string $storeId, ?string $userApiKey = null, bool $fresh = false): array
     {
         // Include API key hash in cache key to prevent cross-merchant cache pollution
         $apiKeyHash = $userApiKey ? hash('sha256', $userApiKey) : 'server';
         $cacheKey = "btcpay:store:{$storeId}:{$apiKeyHash}";
+
+        if ($fresh) {
+            Cache::forget($cacheKey);
+        }
 
         return Cache::remember($cacheKey, 60, fn () => $this->client->withUserKey(
             $userApiKey,
@@ -74,11 +78,43 @@ class StoreService
     public function updateStore(string $storeId, array $data, ?string $userApiKey = null): array
     {
         return $this->client->withUserKey($userApiKey, function () use ($storeId, $data, $userApiKey) {
+            $data = $this->keepPublicLinkLifetimes(
+                $data,
+                $this->client->get("/api/v1/stores/{$storeId}"),
+            );
             $result = $this->client->put("/api/v1/stores/{$storeId}", $data);
             $this->forgetStoreCache($storeId, $userApiKey);
 
             return $result;
         });
+    }
+
+    /**
+     * BTCPay merges a store update into the stored settings, with two
+     * exceptions added in 2.5.0: `publicInvoiceExpiration` and
+     * `receipt.publicReceiptExpiration` are taken from the request as sent,
+     * so leaving them out resets them to the host defaults. Satflux does not
+     * edit either value; resend what the store already has. Older hosts do
+     * not return the fields and the payload stays untouched.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  array<string, mixed>  $current
+     * @return array<string, mixed>
+     */
+    protected function keepPublicLinkLifetimes(array $data, array $current): array
+    {
+        if (! array_key_exists('publicInvoiceExpiration', $data) && isset($current['publicInvoiceExpiration'])) {
+            $data['publicInvoiceExpiration'] = $current['publicInvoiceExpiration'];
+        }
+
+        $currentReceipt = is_array($current['receipt'] ?? null) ? $current['receipt'] : [];
+        $receipt = is_array($data['receipt'] ?? null) ? $data['receipt'] : [];
+        if (! array_key_exists('publicReceiptExpiration', $receipt) && isset($currentReceipt['publicReceiptExpiration'])) {
+            $receipt['publicReceiptExpiration'] = $currentReceipt['publicReceiptExpiration'];
+            $data['receipt'] = $receipt;
+        }
+
+        return $data;
     }
 
     /**
