@@ -124,6 +124,8 @@
             "
             :default-lang-options="defaultLangOptions"
             :checkout-language-supported="checkoutLanguageSupported"
+            :storefront-language-supported="storefrontLanguageSupported"
+            :storefront-language-options="storefrontLanguageOptions"
           />
           <StoreSettingsLightning
             v-show="activeSettingsTab === 'lightning'"
@@ -358,6 +360,7 @@ import {
   LEGACY_ZERO_CONFIRMATION_POLICY,
   speedPolicyOptions as buildSpeedPolicyOptions,
 } from "../../utils/speedPolicyOptions";
+import { storefrontLanguageOptions as buildStorefrontLanguageOptions } from "../../utils/storefrontLanguageOptions";
 
 const { t } = useI18n();
 
@@ -430,6 +433,7 @@ const settingsForm = ref<StoreSettingsForm>({
   show_recommended_fee: true,
   recommended_fee_block_target: 1,
   default_lang: "en",
+  storefront_language: "",
   html_title: "",
   network_fee_mode: "Always",
   pay_join_enabled: false,
@@ -523,6 +527,21 @@ const speedPolicyOptions = computed(() =>
 const checkoutLanguageSupported = computed(
   () => settings.value?.capabilities?.checkout_language === true,
 );
+
+// On BTCPay 2.5.0+ the language is a store setting our Store Language API
+// plugin exposes; without the plugin it stays with the server administrator.
+const storefrontLanguageSupported = computed(
+  () => settings.value?.capabilities?.storefront_language === true,
+);
+const storefrontLanguageOptions = computed(() =>
+  buildStorefrontLanguageOptions(t, settings.value),
+);
+
+// Set when a save that carried the language failed for another reason: the
+// host takes the language before the rest of the form, so it may hold the new
+// value while the loaded snapshot still shows the old one. The next save then
+// sends the language whatever it is, so the store ends up as the form says.
+const storefrontLanguageUnconfirmed = ref(false);
 
 const defaultPaymentMethodOptions = [
   { label: "BTC-LN", value: "BTC-LN" },
@@ -686,6 +705,7 @@ async function fetchSettings() {
     settingsForm.value.recommended_fee_block_target =
       d.recommended_fee_block_target ?? 1;
     settingsForm.value.default_lang = d.default_lang ?? "en";
+    settingsForm.value.storefront_language = d.storefront_language ?? "";
     settingsForm.value.html_title = d.html_title ?? "";
     settingsForm.value.network_fee_mode = d.network_fee_mode ?? "Always";
     settingsForm.value.pay_join_enabled = !!d.pay_join_enabled;
@@ -730,6 +750,7 @@ async function handleSettingsSubmit() {
   if (!props.store) return;
   flashStore.clear();
   saving.value = true;
+  let sentStorefrontLanguage = false;
 
   try {
     const payload: Record<string, unknown> = { ...settingsForm.value };
@@ -800,6 +821,17 @@ async function handleSettingsSubmit() {
       delete payload.auto_detect_language;
       delete payload.pay_join_enabled;
     }
+    if (
+      !storefrontLanguageSupported.value ||
+      (!storefrontLanguageUnconfirmed.value &&
+        payload.storefront_language ===
+          (settings.value?.storefront_language ?? ""))
+    ) {
+      // Only a real change is sent: a store can hold the name of a
+      // translation that is not installed yet, and saving anything else on
+      // the page must not wipe it.
+      delete payload.storefront_language;
+    }
     if (!canEditArchivedOption.value) {
       delete payload.archived;
     }
@@ -809,6 +841,7 @@ async function handleSettingsSubmit() {
     if (!canEditCheckoutOptions.value) {
       const checkoutFields = [
         "default_lang",
+        "storefront_language",
         "html_title",
         "receipt",
         "support_url",
@@ -826,7 +859,11 @@ async function handleSettingsSubmit() {
       ];
       checkoutFields.forEach((key) => delete payload[key]);
     }
+    sentStorefrontLanguage = "storefront_language" in payload;
     const saved = await storesApi.settings.update(props.store.id, payload as UpdateStoreSettingsPayload);
+    if (sentStorefrontLanguage) {
+      storefrontLanguageUnconfirmed.value = false;
+    }
     // Keep the loaded snapshot in step with the save, so the confirmation
     // choices and the retired-policy hint describe the store as it is now.
     // A save that left the policy out returns none and changes nothing here.
@@ -842,6 +879,12 @@ async function handleSettingsSubmit() {
         settingsForm.value.speed_policy = saved.speed_policy;
       }
     }
+    if (settings.value && saved?.capabilities?.storefront_language === true) {
+      settings.value.storefront_language = saved.storefront_language ?? null;
+      settings.value.storefront_server_language =
+        saved.storefront_server_language ?? null;
+      settings.value.storefront_languages = saved.storefront_languages ?? [];
+    }
     flashStore.success(t("settings.settings_updated"));
     emit("update-store"); // Notify parent to refresh store data if needed
   } catch (rawError) {
@@ -850,6 +893,14 @@ async function handleSettingsSubmit() {
     const errors = err.response?.data?.errors
       ? Object.values(err.response.data.errors).flat()
       : [];
+    // A refused language saved nothing; any other failure may have come
+    // after the host already took it.
+    if (
+      sentStorefrontLanguage &&
+      !err.response?.data?.errors?.storefront_language
+    ) {
+      storefrontLanguageUnconfirmed.value = true;
+    }
     flashStore.error(errors.length ? errors.join(", ") : msg);
   } finally {
     saving.value = false;

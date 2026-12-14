@@ -166,4 +166,6 @@ return [
     'company_slot_purchase_temporarily_disabled' => 'Company slot purchases are temporarily unavailable.',
     'isdoc_pack_purchase_temporarily_disabled' => 'ISDOC pack purchases are temporarily unavailable.',
     'isdoc_extract_limit_reached_no_purchase' => 'ISDOC extraction limit reached. Pack purchases are temporarily unavailable.',
+    'store_language_not_installed' => 'The selected language is not installed on the payment server.',
+    'store_language_unavailable' => 'The language cannot be changed here. Contact support.',
 ];

@@ -3,7 +3,7 @@ title: "Platobné nastavenia obchodu"
 category: payments
 order: 4
 meta_description: "Nastavte časové limity faktúr a verejné CSS odkazy obchodu."
-updated: 2026-12-12
+updated: 2026-12-14
 ---
 
 # Platobné nastavenia obchodu
@@ -25,7 +25,13 @@ Obchod, ktorý mal predtým nastavené vyrovnanie už pri nepotvrdenej platbe, t
 
 ## Jazyk pokladne
 
-Podľa verzie BTCPay Servera, na ktorej beží váš účet, ponúka karta **Vzhľad pokladne** predvolený jazyk pokladne a automatickú detekciu jazyka prehliadača zákazníka. Ak je namiesto týchto prvkov zobrazená poznámka, pokladňa používa jeden jazyk pre celý obchod, ktorý nastavuje administrátor Satfluxu, a zákazník ho na stránke pokladne neprepne. Ak ho potrebujete zmeniť, kontaktujte podporu.
+Čo ponúka karta **Vzhľad pokladne**, závisí od verzie BTCPay Servera, na ktorej beží váš účet:
+
+- **Jazyk pre zákazníkov** - vyberte jeden z jazykov nainštalovaných na platobnom serveri alebo ponechajte **Predvolený jazyk servera**. Použije sa na pokladni, účtenkách, žiadostiach o platbu, PoS termináli, crowdfundoch a ďalších stránkach, ktoré vidia vaši zákazníci. Zákazník ho na stránke neprepne a texty, ktoré vybraný jazyk nepokrýva, ostávajú v angličtine. Rovnako ako ostatné voľby na tejto karte je súčasťou platenej úpravy obchodu.
+- Na starších serveroch karta namiesto toho ponúka predvolený jazyk pokladne a automatickú detekciu jazyka prehliadača zákazníka.
+- Ak je namiesto týchto prvkov zobrazená poznámka, jazyk nastavuje pre celý obchod administrátor Satfluxu. Ak ho potrebujete zmeniť, kontaktujte podporu.
+
+Jazyk, ktorý v zozname chýba, ešte nie je na platobnom serveri nainštalovaný - o jeho doplnenie požiadajte podporu.
 
 ## Vlastné CSS
 

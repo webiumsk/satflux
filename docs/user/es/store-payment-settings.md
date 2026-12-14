@@ -3,7 +3,7 @@ title: "Ajustes de pago de la tienda"
 category: payments
 order: 4
 meta_description: "Configure los tiempos de las facturas y los enlaces CSS públicos de la tienda."
-updated: 2026-12-12
+updated: 2026-12-14
 ---
 
 # Ajustes de pago de la tienda
@@ -25,7 +25,13 @@ Una tienda que antes liquidaba con pagos sin confirmar sigue mostrando esa opci�
 
 ## Idioma del checkout
 
-Según la versión de BTCPay Server que usa su cuenta, la pestaña **Apariencia de checkout** ofrece un idioma predeterminado del checkout y la detección automática del idioma del navegador del cliente. Cuando una nota sustituye estos controles, el checkout usa un único idioma para toda la tienda, establecido por el administrador de Satflux, y los clientes no pueden cambiarlo en la página de checkout. Póngase en contacto con soporte para cambiarlo.
+Lo que ofrece la pestaña **Apariencia de checkout** depende de la versión de BTCPay Server que usa su cuenta:
+
+- **Idioma para los clientes** - elija uno de los idiomas instalados en el servidor de pagos o mantenga **Idioma predeterminado del servidor**. Se aplica al checkout, los recibos, las solicitudes de pago, el punto de venta, los crowdfunds y las demás páginas que ven sus clientes. Los clientes no pueden cambiarlo en la página, y los textos que el idioma elegido no cubre permanecen en inglés. Como el resto de opciones de esta pestaña, forma parte de la personalización de pago de la tienda.
+- En servidores anteriores, la pestaña ofrece en su lugar un idioma predeterminado del checkout y la detección automática del idioma del navegador del cliente.
+- Cuando una nota sustituye estos controles, el administrador de Satflux establece el idioma para toda la tienda. Póngase en contacto con soporte para cambiarlo.
+
+Un idioma que falta en la lista todavía no está instalado en el servidor de pagos - póngase en contacto con soporte para que lo añadan.
 
 ## CSS personalizado
 

@@ -145,4 +145,6 @@ return [
     'company_slot_purchase_temporarily_disabled' => 'Nákupy firemných slotov sú dočasne pozastavené.',
     'isdoc_pack_purchase_temporarily_disabled' => 'Nákupy ISDOC balíkov sú dočasne pozastavené.',
     'isdoc_extract_limit_reached_no_purchase' => 'Dosiahli ste limit ISDOC extrakcií. Nákupy balíkov sú dočasne pozastavené.',
+    'store_language_not_installed' => 'Vybraný jazyk nie je na platobnom serveri nainštalovaný.',
+    'store_language_unavailable' => 'Jazyk sa tu nedá zmeniť. Kontaktujte podporu.',
 ];

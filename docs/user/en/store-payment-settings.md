@@ -3,7 +3,7 @@ title: "Store payment settings"
 category: payments
 order: 4
 meta_description: "Set invoice timing and public CSS links for your store."
-updated: 2026-12-12
+updated: 2026-12-14
 ---
 
 # Store payment settings
@@ -25,7 +25,13 @@ A store that was earlier set to settle on unconfirmed payments keeps showing tha
 
 ## Checkout language
 
-Depending on the BTCPay Server version behind your account, the **Checkout appearance** tab offers a default checkout language and automatic detection of the customer's browser language. Where a note replaces these controls, the checkout uses one language for the whole store, set by the Satflux administrator, and customers cannot switch it on the checkout page. Contact support to change it.
+What the **Checkout appearance** tab offers depends on the BTCPay Server version behind your account:
+
+- **Language for customers** - choose one of the languages installed on the payment server, or keep **Server default**. It applies to checkout, receipts, payment requests, the point of sale, crowdfunds and the other pages your customers see. Customers cannot switch it on the page, and texts the chosen language does not cover stay in English. Like the other options on this tab, it is part of the paid store customization.
+- On older servers the tab offers a default checkout language and automatic detection of the customer's browser language instead.
+- Where a note replaces these controls, the language is set for the whole store by the Satflux administrator. Contact support to change it.
+
+A language missing from the list is not installed on the payment server yet - contact support to have it added.
 
 ## Custom CSS
 

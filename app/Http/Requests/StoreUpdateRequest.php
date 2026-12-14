@@ -76,6 +76,8 @@ class StoreUpdateRequest extends FormRequest
             'show_recommended_fee' => ['nullable', 'boolean'],
             'recommended_fee_block_target' => ['nullable', 'integer', 'min:1'],
             'default_lang' => ['nullable', 'string', 'max:10'],
+            // Name of a translation installed on the BTCPay host (2.5.0+); empty = server language.
+            'storefront_language' => ['nullable', 'string', 'max:100'],
             'html_title' => ['nullable', 'string', 'max:255'],
             'network_fee_mode' => ['nullable', 'string', 'in:Always,MultiplePaymentsOnly,Never'],
             'pay_join_enabled' => ['nullable', 'boolean'],

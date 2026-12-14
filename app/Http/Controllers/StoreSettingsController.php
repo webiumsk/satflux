@@ -3,16 +3,22 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreUpdateRequest;
+use App\Services\BtcPay\Exceptions\BtcPayException;
+use App\Services\BtcPay\StoreLanguageService;
 use App\Services\BtcPay\StoreService;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 class StoreSettingsController extends Controller
 {
     protected StoreService $storeService;
 
-    public function __construct(StoreService $storeService)
+    protected StoreLanguageService $storeLanguage;
+
+    public function __construct(StoreService $storeService, StoreLanguageService $storeLanguage)
     {
         $this->storeService = $storeService;
+        $this->storeLanguage = $storeLanguage;
     }
 
     /**
@@ -29,6 +35,12 @@ class StoreSettingsController extends Controller
         $btcpayStore = $this->storeService->getStore($store->btcpay_store_id, $userApiKey, fresh: true);
 
         $data = $this->mapBtcPayStoreToResponse($btcpayStore, $store);
+        $data = $this->withStorefrontLanguage(
+            $data,
+            $data['capabilities']['checkout_language']
+                ? null
+                : $this->storeLanguage->get($store->btcpay_store_id, $userApiKey),
+        );
 
         return response()->json([
             'data' => $data,
@@ -102,10 +114,10 @@ class StoreSettingsController extends Controller
      * returns those fields only while it applies them - `payJoinEnabled` on
      * every response - so their presence tells the generations apart without
      * probing the server version. The replacement storefront language is not
-     * part of the Greenfield store API.
+     * part of the Greenfield store API; see withStorefrontLanguage().
      *
      * @param  array<string, mixed>  $btcpayStore
-     * @return array{checkout_language: bool}
+     * @return array{checkout_language: bool, storefront_language: bool}
      */
     protected function hostCapabilities(array $btcpayStore): array
     {
@@ -113,7 +125,60 @@ class StoreSettingsController extends Controller
             || array_key_exists('autoDetectLanguage', $btcpayStore)
             || array_key_exists('defaultLang', $btcpayStore);
 
-        return ['checkout_language' => $legacyStoreFields];
+        return ['checkout_language' => $legacyStoreFields, 'storefront_language' => false];
+    }
+
+    /**
+     * Add the storefront language a BTCPay 2.5.0 host keeps per store. It is
+     * only readable and writable through our Store Language API plugin; null
+     * means the host does not offer it and the language stays with the server
+     * administrator.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  array{language: ?string, server_language: ?string, languages: list<array{name: string, code: ?string}>}|null  $language
+     * @return array<string, mixed>
+     */
+    protected function withStorefrontLanguage(array $data, ?array $language): array
+    {
+        $data['capabilities']['storefront_language'] = $language !== null;
+        $data['storefront_language'] = $language['language'] ?? null;
+        $data['storefront_server_language'] = $language['server_language'] ?? null;
+        $data['storefront_languages'] = $language['languages'] ?? [];
+
+        return $data;
+    }
+
+    /**
+     * Save the storefront language through the Store Language API plugin.
+     *
+     * @return array{language: ?string, server_language: ?string, languages: list<array{name: string, code: ?string}>}|null
+     *                                                                                                                      Null when the host has no plugin and nothing was asked of it.
+     *
+     * @throws ValidationException When the host has no such language, or no plugin to set it.
+     */
+    protected function saveStorefrontLanguage(string $btcpayStoreId, ?string $language, string $userApiKey): ?array
+    {
+        try {
+            return $this->storeLanguage->set($btcpayStoreId, $language, $userApiKey);
+        } catch (BtcPayException $e) {
+            if ($e->getErrorCode() === 'language-not-installed') {
+                throw ValidationException::withMessages([
+                    'storefront_language' => [__('messages.store_language_not_installed')],
+                ]);
+            }
+            if ($e->getStatusCode() === 404) {
+                if ($language === null) {
+                    // No plugin, and the server language is all such a host
+                    // has: an empty choice must not block the rest of the form.
+                    return null;
+                }
+                throw ValidationException::withMessages([
+                    'storefront_language' => [__('messages.store_language_unavailable')],
+                ]);
+            }
+
+            throw $e;
+        }
     }
 
     protected function normalizeReceipt($receipt): array
@@ -141,6 +206,18 @@ class StoreSettingsController extends Controller
 
         $updateData = $this->buildBtcPayUpdatePayload($request);
 
+        // The language goes first: the host can refuse it (a translation that
+        // was uninstalled meanwhile), and the form must then save nothing.
+        $storefrontLanguage = null;
+        if ($request->has('storefront_language')) {
+            $requested = trim((string) $request->input('storefront_language'));
+            $storefrontLanguage = $this->saveStorefrontLanguage(
+                $store->btcpay_store_id,
+                $requested === '' ? null : $requested,
+                $userApiKey,
+            );
+        }
+
         $updatedStore = $this->storeService->updateStore($store->btcpay_store_id, $updateData, $userApiKey);
 
         // Update local record
@@ -162,7 +239,11 @@ class StoreSettingsController extends Controller
             $data['default_lang'] = 'en';
             $data['auto_detect_language'] = false;
             $data['pay_join_enabled'] = false;
+            if (! $request->has('storefront_language')) {
+                $storefrontLanguage = $this->storeLanguage->get($store->btcpay_store_id, $userApiKey);
+            }
         }
+        $data = $this->withStorefrontLanguage($data, $storefrontLanguage);
 
         return response()->json([
             'data' => $data,
