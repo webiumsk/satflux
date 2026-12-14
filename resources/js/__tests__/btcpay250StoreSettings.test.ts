@@ -273,6 +273,36 @@ describe('saving the storefront language', () => {
     expect(await savedPayload(wrapper)).not.toHaveProperty('storefront_language');
   });
 
+  async function failedSave(wrapper: Awaited<ReturnType<typeof settings>>, error: unknown) {
+    mocks.update.mockRejectedValueOnce(error);
+    await savedPayload(wrapper);
+    mocks.update.mockClear();
+  }
+
+  it('sends the language again after a save that may have stored it failed', async () => {
+    const wrapper = await settings(host);
+    form(wrapper).storefront_language = 'English';
+    // The host takes the language first; the store update after it failed.
+    await failedSave(wrapper, { response: { status: 500, data: { message: 'BTCPay Server error (HTTP 500)' } } });
+
+    // Back to the loaded value: without the resend the store would keep English.
+    form(wrapper).storefront_language = 'Slovak';
+    expect((await savedPayload(wrapper)).storefront_language).toBe('Slovak');
+
+    // Confirmed by the successful save: unchanged again means not sent.
+    mocks.update.mockClear();
+    expect(await savedPayload(wrapper)).not.toHaveProperty('storefront_language');
+  });
+
+  it('keeps trusting the loaded language when the host refused the new one', async () => {
+    const wrapper = await settings(host);
+    form(wrapper).storefront_language = 'English';
+    await failedSave(wrapper, { response: { status: 422, data: { errors: { storefront_language: ['not installed'] } } } });
+
+    form(wrapper).storefront_language = 'Slovak';
+    expect(await savedPayload(wrapper)).not.toHaveProperty('storefront_language');
+  });
+
   it('never sends the language to a host that does not expose it', async () => {
     const wrapper = await settings({ capabilities: { checkout_language: false, storefront_language: false } });
     form(wrapper).storefront_language = 'Slovak';

@@ -537,6 +537,12 @@ const storefrontLanguageOptions = computed(() =>
   buildStorefrontLanguageOptions(t, settings.value),
 );
 
+// Set when a save that carried the language failed for another reason: the
+// host takes the language before the rest of the form, so it may hold the new
+// value while the loaded snapshot still shows the old one. The next save then
+// sends the language whatever it is, so the store ends up as the form says.
+const storefrontLanguageUnconfirmed = ref(false);
+
 const defaultPaymentMethodOptions = [
   { label: "BTC-LN", value: "BTC-LN" },
   { label: "BTC-LNURL", value: "BTC-LNURL" },
@@ -744,6 +750,7 @@ async function handleSettingsSubmit() {
   if (!props.store) return;
   flashStore.clear();
   saving.value = true;
+  let sentStorefrontLanguage = false;
 
   try {
     const payload: Record<string, unknown> = { ...settingsForm.value };
@@ -816,7 +823,9 @@ async function handleSettingsSubmit() {
     }
     if (
       !storefrontLanguageSupported.value ||
-      payload.storefront_language === (settings.value?.storefront_language ?? "")
+      (!storefrontLanguageUnconfirmed.value &&
+        payload.storefront_language ===
+          (settings.value?.storefront_language ?? ""))
     ) {
       // Only a real change is sent: a store can hold the name of a
       // translation that is not installed yet, and saving anything else on
@@ -850,7 +859,11 @@ async function handleSettingsSubmit() {
       ];
       checkoutFields.forEach((key) => delete payload[key]);
     }
+    sentStorefrontLanguage = "storefront_language" in payload;
     const saved = await storesApi.settings.update(props.store.id, payload as UpdateStoreSettingsPayload);
+    if (sentStorefrontLanguage) {
+      storefrontLanguageUnconfirmed.value = false;
+    }
     // Keep the loaded snapshot in step with the save, so the confirmation
     // choices and the retired-policy hint describe the store as it is now.
     // A save that left the policy out returns none and changes nothing here.
@@ -880,6 +893,14 @@ async function handleSettingsSubmit() {
     const errors = err.response?.data?.errors
       ? Object.values(err.response.data.errors).flat()
       : [];
+    // A refused language saved nothing; any other failure may have come
+    // after the host already took it.
+    if (
+      sentStorefrontLanguage &&
+      !err.response?.data?.errors?.storefront_language
+    ) {
+      storefrontLanguageUnconfirmed.value = true;
+    }
     flashStore.error(errors.length ? errors.join(", ") : msg);
   } finally {
     saving.value = false;
