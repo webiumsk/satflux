@@ -31,6 +31,8 @@ export type EvoluContactRow = {
     notes: string | null;
     contactPersonsJson: string | null;
     isActive: 0 | 1 | null;
+    /** Optional - rows written before the column existed carry no value. */
+    prefersBitcoin?: 0 | 1 | null;
 };
 
 function sqliteBoolToBoolean(value: 0 | 1 | null | undefined): boolean {
@@ -79,6 +81,7 @@ export function evoluContactToApi(row: EvoluContactRow): CompanyContactRow {
         notes: row.notes,
         contact_persons: parseContactPersons(row.contactPersonsJson),
         is_active: sqliteBoolToBoolean(row.isActive),
+        prefers_bitcoin: row.prefersBitcoin === 1,
     };
 }
 
@@ -125,6 +128,7 @@ export function contactPayloadFromForm(
         notes: form.notes.trim() || null,
         contactPersonsJson: persons.length ? JSON.stringify(persons) : null,
         isActive: booleanToSqliteBoolean(form.is_active),
+        prefersBitcoin: booleanToSqliteBoolean(Boolean(form.prefers_bitcoin)),
     };
 }
 

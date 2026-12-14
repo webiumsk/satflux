@@ -26,6 +26,8 @@ import { documentVariableSymbol } from '../evolu/documentNumber';
 import { documentHistoryFromEvents, type DocumentHistoryEntry } from '../evolu/documentEventLog';
 import { resolveInvoicePreviewContact } from './invoicePreviewContact';
 import type { EvoluDocumentRow } from '../evolu/documentMap';
+import type { EvoluNumberSeriesRow } from '../evolu/numberSeriesMap';
+import { BITCOIN_SERIES_PURPOSE, resolveDocumentSeriesProfile } from '../evolu/documentSeriesProfile';
 import type { InvoicingCompanyRecord } from '../evolu/companyMap';
 import type { CompanyContactRow } from './useCompanyContact';
 import {
@@ -225,6 +227,8 @@ export function useInvoiceDocument() {
     pdf_show_payment_info: true,
     payment_bank_enabled: true,
     payment_btc_enabled: false,
+    // Explicit number series (a Bitcoin series); '' = default series of the type.
+    number_series_id: '',
     lines: [] as InvoiceLineForm[],
   });
 
@@ -470,6 +474,8 @@ export function useInvoiceDocument() {
   function payload() {
     return {
       ...form,
+      // Series exist only in the local-first database; '' = default series.
+      number_series_id: local ? (form.number_series_id || null) : undefined,
       type: documentType.value,
       variable_symbol: documentVariableSymbol(
         form.variable_symbol,
@@ -501,6 +507,11 @@ export function useInvoiceDocument() {
     'series_update_failed',
     'no_default_series',
     'number_collision',
+    'number_series_missing',
+    'series_changed_after_reservation',
+    'bitcoin_series_requires_store',
+    'bitcoin_series_requires_btc_payment',
+    'bitcoin_series_payment_locked',
   ]);
 
   // True when the last issue attempt was blocked by the server company limit
@@ -523,6 +534,15 @@ export function useInvoiceDocument() {
     const e = asApiError(rawError);
     if (e.message === 'issue_requires_online') {
       return t('invoicing.issue_requires_online');
+    }
+    if (e.message && [
+      'number_series_missing',
+      'series_changed_after_reservation',
+      'bitcoin_series_requires_store',
+      'bitcoin_series_requires_btc_payment',
+      'bitcoin_series_payment_locked',
+    ].includes(e.message)) {
+      return t(`invoicing.issue_error_${e.message}`);
     }
     if (
       e.message === 'company_limit'
@@ -618,6 +638,7 @@ export function useInvoiceDocument() {
     canUnmarkPaid.value = Boolean(d.can_unmark_paid);
     documentNumber.value = d.number || '';
     nextNumberPreview.value = '';
+    bitcoinPrefill.value = null;
     paymentToken.value = d.payment_token ?? null;
     paidAt.value = d.paid_at;
     paidPaymentMethod.value = d.paid_payment_method ?? null;
@@ -648,6 +669,7 @@ export function useInvoiceDocument() {
       pdf_show_payment_info: d.pdf_show_payment_info ?? true,
       payment_bank_enabled: d.payment_bank_enabled,
       payment_btc_enabled: d.payment_btc_enabled,
+      number_series_id: d.number_series_id || '',
       lines: (d.lines || []).map((l: any) => ({
         name: l.name,
         description: l.description || '',
@@ -694,7 +716,7 @@ export function useInvoiceDocument() {
     if (local) {
       await local.refreshAll();
       if (!editor.isCurrent()) return;
-      number = await local.previewNumberAsync(id as CompanyId, type);
+      number = await local.previewNumberAsync(id as CompanyId, type, form.number_series_id || null);
     } else {
       try {
         const preview = await invoicingApi.numberSeries.preview<{ next_number?: string }>(id, { type });
@@ -766,8 +788,10 @@ export function useInvoiceDocument() {
       pdf_show_payment_info: true,
       payment_bank_enabled: true,
       payment_btc_enabled: false,
+      number_series_id: '',
       lines: [] as InvoiceLineForm[],
     });
+    bitcoinPrefill.value = null;
     documentType.value = resolveDocumentTypeFromRoute();
   }
 
@@ -801,6 +825,109 @@ export function useInvoiceDocument() {
       form.title = `${t(prefixKey)} ${numberForTitle}`;
     }
     editorReady.value = true;
+  }
+
+  // ---- Bitcoin invoice -------------------------------------------------
+  // The switch on the form stores nothing of its own: it selects the
+  // company's Bitcoin series (form.number_series_id). Everything else - the
+  // number, the e-faktura indicator, the forced BTC payment, the badge on
+  // the detail - is derived from that one field through seriesProfile.
+
+  const localSeries = computed<EvoluNumberSeriesRow[]>(() =>
+    local?.seriesRows ? toAppRows<EvoluNumberSeriesRow>(local.seriesRows.value) : [],
+  );
+
+  /** The company's Bitcoin series for the current document type, if any. */
+  const bitcoinSeries = computed(() =>
+    localSeries.value.find(
+      (row) =>
+        row.companyId === companyId.value
+        && row.documentType === documentType.value
+        && row.purpose === BITCOIN_SERIES_PURPOSE,
+    ) ?? null,
+  );
+
+  const seriesProfile = computed(() =>
+    resolveDocumentSeriesProfile(
+      {
+        ...(documentId.value ? { id: documentId.value } : {}),
+        companyId: companyId.value,
+        documentType: documentType.value,
+        numberSeriesId: form.number_series_id || null,
+        sourceDocumentId: sourceDocument.value?.id ?? null,
+      },
+      localSeries.value,
+      local ? toAppRows<EvoluDocumentRow>(local.documentRows.value) : [],
+    ),
+  );
+
+  const isBitcoinDocument = computed(() => seriesProfile.value.bitcoin);
+
+  /**
+   * The switch is offered when the company has a Bitcoin series for this
+   * document type and - for an invoice, which must be payable in Bitcoin -
+   * a linked BTCPay store. A document that already is a Bitcoin document
+   * always shows it (so it can be seen, and on a draft switched off).
+   */
+  const bitcoinDocumentAvailable = computed(() => {
+    if (!local) return false;
+    if (isBitcoinDocument.value) return true;
+    if (!bitcoinSeries.value) return false;
+    return documentType.value === 'credit_note' || linkedStores.value.length > 0;
+  });
+
+  /** Why the switch is on: null = the user's own choice. */
+  const bitcoinPrefill = ref<'contact' | null>(null);
+
+  async function setBitcoinDocument(enabled: boolean, source: 'manual' | 'contact' = 'manual') {
+    if (!local || isLocked.value || documentStatus.value !== 'draft') return;
+    const series = bitcoinSeries.value;
+    if (enabled && (!series || !bitcoinDocumentAvailable.value)) return;
+
+    const previousPreview = nextNumberPreview.value;
+    form.number_series_id = enabled && series ? String(series.id) : '';
+    bitcoinPrefill.value = enabled && source === 'contact' ? 'contact' : null;
+
+    if (documentType.value === 'invoice') {
+      if (enabled) {
+        form.payment_btc_enabled = true;
+        form.payment_bank_enabled = false;
+        form.pdf_show_payment_info = true;
+        const store = linkedStores.value[0];
+        if (store) form.store_id = store.id;
+      } else {
+        form.payment_bank_enabled = appSettingsFromCompany(company.value).show_pay_by_square;
+        form.payment_btc_enabled = linkedStores.value.length > 0;
+      }
+    }
+
+    if (documentNumber.value) return;
+    await loadNextNumberPreview();
+    // Title and variable symbol were rendered from the other series' preview.
+    const preview = nextNumberPreview.value;
+    if (previousPreview && preview && previousPreview !== preview) {
+      if (form.title.includes(previousPreview)) {
+        form.title = form.title.replace(previousPreview, preview);
+      }
+      if (form.variable_symbol.trim() === (documentVariableSymbol(null, previousPreview) ?? '')) {
+        form.variable_symbol = documentVariableSymbol(null, preview) ?? '';
+      }
+    }
+  }
+
+  /**
+   * Contact preference: a buyer marked "pays in Bitcoin" switches a draft to
+   * the Bitcoin series. The user's own choice wins - once the switch was
+   * touched by hand, picking another buyer no longer moves it.
+   */
+  async function applyContactBitcoinPreference(contact: { prefers_bitcoin?: boolean } | null | undefined) {
+    if (!local || isLocked.value || documentStatus.value !== 'draft') return;
+    const prefers = contact?.prefers_bitcoin === true;
+    if (prefers && !isBitcoinDocument.value && bitcoinDocumentAvailable.value && bitcoinSeries.value) {
+      await setBitcoinDocument(true, 'contact');
+    } else if (!prefers && isBitcoinDocument.value && bitcoinPrefill.value === 'contact') {
+      await setBitcoinDocument(false, 'contact');
+    }
   }
 
   function applyPaymentDefaults() {
@@ -1051,6 +1178,7 @@ export function useInvoiceDocument() {
         pdf_show_payment_info: form.pdf_show_payment_info,
         payment_bank_enabled: p.payment_bank_enabled,
         payment_btc_enabled: p.payment_btc_enabled,
+        efaktura_excluded: seriesProfile.value.efakturaExcluded,
         discount_percent: p.discount_percent,
         amount_paid: amountPaid.value,
         subtotal: storedDocument?.subtotal ?? totals?.subtotal,
@@ -1510,6 +1638,13 @@ export function useInvoiceDocument() {
     route,
     localFirst,
     local,
+    seriesProfile,
+    isBitcoinDocument,
+    bitcoinSeries,
+    bitcoinDocumentAvailable,
+    bitcoinPrefill,
+    setBitcoinDocument,
+    applyContactBitcoinPreference,
     companyId,
     documentId,
     saving,

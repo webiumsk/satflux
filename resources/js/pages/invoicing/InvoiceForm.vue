@@ -132,6 +132,30 @@
               >
                 {{ t(`invoicing.efaktura_indicator_${efakturaIndicator}`) }}
               </p>
+              <!-- Bitcoin invoice: selects the company's Bitcoin number series.
+                   Number, payment and e-faktura all follow from this switch. -->
+              <div
+                v-if="bitcoinDocumentAvailable"
+                class="rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-2"
+                data-testid="bitcoin-document-switch"
+              >
+                <label class="flex items-center gap-2 text-sm font-medium text-gray-800">
+                  <input
+                    type="checkbox"
+                    class="rounded border-gray-300"
+                    :checked="isBitcoinDocument"
+                    :disabled="isLocked || documentStatus !== 'draft'"
+                    @change="onBitcoinDocumentToggle"
+                  />
+                  {{ isCreditNote ? t('invoicing.bitcoin_document_credit_note') : t('invoicing.bitcoin_document') }}
+                </label>
+                <p v-if="isBitcoinDocument" class="mt-1 text-xs text-gray-600 leading-relaxed">
+                  {{ t('invoicing.bitcoin_document_hint', { series: seriesProfile.series?.name ?? '' }) }}
+                </p>
+                <p v-if="isBitcoinDocument && bitcoinPrefill === 'contact'" class="mt-1 text-xs text-amber-800 leading-relaxed">
+                  {{ t('invoicing.bitcoin_document_from_contact') }}
+                </p>
+              </div>
               <div class="flex flex-wrap gap-3 text-sm">
                 <button
                   v-if="!isLocked"
@@ -175,7 +199,7 @@
                   <select
                     v-model="form.store_id"
                     class="invoicing-sf-input"
-                    :disabled="isLocked || linkedStores.length === 0"
+                    :disabled="isLocked || linkedStores.length === 0 || isBitcoinDocument"
                     :required="linkedStores.length > 0 && form.payment_btc_enabled"
                   >
                     <option v-if="linkedStores.length === 0" value="">{{ t('invoicing.no_store') }}</option>
@@ -187,9 +211,12 @@
                   {{ t('invoicing.payment_bank') }}
                 </label>
                 <label class="flex items-center gap-2 text-sm text-gray-700 pt-6">
-                  <input v-model="form.payment_btc_enabled" type="checkbox" :disabled="isLocked" />
+                  <input v-model="form.payment_btc_enabled" type="checkbox" :disabled="isLocked || isBitcoinDocument" />
                   {{ t('invoicing.payment_btc') }}
                 </label>
+                <p v-if="isBitcoinDocument" class="text-xs text-gray-500 sm:col-span-2 lg:col-span-4">
+                  {{ t('invoicing.bitcoin_document_payment_locked') }}
+                </p>
                 <p v-if="form.payment_btc_enabled" class="text-xs text-gray-500 sm:col-span-2 lg:col-span-4">
                   {{ t('invoicing.payment_btc_lazy_hint') }}
                 </p>
@@ -595,6 +622,12 @@ const {
   editorRevision,
   editorReady,
   buildCurrentEphemeralSnapshot,
+  seriesProfile,
+  isBitcoinDocument,
+  bitcoinDocumentAvailable,
+  bitcoinPrefill,
+  setBitcoinDocument,
+  applyContactBitcoinPreference,
 } = useInvoiceDocument();
 
 const { rememberCompany } = useInvoicingLayout();
@@ -607,7 +640,9 @@ const efakturaIndicator = computed(() => {
   if (documentType.value !== 'invoice' && documentType.value !== 'credit_note') {
     return null;
   }
-  const kind = efakturaSendability(company.value, selectedContact.value, efakturaGloballyEnabled.value);
+  const kind = efakturaSendability(company.value, selectedContact.value, efakturaGloballyEnabled.value, {
+    seriesExcluded: seriesProfile.value.efakturaExcluded,
+  });
 
   // An empty customer select explains itself - stay quiet until a pick.
   return kind === 'no_contact' ? null : kind;
@@ -790,8 +825,14 @@ const discountAmount = computed(() => {
   return subtotal + tax - total;
 });
 
+function onBitcoinDocumentToggle(event: Event) {
+  void setBitcoinDocument((event.target as HTMLInputElement).checked);
+}
+
 function onContactChange() {
   const c = selectedContact.value;
+  // A buyer known to pay in Bitcoin switches the draft to the Bitcoin series.
+  void applyContactBitcoinPreference(c);
   if (!c || form.due_date) return;
   const days = isQuote.value ? 14 : Number(c.default_payment_terms_days ?? 14);
   const base = form.issue_date ? new Date(`${form.issue_date}T12:00:00`) : new Date();

@@ -5,7 +5,7 @@ type InvoicingTable = keyof InvoicingDataSnapshot;
 
 const SQLITE_BOOLEAN_FIELDS: Partial<Record<InvoicingTable, readonly string[]>> = {
     company: ["vatPayer"],
-    contact: ["isActive"],
+    contact: ["isActive", "prefersBitcoin"],
     document: ["pdfShowSignature", "pdfShowPaymentInfo", "paymentBankEnabled", "paymentBtcEnabled"],
     numberSeries: ["isDefault"],
     recurringProfile: ["isActive", "repeatIndefinitely", "issueLastDayOfMonth", "pdfShowSignature", "pdfShowPaymentInfo", "paymentBtcEnabled", "paymentBankEnabled", "sendEmailAfterIssue"],

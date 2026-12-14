@@ -47,11 +47,27 @@ export type AllocatorReservation = {
     bridgeCompanyId: string;
     /** Period the counter belongs to ("2026", "2026-12", "all"). */
     periodKey: string | null;
+    /** Series the reservation was drawn from; null = the default sequence. */
+    seriesRef: string | null;
+};
+
+/**
+ * A non-default series of the document (a Bitcoin series). It gets its own
+ * counter on the server, keyed by the local series id; format and reset
+ * period keep the server's period reset in step with the local series.
+ */
+export type AllocatorSeries = {
+    ref: string;
+    format: string;
+    resetPeriod: string;
 };
 
 export type AllocatorReserveResult =
     | { ok: true; value: AllocatorReservation }
-    | { ok: false; error: "issue_requires_online" | "reserve_failed" | "company_limit" };
+    | {
+        ok: false;
+        error: "issue_requires_online" | "reserve_failed" | "company_limit" | "series_changed_after_reservation";
+    };
 
 type BridgeCompanyRow = {
     id: string;
@@ -150,6 +166,7 @@ export async function reserveIssueNumber(
     issueRequestId: string,
     localHighCounter?: number,
     periodDate: Date = new Date(),
+    series?: AllocatorSeries | null,
 ): Promise<AllocatorReserveResult> {
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
         return { ok: false, error: "issue_requires_online" };
@@ -172,15 +189,31 @@ export async function reserveIssueNumber(
         // the number is formatted with this date, so the counter must be
         // drawn from the same year / month (server accepts +-1 day).
         body.period_date = localIsoDate(periodDate);
+        if (series) {
+            body.series_ref = series.ref;
+            body.series_format = series.format;
+            body.series_reset_period = series.resetPeriod;
+        }
         const data = await invoicingApi.numberAllocator.reserve<{
             number?: string;
             counter?: number;
             status?: string;
             period_key?: string | null;
+            series_ref?: string | null;
         }>(bridgeCompanyId, body);
 
         if (!data?.number || data.counter == null) {
             return { ok: false, error: "reserve_failed" };
+        }
+        // The reservation is idempotent per document: a draft whose issue was
+        // interrupted and whose series was switched afterwards gets its FIRST
+        // reservation back - a counter of the other series. Formatting it
+        // with this series would duplicate or skip a number there. A server
+        // that does not know series_ref answers without the field: also a
+        // counter of the default sequence, never to be used for this series.
+        const reservedSeriesRef = data.series_ref ?? null;
+        if (reservedSeriesRef !== (series?.ref ?? null)) {
+            return { ok: false, error: "series_changed_after_reservation" };
         }
         return {
             ok: true,
@@ -190,6 +223,7 @@ export async function reserveIssueNumber(
                 status: data.status ?? "reserved",
                 bridgeCompanyId,
                 periodKey: data.period_key ?? null,
+                seriesRef: reservedSeriesRef,
             },
         };
     } catch (error: unknown) {

@@ -435,6 +435,9 @@ export function buildEphemeralSnapshot(
             payment_btc_enabled: document.payment_btc_enabled,
             discount_percent: document.discount_percent,
             ...(amountPaid !== undefined ? { amount_paid: amountPaid } : {}),
+            // Bitcoin series: the server refuses an e-faktura send of this
+            // document even when a stale tab still offers the button.
+            ...(document.efaktura_excluded === true ? { efaktura_excluded: true } : {}),
         },
         lines: lines.map((line) => ({
             name: line.name,

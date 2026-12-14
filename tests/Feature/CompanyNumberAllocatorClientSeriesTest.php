@@ -1,0 +1,296 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\CompanyJurisdiction;
+use App\Models\BusinessDocument;
+use App\Models\Company;
+use App\Models\CompanyDocumentSequence;
+use App\Models\Subscription;
+use App\Models\SubscriptionPlan;
+use App\Models\User;
+use App\Services\Invoicing\DocumentSequenceService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
+
+/**
+ * A local-first company can number some documents in a second series
+ * (Bitcoin invoices). The allocator keeps a separate, gapless counter for it,
+ * addressed by the id of the series in the client's local database.
+ */
+class CompanyNumberAllocatorClientSeriesTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected const BITCOIN_SERIES = 'bitcoinSeriesId00001';
+
+    protected User $user;
+
+    protected Company $company;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $plan = SubscriptionPlan::create([
+            'code' => 'pro',
+            'name' => 'pro',
+            'display_name' => 'Pro',
+            'price_eur' => 99,
+            'billing_period' => 'year',
+            'max_stores' => 3,
+            'max_api_keys' => 3,
+            'max_ln_addresses' => null,
+            'features' => ['business_invoicing'],
+            'is_active' => true,
+        ]);
+
+        $this->user = User::factory()->create();
+        Subscription::create([
+            'user_id' => $this->user->id,
+            'plan_id' => $plan->id,
+            'status' => 'active',
+            'starts_at' => now(),
+            'expires_at' => now()->addYear(),
+        ]);
+
+        $this->company = Company::create([
+            'user_id' => $this->user->id,
+            'legal_name' => 'Acme s.r.o.',
+            'jurisdiction' => CompanyJurisdiction::EuSk,
+            'default_currency' => 'EUR',
+            'vat_payer' => false,
+        ]);
+    }
+
+    protected function reserve(array $payload): TestResponse
+    {
+        return $this->actingAs($this->user)->postJson(
+            "/api/invoicing/companies/{$this->company->id}/number-allocator/reserve",
+            ['document_type' => 'invoice', ...$payload],
+        );
+    }
+
+    /** @return array<string, mixed> */
+    protected function bitcoin(string $issueRequestId, array $extra = []): array
+    {
+        return [
+            'issue_request_id' => $issueRequestId,
+            'series_ref' => self::BITCOIN_SERIES,
+            'series_format' => 'XBTYYYYNNNN',
+            'series_reset_period' => 'yearly',
+            ...$extra,
+        ];
+    }
+
+    #[Test]
+    public function a_client_series_counts_independently_of_the_default_sequence(): void
+    {
+        $this->reserve(['issue_request_id' => 'doc-default-1'])
+            ->assertOk()
+            ->assertJsonPath('data.counter', 1)
+            ->assertJsonPath('data.series_ref', null);
+        $this->reserve(['issue_request_id' => 'doc-default-2'])
+            ->assertOk()
+            ->assertJsonPath('data.counter', 2);
+
+        $this->reserve($this->bitcoin('doc-bitcoin-1'))
+            ->assertOk()
+            ->assertJsonPath('data.counter', 1)
+            ->assertJsonPath('data.series_ref', self::BITCOIN_SERIES)
+            ->assertJsonPath('data.number', 'XBT'.now()->year.'0001');
+        $this->reserve($this->bitcoin('doc-bitcoin-2'))
+            ->assertOk()
+            ->assertJsonPath('data.counter', 2);
+
+        // The default sequence did not move.
+        $this->reserve(['issue_request_id' => 'doc-default-3'])
+            ->assertOk()
+            ->assertJsonPath('data.counter', 3)
+            ->assertJsonPath('data.series_ref', null);
+
+        $this->assertSame(1, CompanyDocumentSequence::query()
+            ->where('company_id', $this->company->id)
+            ->where('client_series_ref', self::BITCOIN_SERIES)
+            ->where('is_default', false)
+            ->count());
+    }
+
+    #[Test]
+    public function a_retried_request_reports_the_series_of_its_first_reservation(): void
+    {
+        // Issue interrupted after the reservation in the default sequence;
+        // the draft is then switched to the Bitcoin series and issued again.
+        $this->reserve(['issue_request_id' => 'doc-switched'])
+            ->assertOk()
+            ->assertJsonPath('data.counter', 1);
+
+        $this->reserve($this->bitcoin('doc-switched'))
+            ->assertOk()
+            ->assertJsonPath('data.counter', 1)
+            ->assertJsonPath('data.series_ref', null);
+
+        // No sequence, and so no number, was taken in the Bitcoin series.
+        $this->assertDatabaseMissing('company_document_sequences', [
+            'company_id' => $this->company->id,
+            'client_series_ref' => self::BITCOIN_SERIES,
+        ]);
+
+        // The other direction: reserved in the Bitcoin series first.
+        $this->reserve($this->bitcoin('doc-switched-back'))->assertOk();
+        $this->reserve(['issue_request_id' => 'doc-switched-back'])
+            ->assertOk()
+            ->assertJsonPath('data.series_ref', self::BITCOIN_SERIES);
+    }
+
+    #[Test]
+    public function the_client_series_follows_the_clients_reset_period(): void
+    {
+        $this->reserve($this->bitcoin('doc-monthly-1', ['series_reset_period' => 'monthly']))
+            ->assertOk()
+            ->assertJsonPath('data.period_key', now()->format('Y-m'));
+
+        // The client changed the series to never reset.
+        $this->reserve($this->bitcoin('doc-never-1', ['series_reset_period' => 'never']))
+            ->assertOk()
+            ->assertJsonPath('data.period_key', 'all');
+    }
+
+    #[Test]
+    public function a_format_the_server_cannot_store_does_not_block_the_reservation(): void
+    {
+        $this->reserve($this->bitcoin('doc-odd-format', ['series_format' => 'XBT-YYYY/NNNN']))
+            ->assertOk()
+            ->assertJsonPath('data.counter', 1)
+            ->assertJsonPath('data.series_ref', self::BITCOIN_SERIES)
+            ->assertJsonPath('data.number', 'X00000001');
+    }
+
+    #[Test]
+    public function the_local_high_counter_is_a_floor_for_the_client_series_only(): void
+    {
+        $this->reserve($this->bitcoin('doc-floor', ['local_high_counter' => 40]))
+            ->assertOk()
+            ->assertJsonPath('data.counter', 41);
+
+        $this->reserve(['issue_request_id' => 'doc-default-after-floor'])
+            ->assertOk()
+            ->assertJsonPath('data.counter', 1);
+    }
+
+    #[Test]
+    public function server_documents_do_not_move_a_client_series_counter(): void
+    {
+        // A legacy server document whose number happens to match the format.
+        BusinessDocument::create([
+            'company_id' => $this->company->id,
+            'user_id' => $this->user->id,
+            'type' => 'invoice',
+            'status' => 'issued',
+            'number' => 'XBT'.now()->year.'0077',
+            'title' => 'Legacy',
+            'issue_date' => now()->toDateString(),
+            'currency' => 'EUR',
+        ]);
+
+        $this->reserve($this->bitcoin('doc-after-legacy'))
+            ->assertOk()
+            ->assertJsonPath('data.counter', 1);
+    }
+
+    #[Test]
+    public function releasing_the_top_number_lowers_only_its_own_series(): void
+    {
+        $this->reserve(['issue_request_id' => 'doc-default-keep'])->assertOk();
+        $this->reserve($this->bitcoin('doc-bitcoin-keep'))->assertOk();
+        $this->reserve($this->bitcoin('doc-bitcoin-delete'))->assertOk()->assertJsonPath('data.counter', 2);
+
+        $this->actingAs($this->user)->postJson(
+            "/api/invoicing/companies/{$this->company->id}/number-allocator/release",
+            ['document_type' => 'invoice', 'issue_request_id' => 'doc-bitcoin-delete'],
+        )->assertOk()->assertJsonPath('data.released', true);
+
+        // The released Bitcoin number is handed out again ...
+        $this->reserve($this->bitcoin('doc-bitcoin-next'))
+            ->assertOk()
+            ->assertJsonPath('data.counter', 2);
+        // ... and the default sequence continues where it was.
+        $this->reserve(['issue_request_id' => 'doc-default-next'])
+            ->assertOk()
+            ->assertJsonPath('data.counter', 2);
+    }
+
+    #[Test]
+    public function the_number_of_client_series_per_document_type_is_bounded(): void
+    {
+        for ($i = 1; $i <= DocumentSequenceService::MAX_CLIENT_SERIES_PER_TYPE; $i++) {
+            $this->reserve([
+                'issue_request_id' => "doc-series-{$i}",
+                'series_ref' => "clientSeries{$i}",
+            ])->assertOk();
+        }
+
+        $this->reserve([
+            'issue_request_id' => 'doc-series-too-many',
+            'series_ref' => 'clientSeriesTooMany',
+        ])->assertStatus(422)->assertJsonValidationErrors(['series_ref']);
+    }
+
+    #[Test]
+    public function a_malformed_series_reference_is_rejected(): void
+    {
+        $this->reserve(['issue_request_id' => 'doc-bad-ref', 'series_ref' => 'bad ref!'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['series_ref']);
+
+        $this->reserve($this->bitcoin('doc-bad-period', ['series_reset_period' => 'weekly']))
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['series_reset_period']);
+    }
+
+    #[Test]
+    public function client_series_sequences_are_not_listed_for_editing(): void
+    {
+        $this->reserve(['issue_request_id' => 'doc-default'])->assertOk();
+        $this->reserve($this->bitcoin('doc-bitcoin'))->assertOk();
+
+        $rows = $this->actingAs($this->user)
+            ->getJson("/api/invoicing/companies/{$this->company->id}/number-series")
+            ->assertOk()
+            ->json('data');
+
+        $this->assertNotEmpty($rows);
+        $this->assertNotContains('XBTYYYYNNNN', array_column($rows, 'format'));
+        $this->assertSame([], array_values(array_filter(
+            $rows,
+            fn (array $row) => $row['document_type'] === 'invoice' && ! $row['is_default'],
+        )));
+    }
+
+    #[Test]
+    public function a_client_series_sequence_never_becomes_the_default(): void
+    {
+        $this->reserve(['issue_request_id' => 'doc-default'])->assertOk();
+        $this->reserve($this->bitcoin('doc-bitcoin'))->assertOk();
+
+        $clientSequence = CompanyDocumentSequence::query()
+            ->where('company_id', $this->company->id)
+            ->where('client_series_ref', self::BITCOIN_SERIES)
+            ->firstOrFail();
+
+        $this->actingAs($this->user)->patchJson(
+            "/api/invoicing/companies/{$this->company->id}/number-series/{$clientSequence->id}",
+            [
+                'name' => 'Bitcoin',
+                'document_type' => 'invoice',
+                'format' => 'XBTYYYYNNNN',
+                'reset_period' => 'yearly',
+                'is_default' => true,
+            ],
+        )->assertStatus(422)->assertJsonValidationErrors(['series']);
+
+        $this->assertFalse((bool) $clientSequence->fresh()->is_default);
+    }
+}

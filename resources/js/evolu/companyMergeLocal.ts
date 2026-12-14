@@ -15,6 +15,7 @@ import {
     allRecurringProfilesQuery,
 } from "./client";
 import { allCompaniesQuery } from "./client";
+import { isBitcoinSeries } from "./documentSeriesProfile";
 import { findDuplicateCompanyGroups } from "./duplicateCompanies";
 import {
     countCompanyInvoicesForList,
@@ -153,7 +154,7 @@ function reassignCompanyForeignKeys(
     }
 }
 
-function dedupeNumberSeriesForCompany(
+export function dedupeNumberSeriesForCompany(
     evolu: Evolu<InvoicingLocalSchema>,
     companyId: CompanyId,
 ): void {
@@ -163,11 +164,16 @@ function dedupeNumberSeriesForCompany(
     const byType = new Map<string, typeof rows>();
 
     for (const row of rows) {
-        const key = row.documentType ?? "";
+        // A Bitcoin series is a second series of its type on purpose: it is
+        // deduplicated only against another Bitcoin series, never against
+        // the ordinary one (the survivor would otherwise number both).
+        const key = `${row.documentType ?? ""}:${isBitcoinSeries(row) ? "bitcoin" : ""}`;
         const bucket = byType.get(key) ?? [];
         bucket.push(row);
         byType.set(key, bucket);
     }
+
+    const documents = evolu.getQueryRows(allDocumentsQuery);
 
     for (const group of byType.values()) {
         if (group.length <= 1) continue;
@@ -176,7 +182,18 @@ function dedupeNumberSeriesForCompany(
             const bNum = parseInt(b.lastNumber || "0", 10) || 0;
             return bNum - aNum;
         });
+        const survivor = sorted[0];
         for (const row of sorted.slice(1)) {
+            // Documents numbered in the removed series follow the survivor -
+            // a document naming a series that is gone cannot be issued and
+            // would lose its Bitcoin status.
+            for (const doc of documents) {
+                if (doc.numberSeriesId !== row.id) continue;
+                evolu.update("document", {
+                    id: doc.id as DocumentId,
+                    numberSeriesId: survivor.id as NumberSeriesId,
+                });
+            }
             evolu.update("numberSeries", {
                 id: row.id as NumberSeriesId,
                 isDeleted: sqliteTrue,

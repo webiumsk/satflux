@@ -7,7 +7,7 @@ import {
     deleteLocalDocument,
     markLocalDocumentPaid,
 } from "./documentCrud";
-import { resolveDefaultSeries, syncNumberSeriesCounterFromDocuments } from "./numberSeriesCrud";
+import { resolveSeriesForDocument, syncNumberSeriesCounterFromDocuments } from "./numberSeriesCrud";
 import { documentNumberSortKey } from "./numberSeriesFormat";
 import { reverseDocumentStockOnCancelAsync } from "./documentStockMovement";
 import {
@@ -106,17 +106,22 @@ export function isLatestForCompanyType(
     allDocuments: EvoluDocumentRow[],
     allSeries: readonly EvoluNumberSeriesRow[] = [],
 ): boolean {
+    // "Top number" is per series: a Bitcoin invoice and an ordinary invoice
+    // are numbered independently, so neither blocks deleting the other.
+    const seriesOf = (row: EvoluDocumentRow) =>
+        resolveSeriesForDocument([...allSeries], row.companyId, row.documentType as DocumentType, row.numberSeriesId);
+    const series = seriesOf(doc);
     const numbered = allDocuments.filter(
         (row) =>
             row.companyId === doc.companyId
             && row.documentType === doc.documentType
-            && holdsSequenceNumber(row),
+            && holdsSequenceNumber(row)
+            && (seriesOf(row)?.id ?? null) === (series?.id ?? null),
     );
     if (numbered.length === 0) {
         return true;
     }
 
-    const series = resolveDefaultSeries([...allSeries], doc.companyId, doc.documentType as DocumentType);
     const keyOf = (row: EvoluDocumentRow) =>
         documentNumberSortKey(series?.format ?? null, row.number, row.issueDate, series?.resetPeriod);
     const sorted = [...numbered].sort((a, b) => {
@@ -197,7 +202,7 @@ export function sortRowsForSequentialDelete(
     allSeries: readonly EvoluNumberSeriesRow[] = [],
 ): EvoluDocumentRow[] {
     const keyOf = (row: EvoluDocumentRow) => {
-        const series = resolveDefaultSeries([...allSeries], row.companyId, row.documentType as DocumentType);
+        const series = resolveSeriesForDocument([...allSeries], row.companyId, row.documentType as DocumentType, row.numberSeriesId);
         return documentNumberSortKey(series?.format ?? null, row.number, row.issueDate, series?.resetPeriod);
     };
     return [...rows].sort((a, b) => {
@@ -269,7 +274,7 @@ export async function bulkDeleteLocal(
         const remaining = allDocuments.filter((row) => !deletedIds.has(row.id));
         const releasedByKey = new Map<string, EvoluDocumentRow[]>();
         for (const row of numberedDeletes) {
-            const key = `${row.companyId}:${row.documentType}`;
+            const key = `${row.companyId}:${row.documentType}:${row.numberSeriesId ?? ""}`;
             releasedByKey.set(key, [...(releasedByKey.get(key) ?? []), row]);
         }
         for (const released of releasedByKey.values()) {
@@ -280,7 +285,10 @@ export async function bulkDeleteLocal(
                 first.documentType as DocumentType,
                 remaining,
                 allSeries,
-                { releasedNumbers: released.map((row) => String(row.number)) },
+                {
+                    releasedNumbers: released.map((row) => String(row.number)),
+                    numberSeriesId: first.numberSeriesId ?? null,
+                },
             );
         }
     }

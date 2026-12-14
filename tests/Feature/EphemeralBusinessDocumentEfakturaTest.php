@@ -78,6 +78,36 @@ class EphemeralBusinessDocumentEfakturaTest extends TestCase
     }
 
     #[Test]
+    public function a_document_of_a_bitcoin_series_is_not_sent_to_efaktura(): void
+    {
+        Cache::flush();
+
+        config([
+            'efaktura.enabled' => true,
+            'efaktura.allowed_sapi_hosts' => ['sapi.test'],
+        ]);
+
+        Http::fake();
+
+        $user = $this->createProUser();
+        $this->createBridgeCompany($user);
+
+        $payload = $this->ephemeralPayload();
+        $payload['evolu_document_id'] = 'evolu-doc-bitcoin-series';
+        $payload['document']['efaktura_excluded'] = true;
+
+        $this->actingAs($user)
+            ->postJson('/api/invoicing/ephemeral/efaktura/send', $payload)
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['document']);
+
+        Http::assertNothingSent();
+        $this->assertDatabaseMissing('ephemeral_efaktura_submissions', [
+            'evolu_document_id' => 'evolu-doc-bitcoin-series',
+        ]);
+    }
+
+    #[Test]
     public function authenticated_user_can_poll_ephemeral_efaktura_status(): void
     {
         $user = $this->createProUser();

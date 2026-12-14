@@ -93,6 +93,7 @@ const contactColumns = [
     "notes",
     "contactPersonsJson",
     "isActive",
+    "prefersBitcoin",
 ] as const;
 
 const documentColumns = [
@@ -134,6 +135,7 @@ const documentColumns = [
     "paidPaymentMethod",
     "amountPaid",
     "emailSentAt",
+    "numberSeriesId",
 ] as const;
 
 const documentLineColumns = [
@@ -162,6 +164,7 @@ const numberSeriesColumns = [
     "isDefault",
     "periodKey",
     "lastNumber",
+    "purpose",
 ] as const;
 
 const documentEventColumns = [

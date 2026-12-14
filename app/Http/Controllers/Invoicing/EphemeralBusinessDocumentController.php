@@ -887,6 +887,15 @@ class EphemeralBusinessDocumentController extends Controller
         $user = $request->user();
         abort_unless($user instanceof User, 401);
 
+        // A document of a Bitcoin number series stays out of e-faktura. The
+        // client does not offer the send for it; this refuses a stale tab or
+        // an older client build that still does.
+        if ($request->boolean('document.efaktura_excluded')) {
+            throw ValidationException::withMessages([
+                'document' => ['This document belongs to a Bitcoin number series and is not sent to e-faktura.'],
+            ]);
+        }
+
         $document = $this->documentForPdf($snapshotCompany, $request->validated(), 'lines');
         $evoluDocumentId = (string) $request->validated('evolu_document_id');
 

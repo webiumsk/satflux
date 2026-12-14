@@ -141,6 +141,9 @@ class EphemeralBusinessDocumentPdfRequest extends FormRequest
             'document.pdf_show_payment_info' => ['sometimes', 'boolean'],
             'document.payment_bank_enabled' => ['sometimes', 'boolean'],
             'document.payment_btc_enabled' => ['sometimes', 'boolean'],
+            // Set by the client for documents of a Bitcoin number series:
+            // they are never submitted to e-faktura (see efakturaSend).
+            'document.efaktura_excluded' => ['sometimes', 'boolean'],
             'document.discount_percent' => ['sometimes', 'numeric', 'min:0', 'max:100'],
             'document.amount_paid' => ['sometimes', 'numeric', 'min:0'],
 

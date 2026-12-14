@@ -18,6 +18,12 @@ use Illuminate\Validation\ValidationException;
 
 class DocumentSequenceService
 {
+    /** Client series (non-default sequences) a company may have per document type. */
+    public const MAX_CLIENT_SERIES_PER_TYPE = 8;
+
+    /** Format of a client-series sequence whose own format the server cannot store. */
+    protected const CLIENT_SERIES_FALLBACK_FORMAT = 'XNNNNNNNN';
+
     public function __construct(
         protected DocumentNumberFormatter $formatter,
     ) {}
@@ -100,11 +106,14 @@ class DocumentSequenceService
         ?int $localHighCounter = null,
         ?int $reservedByUserId = null,
         ?CarbonInterface $periodDate = null,
+        ?string $clientSeriesRef = null,
+        ?string $clientSeriesFormat = null,
+        ?string $clientSeriesResetPeriod = null,
     ): DocumentNumberReservation {
         $date = $this->resolvePeriodDate($periodDate);
 
         try {
-            return DB::transaction(function () use ($company, $documentType, $issueRequestId, $localHighCounter, $reservedByUserId, $date) {
+            return DB::transaction(function () use ($company, $documentType, $issueRequestId, $localHighCounter, $reservedByUserId, $date, $clientSeriesRef, $clientSeriesFormat, $clientSeriesResetPeriod) {
                 $existing = DocumentNumberReservation::query()
                     ->where('company_id', $company->id)
                     ->where('document_type', $documentType)
@@ -115,7 +124,9 @@ class DocumentSequenceService
                     return $existing;
                 }
 
-                $series = $this->resolveSeriesForIssue($company, $documentType);
+                $series = $clientSeriesRef !== null && $clientSeriesRef !== ''
+                    ? $this->resolveClientSeriesForIssue($company, $documentType, $clientSeriesRef, $clientSeriesFormat, $clientSeriesResetPeriod)
+                    : $this->resolveSeriesForIssue($company, $documentType);
                 $series = CompanyDocumentSequence::query()
                     ->where('id', $series->id)
                     ->lockForUpdate()
@@ -503,7 +514,12 @@ class DocumentSequenceService
         $stored = (int) $series->last_number;
         $floor = $lowerTo !== null ? min($stored, max(0, $lowerTo)) : $stored;
 
-        $counter = $this->highestUsedCounterInPeriod($series, $date);
+        // A client series exists only in the client's local database: no
+        // server document is ever numbered in it, and its stored format may
+        // be a placeholder - server documents must not move its counter.
+        $counter = $series->client_series_ref !== null
+            ? 0
+            : $this->highestUsedCounterInPeriod($series, $date);
         if ($localHighCounter !== null && $localHighCounter > $counter) {
             $counter = $localHighCounter;
         }
@@ -801,6 +817,98 @@ class DocumentSequenceService
         }
 
         return $series;
+    }
+
+    /**
+     * Sequence of a client series (a non-default series of a local-first
+     * company, addressed by the series id of its local database). Created on
+     * the first reservation. The company row lock serializes two first
+     * reservations; the unique index is the backstop for the same race
+     * across the idempotent retry in reserveNumberForIssue().
+     *
+     * The reset period follows the client's series so the counter restarts
+     * with the client's period. The format only renders the informational
+     * number stored on the reservation - the client formats the visible
+     * number itself from the counter.
+     */
+    protected function resolveClientSeriesForIssue(
+        Company $company,
+        string $documentType,
+        string $clientSeriesRef,
+        ?string $clientSeriesFormat,
+        ?string $clientSeriesResetPeriod,
+    ): CompanyDocumentSequence {
+        Company::query()->whereKey($company->getKey())->lockForUpdate()->first();
+
+        $resetPeriod = in_array($clientSeriesResetPeriod, ['yearly', 'monthly', 'never'], true)
+            ? $clientSeriesResetPeriod
+            : null;
+        $format = $this->storableClientSeriesFormat($clientSeriesFormat);
+
+        $series = CompanyDocumentSequence::query()
+            ->where('company_id', $company->id)
+            ->where('document_type', $documentType)
+            ->where('client_series_ref', $clientSeriesRef)
+            ->first();
+
+        if ($series) {
+            $dirty = false;
+            if ($resetPeriod !== null && $series->reset_period !== $resetPeriod) {
+                $series->reset_period = $resetPeriod;
+                $dirty = true;
+            }
+            if ($format !== null && $series->format !== $format) {
+                $series->format = $format;
+                $dirty = true;
+            }
+            if ($dirty) {
+                $series->save();
+            }
+
+            return $series;
+        }
+
+        $existing = CompanyDocumentSequence::query()
+            ->where('company_id', $company->id)
+            ->where('document_type', $documentType)
+            ->whereNotNull('client_series_ref')
+            ->count();
+        if ($existing >= self::MAX_CLIENT_SERIES_PER_TYPE) {
+            throw ValidationException::withMessages([
+                'series_ref' => ['Too many number series for this document type.'],
+            ]);
+        }
+
+        $resetPeriod ??= 'yearly';
+
+        return CompanyDocumentSequence::create([
+            'company_id' => $company->id,
+            'document_type' => $documentType,
+            'name' => 'Client series',
+            'format' => $format ?? self::CLIENT_SERIES_FALLBACK_FORMAT,
+            'reset_period' => $resetPeriod,
+            'is_default' => false,
+            'client_series_ref' => $clientSeriesRef,
+            'period_key' => $this->currentPeriodKey($resetPeriod),
+            'last_number' => 0,
+        ]);
+    }
+
+    /** The client's format when the sequence table can hold it, otherwise null. */
+    protected function storableClientSeriesFormat(?string $format): ?string
+    {
+        $format = strtoupper(trim((string) $format));
+        if ($format === '' || strlen($format) > 32) {
+            return null;
+        }
+
+        try {
+            $this->formatter->validateFormat($format);
+        } catch (\InvalidArgumentException) {
+            return null;
+        }
+
+        return $format;
     }
 
     /**

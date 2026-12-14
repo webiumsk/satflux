@@ -42,6 +42,13 @@
         <h1 class="text-lg font-semibold text-gray-900">
           {{ displayDocumentNumber || t('invoicing.draft_label') }}
         </h1>
+        <span
+          v-if="isBitcoinDocument"
+          class="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900"
+          data-testid="bitcoin-document-badge"
+        >
+          {{ t('invoicing.bitcoin_document_badge') }}
+        </span>
         <div v-if="neighborIds.length > 1 && neighborIndex >= 0" class="flex items-center gap-1 text-sm text-gray-600">
           <button type="button" class="px-2 hover:text-indigo-700 disabled:opacity-30" :disabled="neighborIndex <= 0" @click="goNeighbor(-1, documentRoutes.show)">‹</button>
           <span>{{ neighborIndex + 1 }} / {{ neighborIds.length }}</span>
@@ -226,8 +233,24 @@
       />
 
       <div class="w-full lg:w-56 shrink-0 space-y-2">
+        <!-- A Bitcoin-series document is never offered for sending: say
+             why instead of showing a send button that the server refuses. -->
+        <section
+          v-if="showEfakturaPanel && seriesProfile.efakturaExcluded"
+          class="rounded-lg border border-amber-200 bg-amber-50/60 p-3 text-sm space-y-1"
+          data-testid="efaktura-excluded"
+        >
+          <h3 class="font-medium text-amber-900 text-xs uppercase tracking-wide">
+            {{ t('invoicing.efaktura_panel_title') }}
+          </h3>
+          <p class="text-xs text-gray-700">
+            {{ seriesProfile.efakturaExcludedBy === 'source_document'
+              ? t('invoicing.efaktura_panel_excluded_source')
+              : t('invoicing.efaktura_panel_excluded_series', { series: seriesProfile.series?.name ?? '' }) }}
+          </p>
+        </section>
         <InvoiceEfakturaPanel
-          v-if="showEfakturaPanel && documentId"
+          v-else-if="showEfakturaPanel && documentId"
           :company-id="companyId"
           :document-id="documentId"
           :company="company"
@@ -381,6 +404,8 @@ const {
   buildCurrentEphemeralSnapshot,
   localTaxHelpers,
   payloadFromApiDocument,
+  seriesProfile,
+  isBitcoinDocument,
 } = useInvoiceDocument();
 
 const { isRelaySyncing } = useInvoicingRelaySync({ refreshOnMount: true });

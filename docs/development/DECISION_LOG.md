@@ -1,5 +1,47 @@
 # Development decision log
 
+## Bitcoin invoices in a separate number series - 2026-12-14
+
+The owner asks for invoices to a buyer known to pay in Bitcoin: numbered in a
+different series, not sent through Peppol, delivered by e-mail or post. The
+owner decides that the exclusion is a property of the number series, that the
+contact preference belongs to the first change, that the company must have a
+linked store and a Bitcoin payment QR on the invoice, and that the choice is
+also available on the invoice itself.
+
+One field carries the choice: `document.numberSeriesId`. The switch on the
+invoice and the "pays in Bitcoin" flag on the contact only select the company's
+Bitcoin series. The number, the forced Bitcoin payment, the e-invoice indicator,
+the list and detail labels and the issue guards all read one resolver
+(`documentSeriesProfile`), so the places cannot disagree. The series stores
+`purpose: "bitcoin"` instead of a boolean, which leaves room for the cash and
+consumer cases the owner raised; those wait for a separate decision.
+
+The issued snapshot format is not changed. A document's behaviour is frozen by
+rules instead: a series with documents keeps its purpose and cannot be deleted,
+and an issued document keeps its series and, for a Bitcoin invoice, its store
+and Bitcoin payment.
+
+The server allocator gains a second counter per document type. Only an explicit
+non-default series sends its local id as `series_ref`; the default series keeps
+using the default sequence, so existing companies see no change. A Bitcoin
+series is never the default. A retried reservation returns its first number, so
+the response names the sequence and the client refuses a counter of another
+series instead of formatting it. Server documents never move a client series
+counter.
+
+The default formats are `XBTYYYYNNNN` and `XBTDYYYYNNNN`: `C` is a legacy counter
+token of the number format, so `BTC` cannot be fixed text. A Bitcoin series must
+not share numbers with another series of its type, because local counters are
+derived by parsing document numbers.
+
+Stated to the owner as defaults: bank payment stays possible on a Bitcoin
+invoice but starts switched off; proformas, recurring invoices and automatically
+issued invoices stay in the default series; server-mode invoicing is unchanged.
+Whether a supply may stay out of e-invoicing is the merchant's tax question; the
+interface says so where the series is enabled and the skip is written to the
+document history.
+
 ## Payment QR codes on expense text PDFs - 2026-12-10
 
 The owner asks to continue with payment QR codes after PR #472. The spike shows

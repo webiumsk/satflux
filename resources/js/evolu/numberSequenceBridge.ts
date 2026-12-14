@@ -7,7 +7,7 @@ import {
 import type { EvoluDocumentRow } from "./documentMap";
 import {
     localHighCounterForSeries,
-    resolveDefaultSeries,
+    resolveSeriesForDocument,
 } from "./numberSeriesCrud";
 import type { EvoluNumberSeriesRow } from "./numberSeriesMap";
 import type { CompanyId, DocumentType } from "./schema";
@@ -73,11 +73,12 @@ export function localHighCounterForStoreBridge(
     documentType: DocumentType,
     documents: EvoluDocumentRow[],
     allSeries: EvoluNumberSeriesRow[],
+    numberSeriesId?: string | null,
 ): number {
     // Current period only - sending the all-time maximum carried last
     // year's count into the new year on the server too.
     return localHighCounterForSeries(
-        resolveDefaultSeries(allSeries, companyId, documentType),
+        resolveSeriesForDocument(allSeries, companyId, documentType, numberSeriesId),
         companyId,
         documentType,
         documents,
@@ -90,8 +91,9 @@ export function formatNumberFromStoreCounter(
     counter: number,
     allSeries: EvoluNumberSeriesRow[],
     date = new Date(),
+    numberSeriesId?: string | null,
 ): string {
-    const series = resolveDefaultSeries(allSeries, companyId, documentType);
+    const series = resolveSeriesForDocument(allSeries, companyId, documentType, numberSeriesId);
     const format = series?.format ?? "YYYYNNNN";
     return formatDocumentNumber(format, counter, date);
 }

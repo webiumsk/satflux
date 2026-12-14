@@ -27,6 +27,12 @@
               <td class="px-4 py-3 font-medium text-gray-900">
                 {{ row.name }}
                 <span v-if="row.is_default" class="ml-1 text-xs text-indigo-600">★</span>
+                <span
+                  v-if="row.purpose === 'bitcoin'"
+                  class="ml-1 inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900"
+                >
+                  {{ t('invoicing.series_bitcoin_badge') }}
+                </span>
               </td>
               <td class="px-4 py-3 text-gray-600">{{ documentTypeLabel(row.document_type) }}</td>
               <td class="px-4 py-3 font-mono text-xs text-gray-700">{{ row.format }}</td>
@@ -70,6 +76,27 @@
       <button type="button" class="invoicing-link text-sm font-medium" @click="openCreate">
         + {{ t('invoicing.series_add') }}
       </button>
+
+      <!-- One click instead of composing two series by hand: creates the
+           Bitcoin series for invoices and credit notes with safe formats. -->
+      <div
+        v-if="localFirst && bitcoinSeriesMissing"
+        class="rounded-lg border border-amber-200 bg-amber-50/60 p-4 space-y-2"
+        data-testid="bitcoin-series-enable"
+      >
+        <h3 class="text-sm font-semibold text-gray-900">{{ t('invoicing.series_bitcoin_enable_title') }}</h3>
+        <p class="text-sm text-gray-700">{{ t('invoicing.series_bitcoin_enable_text') }}</p>
+        <p class="text-xs text-gray-600">{{ t('invoicing.series_bitcoin_responsibility') }}</p>
+        <p v-if="!hasLinkedStore" class="text-xs text-amber-800">{{ t('invoicing.series_bitcoin_requires_store') }}</p>
+        <button
+          type="button"
+          class="invoicing-btn-secondary text-sm"
+          :disabled="!hasLinkedStore || saving"
+          @click="enableBitcoin"
+        >
+          {{ t('invoicing.series_bitcoin_enable_action') }}
+        </button>
+      </div>
 
       <p v-if="saveError" class="text-sm text-red-600">{{ saveError }}</p>
     </div>
@@ -128,9 +155,36 @@
         </div>
 
         <label class="flex items-center gap-2 text-sm text-gray-700">
-          <input v-model="form.is_default" type="checkbox" class="rounded border-gray-300" />
+          <input
+            v-model="form.is_default"
+            type="checkbox"
+            class="rounded border-gray-300"
+            :disabled="form.purpose === 'bitcoin'"
+          />
           {{ t('invoicing.series_field_default') }}
         </label>
+
+        <div v-if="showBitcoinField" class="space-y-1" data-testid="series-bitcoin-field">
+          <label class="flex items-center gap-2 text-sm text-gray-700">
+            <input
+              type="checkbox"
+              class="rounded border-gray-300"
+              :checked="form.purpose === 'bitcoin'"
+              :disabled="bitcoinFieldDisabled"
+              @change="onBitcoinPurposeToggle"
+            />
+            {{ t('invoicing.series_field_bitcoin') }}
+          </label>
+          <p class="text-xs text-gray-500">{{ t('invoicing.series_field_bitcoin_hint') }}</p>
+          <p v-if="form.purpose === 'bitcoin'" class="text-xs text-gray-600">
+            {{ t('invoicing.series_bitcoin_responsibility') }}
+          </p>
+          <p v-if="!hasLinkedStore && form.purpose !== 'bitcoin'" class="text-xs text-amber-800">
+            {{ t('invoicing.series_bitcoin_requires_store') }}
+          </p>
+        </div>
+
+        <p v-if="modalError" class="text-sm text-red-600">{{ modalError }}</p>
 
         <div class="flex justify-center pt-2">
           <button type="submit" class="invoicing-btn-primary px-10" :disabled="saving">
@@ -158,21 +212,31 @@ import {
   seriesToForm,
   type NumberSeriesRow,
 } from '../../composables/useCompanyNumberSeries';
-import { allNumberSeriesQuery, useInvoicingEvolu } from '../../evolu/client';
+import {
+  allCompaniesDetailQuery,
+  allDocumentsQuery,
+  allNumberSeriesQuery,
+  useInvoicingEvolu,
+} from '../../evolu/client';
+import type { EvoluDocumentRow } from '../../evolu/documentMap';
 import { isInvoicingLocalFirst } from '../../evolu/flags';
 import {
+  BITCOIN_SERIES_DOCUMENT_TYPES,
   createNumberSeries,
   deleteNumberSeries,
+  enableBitcoinSeries,
+  resolveBitcoinSeries,
   seedDefaultNumberSeries,
   localizedDefaultSeries,
   updateNumberSeries,
+  type NumberSeriesGuardContext,
 } from '../../evolu/numberSeriesCrud';
 import { previewNextNumber } from '../../evolu/numberSeriesFormat';
 import {
   evoluNumberSeriesToApi,
   type EvoluNumberSeriesRow,
 } from '../../evolu/numberSeriesMap';
-import type { CompanyId, NumberSeriesId } from '../../evolu/schema';
+import type { CompanyId, DocumentType, NumberSeriesId } from '../../evolu/schema';
 
 const props = defineProps<{ companyId: string }>();
 
@@ -181,6 +245,8 @@ const { notifySaved } = useInvoicingSaveFeedback();
 const localFirst = isInvoicingLocalFirst();
 const evolu = localFirst ? useInvoicingEvolu() : null;
 const seriesRows = localFirst ? useQuery(allNumberSeriesQuery) : ref([]);
+const companyRows = localFirst ? useQuery(allCompaniesDetailQuery) : ref([]);
+const documentRows = localFirst ? useQuery(allDocumentsQuery) : ref([]);
 
 const series = ref<NumberSeriesRow[]>([]);
 const loading = ref(true);
@@ -188,7 +254,61 @@ const saving = ref(false);
 const saveError = ref('');
 const modalOpen = ref(false);
 const editingId = ref<number | string | null>(null);
+const modalError = ref('');
 const form = reactive(emptySeriesForm());
+
+/** A Bitcoin series needs the store that takes the Bitcoin payment. */
+const hasLinkedStore = computed(() => {
+  const company = (companyRows.value as ReadonlyArray<{ id: unknown; linkedStoreId?: string | null }>)
+    .find((row) => row.id === props.companyId);
+  return Boolean(company?.linkedStoreId?.trim());
+});
+
+const bitcoinSeriesMissing = computed(() => {
+  const rows = localSeriesRows();
+  return BITCOIN_SERIES_DOCUMENT_TYPES.some(
+    (type) => !resolveBitcoinSeries(rows, props.companyId as CompanyId, type),
+  );
+});
+
+const showBitcoinField = computed(() =>
+  localFirst
+  && (form.purpose === 'bitcoin' || BITCOIN_SERIES_DOCUMENT_TYPES.includes(form.document_type as DocumentType)),
+);
+
+/** Switching it ON needs a store; an existing Bitcoin series can always be read. */
+const bitcoinFieldDisabled = computed(() => form.purpose !== 'bitcoin' && !hasLinkedStore.value);
+
+function onBitcoinPurposeToggle(event: Event) {
+  const checked = (event.target as HTMLInputElement).checked;
+  form.purpose = checked ? 'bitcoin' : null;
+  if (checked) form.is_default = false;
+}
+
+function guardContext(): NumberSeriesGuardContext {
+  return {
+    hasLinkedStore: hasLinkedStore.value,
+    documents: toAppRows<EvoluDocumentRow>(documentRows.value),
+  };
+}
+
+const SERIES_ERROR_CODES = new Set([
+  'format_missing_counter',
+  'format_collision',
+  'bitcoin_series_type',
+  'bitcoin_series_default',
+  'bitcoin_series_exists',
+  'bitcoin_series_requires_store',
+  'purpose_locked',
+  'series_in_use',
+  'only_series_for_type',
+]);
+
+function seriesErrorMessage(error: unknown): string {
+  return typeof error === 'string' && SERIES_ERROR_CODES.has(error)
+    ? t(`invoicing.series_error_${error}`)
+    : t('common.error_generic');
+}
 
 const documentTypeOptions = computed(() =>
   localFirst
@@ -278,14 +398,40 @@ async function load() {
 
 function openCreate() {
   editingId.value = null;
+  modalError.value = '';
   Object.assign(form, emptySeriesForm());
   modalOpen.value = true;
 }
 
 function openEdit(row: NumberSeriesRow) {
   editingId.value = row.id;
+  modalError.value = '';
   Object.assign(form, seriesToForm(row));
   modalOpen.value = true;
+}
+
+async function enableBitcoin() {
+  if (!evolu) return;
+  saving.value = true;
+  saveError.value = '';
+  try {
+    await Promise.all([evolu.loadQuery(allNumberSeriesQuery), evolu.loadQuery(allCompaniesDetailQuery)]);
+    const result = enableBitcoinSeries(
+      evolu,
+      props.companyId as CompanyId,
+      toAppRows<EvoluNumberSeriesRow>(seriesRows.value),
+      guardContext(),
+      t,
+    );
+    await loadLocal();
+    if (result.skipped.length > 0) {
+      saveError.value = seriesErrorMessage(result.skipped[0].error);
+    } else if (result.created.length > 0) {
+      notifySaved('invoicing.series_bitcoin_enabled');
+    }
+  } finally {
+    saving.value = false;
+  }
 }
 
 function closeModal() {
@@ -297,13 +443,15 @@ async function saveModalLocal() {
   if (!evolu) return;
   saving.value = true;
   saveError.value = '';
+  modalError.value = '';
   const payload = { ...form, format: form.format.toUpperCase() };
   try {
+    await evolu.loadQuery(allDocumentsQuery);
     const rows = localSeriesRows();
     if (editingId.value) {
       const existing = rows.find((row) => row.id === editingId.value);
       if (!existing) {
-        saveError.value = t('common.error_generic');
+        modalError.value = t('common.error_generic');
         return;
       }
       const result = updateNumberSeries(
@@ -313,9 +461,10 @@ async function saveModalLocal() {
         rows,
         payload,
         existing,
+        guardContext(),
       );
       if (!result.ok) {
-        saveError.value = t('common.error_generic');
+        modalError.value = seriesErrorMessage(result.error);
         return;
       }
     } else {
@@ -324,9 +473,10 @@ async function saveModalLocal() {
         props.companyId as CompanyId,
         rows,
         payload,
+        guardContext(),
       );
       if (!result.ok) {
-        saveError.value = t('common.error_generic');
+        modalError.value = seriesErrorMessage(result.error);
         return;
       }
     }
@@ -366,14 +516,16 @@ async function saveModal() {
 
 async function removeLocal(row: NumberSeriesRow) {
   if (!evolu) return;
+  await evolu.loadQuery(allDocumentsQuery);
   const result = deleteNumberSeries(
     evolu,
     row.id as NumberSeriesId,
     props.companyId as CompanyId,
     localSeriesRows(),
+    toAppRows<EvoluDocumentRow>(documentRows.value),
   );
   if (!result.ok) {
-    saveError.value = t('common.error_generic');
+    saveError.value = seriesErrorMessage(result.error);
     return;
   }
   await loadLocal();

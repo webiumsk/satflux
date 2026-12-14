@@ -52,7 +52,14 @@ describe("reserveIssueNumber", () => {
 
         expect(result).toEqual({
             ok: true,
-            value: { number: "20260071", counter: 71, status: "reserved", bridgeCompanyId: "co-1", periodKey: null },
+            value: {
+                number: "20260071",
+                counter: 71,
+                status: "reserved",
+                bridgeCompanyId: "co-1",
+                periodKey: null,
+                seriesRef: null,
+            },
         });
         expect(api.create).not.toHaveBeenCalled();
         expect(api.reserve).toHaveBeenCalledWith("co-1", {
@@ -62,6 +69,76 @@ describe("reserveIssueNumber", () => {
             // The LOCAL calendar date decides the period (server runs UTC).
             period_date: "2027-01-01",
         });
+    });
+
+    it("reserves in a non-default series by its local series id", async () => {
+        const { bridge, api } = await loadBridge({
+            list: vi.fn().mockResolvedValue([
+                { id: "co-1", legal_name: "ACME s.r.o.", registration_number: "12345678" },
+            ]),
+            reserve: vi.fn().mockResolvedValue({
+                number: "XBT20270003",
+                counter: 3,
+                status: "reserved",
+                series_ref: "series-bitcoin-1",
+            }),
+        });
+
+        const result = await bridge.reserveIssueNumber(
+            identity,
+            "invoice",
+            "doc-request-0101",
+            2,
+            new Date(2027, 0, 1, 0, 30),
+            { ref: "series-bitcoin-1", format: "XBTYYYYNNNN", resetPeriod: "yearly" },
+        );
+
+        expect(result.ok).toBe(true);
+        if (result.ok) {
+            expect(result.value.counter).toBe(3);
+            expect(result.value.seriesRef).toBe("series-bitcoin-1");
+        }
+        expect(api.reserve).toHaveBeenCalledWith("co-1", {
+            document_type: "invoice",
+            issue_request_id: "doc-request-0101",
+            local_high_counter: 2,
+            period_date: "2027-01-01",
+            series_ref: "series-bitcoin-1",
+            series_format: "XBTYYYYNNNN",
+            series_reset_period: "yearly",
+        });
+    });
+
+    it("refuses a counter that was reserved in another series", async () => {
+        const list = vi.fn().mockResolvedValue([
+            { id: "co-1", legal_name: "ACME s.r.o.", registration_number: "12345678" },
+        ]);
+        const bitcoin = { ref: "series-bitcoin-1", format: "XBTYYYYNNNN", resetPeriod: "yearly" as const };
+
+        // Issue interrupted in the default series, then switched to Bitcoin:
+        // the idempotent retry returns the default-series counter.
+        const switched = await loadBridge({
+            list,
+            reserve: vi.fn().mockResolvedValue({ number: "20270071", counter: 71, series_ref: null }),
+        });
+        expect(await switched.bridge.reserveIssueNumber(identity, "invoice", "doc-request-0102", 0, undefined, bitcoin))
+            .toEqual({ ok: false, error: "series_changed_after_reservation" });
+
+        // A server that does not know series_ref yet answers without it.
+        const oldServer = await loadBridge({
+            list,
+            reserve: vi.fn().mockResolvedValue({ number: "20270072", counter: 72 }),
+        });
+        expect(await oldServer.bridge.reserveIssueNumber(identity, "invoice", "doc-request-0103", 0, undefined, bitcoin))
+            .toEqual({ ok: false, error: "series_changed_after_reservation" });
+
+        // The other direction: reserved in the Bitcoin series, issued as ordinary.
+        const switchedBack = await loadBridge({
+            list,
+            reserve: vi.fn().mockResolvedValue({ number: "XBT20270001", counter: 1, series_ref: "series-bitcoin-1" }),
+        });
+        expect(await switchedBack.bridge.reserveIssueNumber(identity, "invoice", "doc-request-0104"))
+            .toEqual({ ok: false, error: "series_changed_after_reservation" });
     });
 
     it("creates a minimal identity-only bridge company when none matches", async () => {

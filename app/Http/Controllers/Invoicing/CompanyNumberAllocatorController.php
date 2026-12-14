@@ -56,6 +56,11 @@ class CompanyNumberAllocatorController extends Controller
             // The client's local calendar date: decides the period (year /
             // month) the number belongs to around midnight UTC.
             'period_date' => ['sometimes', 'date_format:Y-m-d'],
+            // A non-default series of the client's local database (a
+            // Bitcoin series): it gets its own sequence on this company.
+            'series_ref' => ['sometimes', 'nullable', 'string', 'min:8', 'max:64', 'regex:/^[A-Za-z0-9._-]+$/'],
+            'series_format' => ['sometimes', 'nullable', 'string', 'max:64'],
+            'series_reset_period' => ['sometimes', 'nullable', 'string', 'in:yearly,monthly,never'],
         ]);
 
         $reservation = $this->sequenceService->reserveNumberForIssue(
@@ -65,6 +70,9 @@ class CompanyNumberAllocatorController extends Controller
             $validated['local_high_counter'] ?? null,
             $request->user()?->id,
             isset($validated['period_date']) ? Carbon::createFromFormat('Y-m-d', $validated['period_date']) : null,
+            $validated['series_ref'] ?? null,
+            $validated['series_format'] ?? null,
+            $validated['series_reset_period'] ?? null,
         );
 
         return response()->json(['data' => $this->reservationPayload($reservation)]);
@@ -155,6 +163,10 @@ class CompanyNumberAllocatorController extends Controller
             'counter' => $reservation->counter,
             'status' => $reservation->status,
             'period_key' => $reservation->period_key,
+            // Which sequence the number came from (null = the default one).
+            // A retried request returns its FIRST reservation, so the client
+            // compares this with the series it is issuing in.
+            'series_ref' => $reservation->sequence?->client_series_ref,
         ];
     }
 }

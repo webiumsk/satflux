@@ -1,0 +1,76 @@
+---
+title: Bitcoin invoices in a separate number series
+category: invoicing
+order: 6
+meta_description: Issue invoices paid in Bitcoin in their own number series, with a Bitcoin payment QR code and without e-invoicing (Peppol).
+updated: 2026-12-14
+---
+
+# Bitcoin invoices in a separate number series
+
+When you know a customer will pay in Bitcoin, you can issue the invoice as a **Bitcoin invoice**. It differs from an ordinary invoice in three ways:
+
+- it is numbered in its **own number series**, separate from your other invoices,
+- it always carries the **Bitcoin payment QR code** of your store,
+- it is **not sent through e-invoicing (Peppol)** - you deliver it by e-mail or post.
+
+> Whether an invoice may stay out of e-invoicing depends on your tax obligations, not on the payment method alone. Satflux does not decide this for you. Check with your accountant which invoices you may issue this way.
+
+## Before you start
+
+Your company needs a **linked store**, because the invoice must be payable in Bitcoin. Open the company profile, tab **Contact and billing details**, and choose the store in **Store for Bitcoin payment**. Without a linked store the Bitcoin series cannot be created and the option is not offered on invoices.
+
+## Enable Bitcoin invoices
+
+Open **App settings → Numbering**. In the box **Invoices paid in Bitcoin** choose **Enable Bitcoin invoices**. Satflux creates two number series:
+
+| Series | Format | First number in 2026 |
+| --- | --- | --- |
+| Bitcoin invoices | `XBTYYYYNNNN` | `XBT20260001` |
+| Bitcoin credit notes | `XBTDYYYYNNNN` | `XBTD20260001` |
+
+You can rename a series, change its format or enter the last used number, the same way as for any other series. Two rules apply:
+
+- The format must produce numbers that cannot be mistaken for another series of the same document type. Satflux refuses a format that would.
+- A Bitcoin series is never the default series, and each document type has at most one.
+
+**Why `XBT` and not `BTC`?** In a number format the letter `C` stands for a counter digit, so `BTC` cannot be used as fixed text. `XBT` is the international currency code of Bitcoin.
+
+You can also create the series by hand: add a series for invoices or credit notes and tick **Series for invoices paid in Bitcoin**.
+
+## Issue a Bitcoin invoice
+
+On a new invoice, tick **Bitcoin invoice** below the customer. Satflux then:
+
+- shows the next number of the Bitcoin series,
+- switches the **Bitcoin / Lightning** payment on, through the linked store,
+- switches the bank transfer off (you can switch it back on if you also want bank details on the invoice).
+
+The store and the Bitcoin payment cannot be changed while the invoice is a Bitcoin invoice. Untick **Bitcoin invoice** to return to an ordinary invoice - this is possible until the invoice is issued.
+
+Issuing works as usual. The number is reserved on the server from the Bitcoin series' own counter, so your ordinary invoices continue without a gap.
+
+### Customers that always pay in Bitcoin
+
+Open the contact, tab **Default values**, and tick **Pays in Bitcoin**. Every new invoice for this contact then starts as a Bitcoin invoice. You can still untick it on a single invoice, and once you change the switch yourself, picking another customer no longer moves it.
+
+## After issuing
+
+- The invoice shows a **Bitcoin** label in the list and on its detail.
+- Instead of the e-invoice panel, the detail says the document is not sent through e-invoicing. The document history records it as well.
+- Deliver the invoice with **Send by email**, or download the PDF and send it by post.
+- The number series and the Bitcoin payment of an issued Bitcoin invoice can no longer be changed.
+
+A **credit note** created from a Bitcoin invoice is numbered in the Bitcoin credit-note series and is not sent through e-invoicing either.
+
+## Good to know
+
+- Only the latest number of **each series** can be deleted - a Bitcoin invoice does not block deleting your latest ordinary invoice, and the other way round.
+- A series that already has documents cannot be deleted or switched between a Bitcoin and an ordinary series.
+- Bitcoin series exist for **invoices and credit notes**. Proformas, recurring invoices and automatically issued invoices (for example from WooCommerce) use the default series.
+
+## Related
+
+- [Companies and branding - Numbering](/documentation/companies-and-branding)
+- [Slovak e-invoicing](/documentation/efaktura-slovakia)
+- [Contacts](/documentation/contacts)

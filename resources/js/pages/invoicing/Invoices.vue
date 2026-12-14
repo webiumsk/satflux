@@ -438,6 +438,14 @@
                 >
                   VS: {{ d.variable_symbol }}
                 </p>
+                <p v-if="d.bitcoin_series" class="mt-0.5">
+                  <span
+                    class="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-900"
+                    :title="t('invoicing.bitcoin_document_badge_title')"
+                  >
+                    {{ t("invoicing.bitcoin_document_badge") }}
+                  </span>
+                </p>
               </td>
               <td class="px-1 py-3 text-center align-middle">
                 <button
@@ -976,6 +984,13 @@
               <div class="min-w-0">
                 <p class="font-semibold text-gray-900 truncate">
                   {{ documentListNumber(d) }}
+                  <span
+                    v-if="d.bitcoin_series"
+                    class="ml-1 inline-flex items-center rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-900 align-middle"
+                    :title="t('invoicing.bitcoin_document_badge_title')"
+                  >
+                    {{ t("invoicing.bitcoin_document_badge") }}
+                  </span>
                   <span
                     v-if="efakturaStatuses[d.id]"
                     class="ml-1 inline-flex h-4 w-4 items-center justify-center rounded border text-[10px] font-bold align-middle"

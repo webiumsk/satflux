@@ -3,7 +3,7 @@ title: Contacts
 category: invoicing
 order: 3
 meta_description: Manage the customers and suppliers you invoice.
-updated: 2026-11-09
+updated: 2026-12-14
 ---
 
 # Contacts
@@ -18,6 +18,7 @@ Open **Contacts** in your company and choose **New contact**. Fill in the detail
 - Tax identifiers (registration number, tax ID, VAT number)
 - Email (used when you send a document by email)
 - Default payment terms and bank details, if relevant
+- **Pays in Bitcoin** (tab **Default values**) - new invoices for this contact start as [Bitcoin invoices](/documentation/bitcoin-invoices)
 
 ## Import contacts
 

@@ -86,6 +86,14 @@ export function buildNumberGapReport(
     companyId: string,
 ): NumberSeriesGapReport[] {
     const digitsByType = counterDigitsByType(series, companyId);
+    // A document numbered in an explicit series (a Bitcoin series) is parsed
+    // with that series' own counter width, not the default series' one.
+    const digitsBySeriesId = new Map<string, number>();
+    for (const row of series) {
+        if (row.companyId !== companyId) continue;
+        const digits = counterDigitsInFormat(row.format);
+        if (digits > 0) digitsBySeriesId.set(row.id, digits);
+    }
 
     type Group = {
         documentType: string;
@@ -97,7 +105,9 @@ export function buildNumberGapReport(
     for (const doc of documents) {
         if (doc.companyId !== companyId) continue;
         if (doc.status === "draft" || !doc.number) continue;
-        const digits = digitsByType.get(doc.documentType) ?? FALLBACK_COUNTER_DIGITS;
+        const digits = (doc.numberSeriesId ? digitsBySeriesId.get(doc.numberSeriesId) : undefined)
+            ?? digitsByType.get(doc.documentType)
+            ?? FALLBACK_COUNTER_DIGITS;
         const parsed = parseCounter(doc.number, digits);
         if (!parsed) continue;
 

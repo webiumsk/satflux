@@ -47,7 +47,11 @@ class CompanyDocumentSequenceController extends Controller
 
     public function index(Company $company): JsonResponse
     {
+        // Sequences of client series (Bitcoin series of a local-first
+        // company) are managed by the number allocator from the client's
+        // local database - they are not offered for editing here.
         $rows = $company->documentSequences()
+            ->whereNull('client_series_ref')
             ->orderBy('document_type')
             ->orderByDesc('is_default')
             ->orderBy('name')
@@ -92,6 +96,16 @@ class CompanyDocumentSequenceController extends Controller
 
         $validated = $request->validated();
         $this->formatter->validateFormat($validated['format']);
+
+        // The sequence of a client series (a Bitcoin series) counts for
+        // that series only: as the default it would also number ordinary
+        // documents, and under another type its reservations would be lost.
+        if ($sequence->client_series_ref !== null
+            && ($request->boolean('is_default', false) || $validated['document_type'] !== $sequence->document_type)) {
+            throw ValidationException::withMessages([
+                'series' => ['This number series belongs to a client series and cannot become the default or change its document type.'],
+            ]);
+        }
 
         if ($request->boolean('is_default', $sequence->is_default)) {
             $this->clearDefaultForType($company, $validated['document_type'], $sequence->id);
@@ -142,10 +156,13 @@ class CompanyDocumentSequenceController extends Controller
         }
 
         if ($sequence->is_default) {
+            // A client series sequence never becomes the default one - the
+            // default path would then draw from a Bitcoin series counter.
             $others = CompanyDocumentSequence::query()
                 ->where('company_id', $company->id)
                 ->where('document_type', $sequence->document_type)
                 ->where('id', '!=', $sequence->id)
+                ->whereNull('client_series_ref')
                 ->count();
 
             if ($others === 0) {
@@ -158,6 +175,7 @@ class CompanyDocumentSequenceController extends Controller
                 ->where('company_id', $company->id)
                 ->where('document_type', $sequence->document_type)
                 ->where('id', '!=', $sequence->id)
+                ->whereNull('client_series_ref')
                 ->orderBy('id')
                 ->limit(1)
                 ->update(['is_default' => true]);

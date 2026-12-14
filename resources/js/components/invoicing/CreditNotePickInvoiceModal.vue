@@ -151,6 +151,7 @@ import { isInvoicingLocalFirst } from "../../evolu/flags";
 import { useLocalInvoiceDocumentSupport } from "../../composables/useLocalInvoiceDocument";
 import { useCompanyVatPolicy } from "../../composables/useCompanyVatPolicy";
 import { createLocalCreditNoteFromInvoice } from "../../evolu/documentCrud";
+import type { EvoluNumberSeriesRow } from "../../evolu/numberSeriesMap";
 import type { DocumentId } from "../../evolu/schema";
 import type {
   EvoluDocumentRow,
@@ -330,6 +331,7 @@ async function createLocalCreditNote(invoiceId: string) {
     invoiceRow?.number
       ? `${t("invoicing.linked_credited_invoice", { number: invoiceRow.number })}.`
       : undefined,
+    toAppRows<EvoluNumberSeriesRow>(localDoc.seriesRows.value),
   );
   if (!result.ok) {
     const key = (typeof result.error === "string" ? creditNoteErrors[result.error] : undefined) ?? "common.error";

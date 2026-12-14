@@ -12,6 +12,8 @@ export type EvoluNumberSeriesRow = {
     isDefault: 0 | 1 | null;
     periodKey: string | null;
     lastNumber: string | null;
+    /** Optional - rows written before the column existed carry no value. */
+    purpose?: string | null;
 };
 
 function sqliteBoolToBoolean(value: 0 | 1 | null | undefined): boolean {
@@ -27,6 +29,7 @@ export function evoluNumberSeriesToApi(row: EvoluNumberSeriesRow): NumberSeriesR
         format: row.format,
         reset_period: row.resetPeriod,
         is_default: sqliteBoolToBoolean(row.isDefault),
+        purpose: row.purpose === "bitcoin" ? "bitcoin" : null,
         period_key: row.periodKey,
         // The counter of the CURRENT period - a stored counter of last year
         // is not what the next number continues from (and saving the form

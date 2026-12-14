@@ -3,7 +3,7 @@ title: Slowakische E-Rechnungen - ePostman-Anbindung
 category: invoicing
 order: 6
 meta_description: Verbinden Sie das ePostman-Konto Ihres Unternehmens, empfangen Sie E-Rechnungen und importieren Sie Originale als Ausgaben in Satflux.
-updated: 2026-11-15
+updated: 2026-12-14
 ---
 
 # Slowakische E-Rechnungen - ePostman-Anbindung
@@ -66,6 +66,8 @@ Für diesen Inlandsversand müssen beide Parteien in der Slowakei ansässig sein
 Diese erste Versandversion lehnt Dokumente mit Positions- oder Rechnungsrabatten, Präzisionsverlust bei Preisen oder vom ausgestellten Dokument abweichenden Beträgen ab. Für solche Dokumente muss zuerst der Export erweitert werden. Teilzahlungen werden im XML-Restbetrag berücksichtigt.
 
 Öffnen Sie für ein berechtigtes slowakisches Unternehmen mit voller Umsatzsteuerregistrierung eine ausgestellte inländische B2B-Rechnung oder Gutschrift und wählen Sie **E-Rechnung senden**. Speichern Sie zuerst die richtige Unternehmensverbindung. Aussteller und Zugangsdaten müssen zum selben Unternehmen gehören. Automatischer Versand über ePostman bleibt deaktiviert.
+
+Belege eines Bitcoin-Nummernkreises werden nicht zum Versand angeboten - ihre Detailansicht zeigt statt **E-Rechnung senden** einen Hinweis. Siehe [Bitcoin-Rechnungen](/documentation/bitcoin-invoices).
 
 Eine erfolgreiche Übermittlung bedeutet **zur Verarbeitung angenommen**. Zustellung und Steuermeldung werden bei eingerichtetem Enterprise-API-Schlüssel getrennt angezeigt. Der Link zum ePostman-Portal bleibt für die passende Produktiv- oder Testumgebung verfügbar.
 
