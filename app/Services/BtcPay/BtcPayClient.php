@@ -187,6 +187,30 @@ class BtcPayClient
         }
     }
 
+    /** Read or replace a JSON document while preserving the distinction between arrays and objects. */
+    public function jsonDocument(string $endpoint, ?array $replacement = null): \stdClass
+    {
+        $method = $replacement === null ? 'GET' : 'PUT';
+        $options = $replacement === null ? [] : ['json' => $replacement];
+
+        return $this->executeWithRetry(
+            $method,
+            $endpoint,
+            $options,
+            fn () => $this->performRequest($method, $endpoint, $options),
+            function (Response $response) use ($method, $endpoint): \stdClass {
+                $document = $response->object();
+                if (! $document instanceof \stdClass) {
+                    throw new BtcPayException('BTCPay returned an invalid JSON document.');
+                }
+                $this->logRequest($method, $endpoint, [], $response, null);
+
+                return $document;
+            },
+            $replacement === null ? $this->maxRetries : 0
+        );
+    }
+
     /**
      * Make a PATCH request to BTCPay API.
      */
@@ -272,6 +296,10 @@ class BtcPayClient
                     && (! is_array($data) || ! array_is_list($data) || ! str_starts_with(ltrim($response->body()), '['))) {
                     throw new BtcPayException('BTCPay returned an invalid JSON list.', $response->status());
                 }
+
+                if ($data !== null && ! is_array($data)) {
+                    throw new BtcPayException('BTCPay returned an invalid JSON response.', $response->status());
+                }
                 $this->logRequest($method, $endpoint, $options, $response, $data);
 
                 return $data ?? [];
@@ -290,12 +318,13 @@ class BtcPayClient
      * @param  \Closure(Response): T  $onSuccess
      * @return T
      */
-    protected function executeWithRetry(string $method, string $endpoint, array $logOptions, \Closure $send, \Closure $onSuccess): mixed
+    protected function executeWithRetry(string $method, string $endpoint, array $logOptions, \Closure $send, \Closure $onSuccess, ?int $maxRetries = null): mixed
     {
+        $maxRetries ??= $this->maxRetries;
         $attempt = 0;
         $backoff = $this->initialBackoff;
 
-        while ($attempt <= $this->maxRetries) {
+        while ($attempt <= $maxRetries) {
             try {
                 $response = $send();
 
@@ -308,7 +337,7 @@ class BtcPayClient
                     $retryAfter = (int) ($response->header('Retry-After') ?? $backoff);
                     $this->logRequest($method, $endpoint, $logOptions, $response, null, "Rate limit exceeded, retry after {$retryAfter}s");
 
-                    if ($attempt < $this->maxRetries) {
+                    if ($attempt < $maxRetries) {
                         sleep($backoff);
                         $backoff = $this->exponentialBackoff($backoff);
                         $attempt++;
@@ -334,7 +363,7 @@ class BtcPayClient
                 $safeMessage = $safetyRequest ? 'Private Cashu request failed.' : self::redactEndpoint($e->getMessage());
                 $this->logRequest($method, $endpoint, $logOptions, null, null, "Exception: {$safeMessage}");
 
-                if ($attempt < $this->maxRetries) {
+                if ($attempt < $maxRetries) {
                     sleep($backoff);
                     $backoff = $this->exponentialBackoff($backoff);
                     $attempt++;
@@ -343,13 +372,13 @@ class BtcPayClient
                 }
 
                 if ($safetyRequest) {
-                    throw new BtcPayException("Private Cashu request failed after {$this->maxRetries} retries.");
+                    throw new BtcPayException("Private Cashu request failed after {$maxRetries} retries.");
                 }
-                throw new BtcPayException("Request failed after {$this->maxRetries} retries: ".get_class($e).": {$safeMessage}");
+                throw new BtcPayException("Request failed after {$maxRetries} retries: ".get_class($e).": {$safeMessage}");
             }
         }
 
-        throw new BtcPayException("Request failed after {$this->maxRetries} retries");
+        throw new BtcPayException("Request failed after {$maxRetries} retries");
     }
 
     /**
