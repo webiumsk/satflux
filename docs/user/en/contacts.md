@@ -18,7 +18,7 @@ Open **Contacts** in your company and choose **New contact**. Fill in the detail
 - Tax identifiers (registration number, tax ID, VAT number)
 - Email (used when you send a document by email)
 - Default payment terms and bank details, if relevant
-- **Pays in Bitcoin** (tab **Default values**) - new invoices for this contact start as [Bitcoin invoices](/documentation/bitcoin-invoices)
+- **Pays in Bitcoin** (tab **Default values**) - once [Bitcoin invoices](/documentation/bitcoin-invoices) are enabled for the company, new invoices for this contact start as Bitcoin invoices
 
 ## Import contacts
 

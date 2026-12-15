@@ -2235,7 +2235,8 @@
     "issue_error_bitcoin_series_requires_store": "A Bitcoin invoice needs the store linked to this company. Link a store in the company settings first.",
     "issue_error_bitcoin_series_requires_btc_payment": "A Bitcoin invoice must have the Bitcoin payment switched on, so that it carries the payment QR code.",
     "issue_error_bitcoin_series_payment_locked": "The Bitcoin payment of an issued Bitcoin invoice cannot be changed.",
-    "history_business_document_efaktura_skipped": "Not sent through e-invoicing - Bitcoin number series"
+    "history_business_document_efaktura_skipped": "Not sent through e-invoicing - Bitcoin number series",
+    "efaktura_panel_excluded_unavailable": "The number series of this document is not available on this device yet, so sending through e-invoicing is paused. Wait for the sync to finish and open the document again."
   },
   "common": {
     "danger_type_word_label": "Type {word} to confirm",

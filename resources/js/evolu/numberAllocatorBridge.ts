@@ -60,6 +60,11 @@ export type AllocatorSeries = {
     ref: string;
     format: string;
     resetPeriod: string;
+    /**
+     * "bitcoin" for a Bitcoin series. The server keeps it with the counter
+     * and refuses an e-faktura send of a document numbered there.
+     */
+    purpose?: string | null;
 };
 
 export type AllocatorReserveResult =
@@ -193,6 +198,7 @@ export async function reserveIssueNumber(
             body.series_ref = series.ref;
             body.series_format = series.format;
             body.series_reset_period = series.resetPeriod;
+            if (series.purpose) body.series_purpose = series.purpose;
         }
         const data = await invoicingApi.numberAllocator.reserve<{
             number?: string;

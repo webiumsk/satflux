@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * @property array<string, int>|null $period_floors Counter floor per numbering period (see DocumentSequenceService::syncPeriod).
  * @property string|null $client_series_ref Id of the local-first series this sequence counts for; null for the default sequence.
+ * @property string|null $client_series_purpose Purpose of that series ("bitcoin"), null for an ordinary one.
  */
 class CompanyDocumentSequence extends Model
 {
@@ -19,6 +20,7 @@ class CompanyDocumentSequence extends Model
         'reset_period',
         'is_default',
         'client_series_ref',
+        'client_series_purpose',
         'period_key',
         'last_number',
         'period_floors',

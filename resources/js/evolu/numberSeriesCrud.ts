@@ -87,7 +87,10 @@ export type NumberSeriesGuardError =
 export type NumberSeriesGuardContext = {
     /** The company has a linked BTCPay store (required for a Bitcoin series). */
     hasLinkedStore?: boolean;
-    /** Local documents - a series with numbered documents keeps its purpose. */
+    /**
+     * Local documents - a series with numbered documents keeps its purpose.
+     * Required to switch a series between Bitcoin and ordinary at all.
+     */
     documents?: readonly EvoluDocumentRow[];
 };
 
@@ -131,10 +134,18 @@ function purposeGuardError(
         (row) => row.companyId === companyId && row.documentType === documentType && row.id !== existing?.id,
     );
 
-    if (existing && context.documents && isSeriesReferencedByDocuments(existing.id, context.documents)) {
+    if (existing) {
         // Issued documents derive "paid in Bitcoin, not sent to e-faktura"
         // from their series - it must not change under them.
-        if (wantsBitcoin !== isBitcoinSeries(existing) || documentType !== existing.documentType) {
+        const purposeChanges = wantsBitcoin !== isBitcoinSeries(existing);
+        const typeChanges = documentType !== existing.documentType;
+        if (context.documents) {
+            if ((purposeChanges || typeChanges) && isSeriesReferencedByDocuments(existing.id, context.documents)) {
+                return "purpose_locked";
+            }
+        } else if (purposeChanges || (typeChanges && isBitcoinSeries(existing))) {
+            // Without the documents it cannot be shown that the series is
+            // unused - the Bitcoin status of a series then stays as it is.
             return "purpose_locked";
         }
     }

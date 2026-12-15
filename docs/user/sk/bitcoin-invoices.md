@@ -14,6 +14,8 @@ Keď viete, že odberateľ zaplatí Bitcoinom, môžete faktúru vystaviť ako *
 - vždy má **QR kód na platbu Bitcoinom** cez váš obchod,
 - **neodosiela sa cez eFaktúru (Peppol)** - doručíte ju e-mailom alebo poštou.
 
+Bitcoin faktúry sú súčasťou local-first fakturácie, teda režimu opísaného v článku [Začnite s fakturáciou](/documentation/getting-started-with-invoicing).
+
 > Či faktúra môže zostať mimo eFaktúry, závisí od vašich daňových povinností, nie iba od spôsobu platby. Satflux to za vás nerozhoduje. Overte si u svojho účtovníka, ktoré faktúry môžete takto vystavovať.
 
 ## Čo potrebujete
@@ -34,7 +36,7 @@ Rad môžete premenovať, zmeniť mu formát alebo zadať posledné použité č
 - Formát musí vytvárať čísla, ktoré sa nedajú zameniť s iným radom toho istého typu dokladu. Formát, ktorý by to umožnil, Satflux odmietne.
 - Bitcoin rad nikdy nie je predvolený a každý typ dokladu má najviac jeden.
 
-**Prečo `XBT` a nie `BTC`?** Vo formáte čísla znamená písmeno `C` číslicu poradového čísla, preto sa `BTC` nedá použiť ako pevný text. `XBT` je medzinárodný kód meny Bitcoin.
+**Prečo `XBT` a nie `BTC`?** Vo formáte čísla znamená písmeno `C` číslicu poradového čísla, preto sa `BTC` nedá použiť ako pevný text. `XBT` je bežne používaný kód meny Bitcoin.
 
 Rad môžete vytvoriť aj ručne: pridajte rad pre faktúry alebo dobropisy a zaškrtnite **Rad pre faktúry platené Bitcoinom**.
 
@@ -52,7 +54,7 @@ Vystavenie funguje ako zvyčajne. Číslo sa rezervuje na serveri z vlastného p
 
 ### Odberatelia, ktorí vždy platia Bitcoinom
 
-Otvorte kontakt, záložku **Predvolené hodnoty**, a zaškrtnite **Platí Bitcoinom**. Každá nová faktúra pre tento kontakt sa potom začne ako Bitcoin faktúra. Na konkrétnej faktúre to stále môžete odškrtnúť, a keď prepínač zmeníte sami, výber iného odberateľa ho už neprepne.
+Otvorte kontakt, záložku **Predvolené hodnoty**, a zaškrtnite **Platí Bitcoinom**. Keď sú Bitcoin faktúry zapnuté a obchod je pripojený, každá nová faktúra pre tento kontakt sa začne ako Bitcoin faktúra. Na konkrétnej faktúre to stále môžete odškrtnúť, a keď prepínač zmeníte sami, výber iného odberateľa ho už neprepne.
 
 ## Po vystavení
 
@@ -61,7 +63,7 @@ Otvorte kontakt, záložku **Predvolené hodnoty**, a zaškrtnite **Platí Bitco
 - Faktúru doručte cez **Odoslať emailom**, alebo si stiahnite PDF a pošlite ho poštou.
 - Číselný rad a platbu Bitcoinom na vystavenej Bitcoin faktúre už nemožno zmeniť.
 
-**Dobropis** vytvorený z Bitcoin faktúry sa čísluje v Bitcoin rade dobropisov a cez eFaktúru sa tiež neodosiela.
+**Dobropis** vytvorený z Bitcoin faktúry sa čísluje v Bitcoin rade dobropisov. Ak ste tento rad odstránili, dobropis použije predvolený rad dobropisov. V oboch prípadoch sa cez eFaktúru neodosiela.
 
 ## Dobré vedieť
 

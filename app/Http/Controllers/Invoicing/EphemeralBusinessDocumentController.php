@@ -31,6 +31,7 @@ use App\Services\Invoicing\BusinessDocumentUblService;
 use App\Services\Invoicing\CanonicalInvoiceBuilder;
 use App\Services\Invoicing\CompanyEmailSettingsService;
 use App\Services\Invoicing\CompanyPdfFilenameBuilder;
+use App\Services\Invoicing\DocumentSequenceService;
 use App\Services\Invoicing\Efaktura\EfakturaConnectionTester;
 use App\Services\Invoicing\Efaktura\EphemeralEfakturaSubmissionService;
 use App\Services\Invoicing\EphemeralBtcpayCheckoutService;
@@ -67,6 +68,7 @@ class EphemeralBusinessDocumentController extends Controller
         protected EphemeralEfakturaSubmissionService $efakturaService,
         protected CompanyEmailSettingsService $emailSettingsService,
         protected CanonicalInvoiceBuilder $canonicalBuilder,
+        protected DocumentSequenceService $sequenceService,
     ) {}
 
     public function pdf(EphemeralBusinessDocumentPdfRenderRequest $request, Company $company): Response
@@ -887,17 +889,20 @@ class EphemeralBusinessDocumentController extends Controller
         $user = $request->user();
         abort_unless($user instanceof User, 401);
 
+        $evoluDocumentId = (string) $request->validated('evolu_document_id');
+
         // A document of a Bitcoin number series stays out of e-faktura. The
-        // client does not offer the send for it; this refuses a stale tab or
-        // an older client build that still does.
-        if ($request->boolean('document.efaktura_excluded')) {
+        // client does not offer the send for it and marks the document; the
+        // number reservation is the server's own record of the series and
+        // also stops a stale tab or an older client build that sends no mark.
+        if ($request->boolean('document.efaktura_excluded')
+            || $this->sequenceService->isIssuedInBitcoinClientSeries($evoluDocumentId, $user->id, $bridgeCompany)) {
             throw ValidationException::withMessages([
                 'document' => ['This document belongs to a Bitcoin number series and is not sent to e-faktura.'],
             ]);
         }
 
         $document = $this->documentForPdf($snapshotCompany, $request->validated(), 'lines');
-        $evoluDocumentId = (string) $request->validated('evolu_document_id');
 
         $this->efakturaService->assertEphemeralDocumentEligible($document, $bridgeCompany);
 

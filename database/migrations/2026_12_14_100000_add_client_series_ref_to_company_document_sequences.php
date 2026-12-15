@@ -19,6 +19,9 @@ return new class extends Migration
     {
         Schema::table('company_document_sequences', function (Blueprint $table) {
             $table->string('client_series_ref', 64)->nullable()->after('is_default');
+            // What the client series is for ("bitcoin"). The server reads it
+            // to refuse an e-faktura send of a document numbered in it.
+            $table->string('client_series_purpose', 32)->nullable()->after('client_series_ref');
             // One sequence per client series. Null references (default and
             // legacy sequences) are distinct in a unique index and unaffected.
             $table->unique(
@@ -32,7 +35,7 @@ return new class extends Migration
     {
         Schema::table('company_document_sequences', function (Blueprint $table) {
             $table->dropUnique('company_document_sequences_client_ref_unique');
-            $table->dropColumn('client_series_ref');
+            $table->dropColumn(['client_series_ref', 'client_series_purpose']);
         });
     }
 };

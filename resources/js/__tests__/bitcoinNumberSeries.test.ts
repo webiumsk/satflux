@@ -221,6 +221,33 @@ describe("Bitcoin series rules", () => {
         }));
     });
 
+    it("does not switch the purpose when it cannot see the documents", () => {
+        const evolu = fakeEvolu();
+        const series = bitcoinSeries();
+        const plain = makeSeries();
+
+        // No documents in the context: unused cannot be shown, so no switch.
+        expect(updateNumberSeries(
+            evolu as never, series.id as NumberSeriesId, companyId, [plain, series],
+            form({ purpose: null }), series, { hasLinkedStore: true },
+        )).toEqual({ ok: false, error: "purpose_locked" });
+        expect(updateNumberSeries(
+            evolu as never, plain.id as NumberSeriesId, companyId, [plain],
+            form({ name: "Invoices", format: "XBTYYYYNNNN", is_default: false }), plain, { hasLinkedStore: true },
+        )).toEqual({ ok: false, error: "purpose_locked" });
+        expect(updateNumberSeries(
+            evolu as never, series.id as NumberSeriesId, companyId, [plain, series],
+            form({ document_type: "credit_note" }), series, { hasLinkedStore: true },
+        )).toEqual({ ok: false, error: "purpose_locked" });
+        expect(evolu.update).not.toHaveBeenCalled();
+
+        // With the documents, an unused series may be switched.
+        expect(updateNumberSeries(
+            evolu as never, series.id as NumberSeriesId, companyId, [plain, series],
+            form({ purpose: null }), series, { hasLinkedStore: true, documents: [] },
+        ).ok).toBe(true);
+    });
+
     it("does not touch the purpose when the form does not carry it", () => {
         const evolu = fakeEvolu();
         const series = bitcoinSeries();

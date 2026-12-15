@@ -42,6 +42,20 @@ Whether a supply may stay out of e-invoicing is the merchant's tax question; the
 interface says so where the series is enabled and the skip is written to the
 document history.
 
+Review round, 2026-12-15. Where the review left a choice, the stricter reading is
+taken. The server no longer relies on the client's mark alone: the allocator
+records the purpose of a client series, and an e-invoice send is refused when
+the document's own number reservation lies in a Bitcoin series, which also
+stops a stale tab or an older build. A document whose series is not on the
+device yet is kept out of e-invoicing until the series is known. A server
+document whose number already lies in a client series raises that counter, so a
+number is never issued twice. A series is switched between Bitcoin and ordinary
+only when the documents are at hand to show it is unused. A switch the user
+turned off by hand stays off for a contact that pays in Bitcoin. Not changed:
+the bound of eight client series per document type is a lifetime bound, and a
+draft whose interrupted reservation belongs to a series removed by a company
+merge is reissued from a copy.
+
 ## Payment QR codes on expense text PDFs - 2026-12-10
 
 The owner asks to continue with payment QR codes after PR #472. The spike shows

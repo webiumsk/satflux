@@ -44,6 +44,20 @@ describe("resolveDocumentSeriesProfile", () => {
 
         expect(profile.seriesMissing).toBe(true);
         expect(profile.bitcoin).toBe(false);
+        // It may have been a Bitcoin series: kept out of e-faktura until known.
+        expect(profile).toMatchObject({ efakturaExcluded: true, efakturaExcludedBy: "series_unavailable" });
+    });
+
+    it("keeps a credit note out while the series of its invoice is not available", () => {
+        const invoice = { id: "inv-1", companyId, documentType: "invoice", numberSeriesId: "s-not-synced" };
+        const creditNote = { id: "cn-1", companyId, documentType: "credit_note", sourceDocumentId: "inv-1" };
+
+        expect(resolveDocumentSeriesProfile(creditNote, allSeries, [invoice, creditNote])).toMatchObject({
+            seriesMissing: false,
+            bitcoin: false,
+            efakturaExcluded: true,
+            efakturaExcludedBy: "series_unavailable",
+        });
     });
 
     it("ignores a series of another company or another document type", () => {

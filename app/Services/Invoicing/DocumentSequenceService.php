@@ -18,8 +18,16 @@ use Illuminate\Validation\ValidationException;
 
 class DocumentSequenceService
 {
-    /** Client series (non-default sequences) a company may have per document type. */
+    /**
+     * Client series (non-default sequences) a company may ever have per
+     * document type. A lifetime bound: a sequence with reservations is the
+     * audit trail of its numbers and is kept when the client deletes the
+     * series, so it keeps counting here.
+     */
     public const MAX_CLIENT_SERIES_PER_TYPE = 8;
+
+    /** Purpose of a client series whose documents stay out of e-faktura. */
+    public const CLIENT_SERIES_PURPOSE_BITCOIN = 'bitcoin';
 
     /** Format of a client-series sequence whose own format the server cannot store. */
     protected const CLIENT_SERIES_FALLBACK_FORMAT = 'XNNNNNNNN';
@@ -109,11 +117,12 @@ class DocumentSequenceService
         ?string $clientSeriesRef = null,
         ?string $clientSeriesFormat = null,
         ?string $clientSeriesResetPeriod = null,
+        ?string $clientSeriesPurpose = null,
     ): DocumentNumberReservation {
         $date = $this->resolvePeriodDate($periodDate);
 
         try {
-            return DB::transaction(function () use ($company, $documentType, $issueRequestId, $localHighCounter, $reservedByUserId, $date, $clientSeriesRef, $clientSeriesFormat, $clientSeriesResetPeriod) {
+            return DB::transaction(function () use ($company, $documentType, $issueRequestId, $localHighCounter, $reservedByUserId, $date, $clientSeriesRef, $clientSeriesFormat, $clientSeriesResetPeriod, $clientSeriesPurpose) {
                 $existing = DocumentNumberReservation::query()
                     ->where('company_id', $company->id)
                     ->where('document_type', $documentType)
@@ -125,7 +134,7 @@ class DocumentSequenceService
                 }
 
                 $series = $clientSeriesRef !== null && $clientSeriesRef !== ''
-                    ? $this->resolveClientSeriesForIssue($company, $documentType, $clientSeriesRef, $clientSeriesFormat, $clientSeriesResetPeriod)
+                    ? $this->resolveClientSeriesForIssue($company, $documentType, $clientSeriesRef, $clientSeriesFormat, $clientSeriesResetPeriod, $clientSeriesPurpose)
                     : $this->resolveSeriesForIssue($company, $documentType);
                 $series = CompanyDocumentSequence::query()
                     ->where('id', $series->id)
@@ -514,12 +523,7 @@ class DocumentSequenceService
         $stored = (int) $series->last_number;
         $floor = $lowerTo !== null ? min($stored, max(0, $lowerTo)) : $stored;
 
-        // A client series exists only in the client's local database: no
-        // server document is ever numbered in it, and its stored format may
-        // be a placeholder - server documents must not move its counter.
-        $counter = $series->client_series_ref !== null
-            ? 0
-            : $this->highestUsedCounterInPeriod($series, $date);
+        $counter = $this->highestUsedCounterInPeriod($series, $date);
         if ($localHighCounter !== null && $localHighCounter > $counter) {
             $counter = $localHighCounter;
         }
@@ -837,8 +841,11 @@ class DocumentSequenceService
         string $clientSeriesRef,
         ?string $clientSeriesFormat,
         ?string $clientSeriesResetPeriod,
+        ?string $clientSeriesPurpose = null,
     ): CompanyDocumentSequence {
         Company::query()->whereKey($company->getKey())->lockForUpdate()->first();
+
+        $purpose = $clientSeriesPurpose === self::CLIENT_SERIES_PURPOSE_BITCOIN ? $clientSeriesPurpose : null;
 
         $resetPeriod = in_array($clientSeriesResetPeriod, ['yearly', 'monthly', 'never'], true)
             ? $clientSeriesResetPeriod
@@ -859,6 +866,13 @@ class DocumentSequenceService
             }
             if ($format !== null && $series->format !== $format) {
                 $series->format = $format;
+                $dirty = true;
+            }
+            // Only ever raised: the client locks the purpose of a series
+            // with documents, so a request without it (an older client) must
+            // not make its documents sendable to e-faktura.
+            if ($purpose !== null && $series->client_series_purpose !== $purpose) {
+                $series->client_series_purpose = $purpose;
                 $dirty = true;
             }
             if ($dirty) {
@@ -889,9 +903,37 @@ class DocumentSequenceService
             'reset_period' => $resetPeriod,
             'is_default' => false,
             'client_series_ref' => $clientSeriesRef,
+            'client_series_purpose' => $purpose,
             'period_key' => $this->currentPeriodKey($resetPeriod),
             'last_number' => 0,
         ]);
+    }
+
+    /**
+     * True when the number of this local-first document was reserved in a
+     * Bitcoin client series - by this user, or on the given company. The
+     * reservation is the server's own record of the series, independent of
+     * what the sending client says about the document.
+     */
+    public function isIssuedInBitcoinClientSeries(string $issueRequestId, ?int $userId, ?Company $company = null): bool
+    {
+        if ($issueRequestId === '' || ($userId === null && $company === null)) {
+            return false;
+        }
+
+        return DocumentNumberReservation::query()
+            ->where('issue_request_id', $issueRequestId)
+            ->where('status', '!=', DocumentNumberReservation::STATUS_VOIDED)
+            ->where(function ($query) use ($userId, $company) {
+                if ($userId !== null) {
+                    $query->orWhere('reserved_by_user_id', $userId);
+                }
+                if ($company !== null) {
+                    $query->orWhere('company_id', $company->id);
+                }
+            })
+            ->whereHas('sequence', fn ($query) => $query->where('client_series_purpose', self::CLIENT_SERIES_PURPOSE_BITCOIN))
+            ->exists();
     }
 
     /** The client's format when the sequence table can hold it, otherwise null. */

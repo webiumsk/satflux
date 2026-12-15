@@ -17,7 +17,7 @@ import {
     syncLocalSeriesCounterFromIssuedNumber,
     syncNumberSeriesCounterFromDocuments,
 } from "./numberSeriesCrud";
-import { bitcoinDocumentError, resolveDocumentSeriesProfile } from "./documentSeriesProfile";
+import { BITCOIN_SERIES_PURPOSE, bitcoinDocumentError, resolveDocumentSeriesProfile } from "./documentSeriesProfile";
 import { dateForPeriodKey, localIsoDate, rederiveNumberDerivedFields } from "./numberSeriesFormat";
 import i18n from "@/i18n";
 import {
@@ -637,7 +637,12 @@ export async function issueLocalDocumentAsync(
     // Only an explicit non-default series has its own counter on the server;
     // the default series keeps using the company's default sequence.
     const allocatorSeries = issueSeries && draft.numberSeriesId && issueSeries.isDefault === 0
-        ? { ref: issueSeries.id, format: issueSeries.format, resetPeriod: issueSeries.resetPeriod }
+        ? {
+            ref: issueSeries.id,
+            format: issueSeries.format,
+            resetPeriod: issueSeries.resetPeriod,
+            purpose: isBitcoinSeries(issueSeries) ? BITCOIN_SERIES_PURPOSE : null,
+        }
         : null;
     const draftRevision = JSON.stringify(draft);
     const contactRevision = JSON.stringify(snapshotContext.contact);
@@ -747,7 +752,7 @@ export async function issueLocalDocumentAsync(
             ISSUED_SNAPSHOT_FORMAT_VERSION,
         );
         markFinalInvoicePaidFromProforma(evolu, draft, documents);
-        if (seriesProfile.efakturaExcluded) {
+        if (seriesProfile.efakturaExcludedBy === "series" || seriesProfile.efakturaExcludedBy === "source_document") {
             // On record in the document history: this document was kept out
             // of e-faktura on purpose, and why.
             logDocumentEvent(evolu, documentId, "business_document.efaktura_skipped", {

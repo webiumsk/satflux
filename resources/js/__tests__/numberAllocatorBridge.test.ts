@@ -90,7 +90,7 @@ describe("reserveIssueNumber", () => {
             "doc-request-0101",
             2,
             new Date(2027, 0, 1, 0, 30),
-            { ref: "series-bitcoin-1", format: "XBTYYYYNNNN", resetPeriod: "yearly" },
+            { ref: "series-bitcoin-1", format: "XBTYYYYNNNN", resetPeriod: "yearly", purpose: "bitcoin" },
         );
 
         expect(result.ok).toBe(true);
@@ -106,6 +106,7 @@ describe("reserveIssueNumber", () => {
             series_ref: "series-bitcoin-1",
             series_format: "XBTYYYYNNNN",
             series_reset_period: "yearly",
+            series_purpose: "bitcoin",
         });
     });
 

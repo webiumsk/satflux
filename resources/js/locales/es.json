@@ -5297,7 +5297,8 @@
     "issue_error_bitcoin_series_requires_store": "Una factura Bitcoin necesita la tienda vinculada a esta empresa. Vincúlela primero en los ajustes de la empresa.",
     "issue_error_bitcoin_series_requires_btc_payment": "Una factura Bitcoin debe tener activado el pago en Bitcoin para llevar el código QR de pago.",
     "issue_error_bitcoin_series_payment_locked": "El pago en Bitcoin de una factura Bitcoin emitida no se puede cambiar.",
-    "history_business_document_efaktura_skipped": "No enviado por facturación electrónica - serie numérica Bitcoin"
+    "history_business_document_efaktura_skipped": "No enviado por facturación electrónica - serie numérica Bitcoin",
+    "efaktura_panel_excluded_unavailable": "La serie numérica de este documento aún no está disponible en este dispositivo, por lo que el envío por facturación electrónica está en pausa. Espere a que termine la sincronización y vuelva a abrir el documento."
   },
   "settings": {
     "title": "Ajustes de la tienda",

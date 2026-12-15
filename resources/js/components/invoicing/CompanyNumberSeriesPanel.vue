@@ -445,18 +445,20 @@ async function saveModalLocal() {
   saveError.value = '';
   modalError.value = '';
   const payload = { ...form, format: form.format.toUpperCase() };
+  // Fixed before the await: the modal could be reopened for another series.
+  const targetId = editingId.value;
   try {
     await evolu.loadQuery(allDocumentsQuery);
     const rows = localSeriesRows();
-    if (editingId.value) {
-      const existing = rows.find((row) => row.id === editingId.value);
+    if (targetId) {
+      const existing = rows.find((row) => row.id === targetId);
       if (!existing) {
         modalError.value = t('common.error_generic');
         return;
       }
       const result = updateNumberSeries(
         evolu,
-        editingId.value as NumberSeriesId,
+        targetId as NumberSeriesId,
         props.companyId as CompanyId,
         rows,
         payload,

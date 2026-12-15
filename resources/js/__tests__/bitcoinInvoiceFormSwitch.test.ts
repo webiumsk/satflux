@@ -175,4 +175,17 @@ describe('Bitcoin invoice switch on the invoice form', () => {
     expect((switchInput(form).element as HTMLInputElement).checked).toBe(true);
     expect((await savedPayload(form))?.number_series_id).toBe('series-bitcoin');
   });
+
+  it('stays off after the user switched it off, even for a contact that pays in Bitcoin', async () => {
+    const form = await openForm();
+    await pickContact(form, 'contact-bitcoin');
+    expect((switchInput(form).element as HTMLInputElement).checked).toBe(true);
+
+    await toggle(form, false);
+    await pickContact(form, 'contact-bank');
+    await pickContact(form, 'contact-bitcoin');
+
+    expect((switchInput(form).element as HTMLInputElement).checked).toBe(false);
+    expect((await savedPayload(form))?.number_series_id).toBeNull();
+  });
 });

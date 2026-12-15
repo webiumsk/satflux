@@ -639,6 +639,7 @@ export function useInvoiceDocument() {
     documentNumber.value = d.number || '';
     nextNumberPreview.value = '';
     bitcoinPrefill.value = null;
+    bitcoinManualChoice.value = false;
     paymentToken.value = d.payment_token ?? null;
     paidAt.value = d.paid_at;
     paidPaymentMethod.value = d.paid_payment_method ?? null;
@@ -792,6 +793,7 @@ export function useInvoiceDocument() {
       lines: [] as InvoiceLineForm[],
     });
     bitcoinPrefill.value = null;
+    bitcoinManualChoice.value = false;
     documentType.value = resolveDocumentTypeFromRoute();
   }
 
@@ -878,15 +880,19 @@ export function useInvoiceDocument() {
 
   /** Why the switch is on: null = the user's own choice. */
   const bitcoinPrefill = ref<'contact' | null>(null);
+  /** The user touched the switch on this draft - on or off, it stays theirs. */
+  const bitcoinManualChoice = ref(false);
 
   async function setBitcoinDocument(enabled: boolean, source: 'manual' | 'contact' = 'manual') {
     if (!local || isLocked.value || documentStatus.value !== 'draft') return;
     const series = bitcoinSeries.value;
     if (enabled && (!series || !bitcoinDocumentAvailable.value)) return;
 
+    const editor = captureDocumentSubmission();
     const previousPreview = nextNumberPreview.value;
     form.number_series_id = enabled && series ? String(series.id) : '';
     bitcoinPrefill.value = enabled && source === 'contact' ? 'contact' : null;
+    if (source === 'manual') bitcoinManualChoice.value = true;
 
     if (documentType.value === 'invoice') {
       if (enabled) {
@@ -903,6 +909,9 @@ export function useInvoiceDocument() {
 
     if (documentNumber.value) return;
     await loadNextNumberPreview();
+    // The editor moved on to another document while the preview loaded -
+    // its title and variable symbol are not this switch's to rewrite.
+    if (!editor.isCurrent()) return;
     // Title and variable symbol were rendered from the other series' preview.
     const preview = nextNumberPreview.value;
     if (previousPreview && preview && previousPreview !== preview) {
@@ -922,6 +931,7 @@ export function useInvoiceDocument() {
    */
   async function applyContactBitcoinPreference(contact: { prefers_bitcoin?: boolean } | null | undefined) {
     if (!local || isLocked.value || documentStatus.value !== 'draft') return;
+    if (bitcoinManualChoice.value) return;
     const prefers = contact?.prefers_bitcoin === true;
     if (prefers && !isBitcoinDocument.value && bitcoinDocumentAvailable.value && bitcoinSeries.value) {
       await setBitcoinDocument(true, 'contact');

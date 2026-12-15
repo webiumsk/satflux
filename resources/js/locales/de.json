@@ -2235,7 +2235,8 @@
     "issue_error_bitcoin_series_requires_store": "Eine Bitcoin-Rechnung braucht den mit dieser Firma verknüpften Store. Verknüpfen Sie ihn zuerst in den Firmeneinstellungen.",
     "issue_error_bitcoin_series_requires_btc_payment": "Bei einer Bitcoin-Rechnung muss die Bitcoin-Zahlung aktiviert sein, damit sie den Zahlungs-QR-Code trägt.",
     "issue_error_bitcoin_series_payment_locked": "Die Bitcoin-Zahlung einer ausgestellten Bitcoin-Rechnung kann nicht geändert werden.",
-    "history_business_document_efaktura_skipped": "Nicht per E-Rechnung versendet - Bitcoin-Nummernkreis"
+    "history_business_document_efaktura_skipped": "Nicht per E-Rechnung versendet - Bitcoin-Nummernkreis",
+    "efaktura_panel_excluded_unavailable": "Der Nummernkreis dieses Belegs ist auf diesem Gerät noch nicht verfügbar, daher ist der Versand per E-Rechnung angehalten. Warten Sie, bis die Synchronisierung abgeschlossen ist, und öffnen Sie den Beleg erneut."
   },
   "common": {
     "danger_type_word_label": "Geben Sie {word} zur Bestätigung ein",

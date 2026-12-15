@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Invoicing;
 
 use App\Http\Controllers\Controller;
 use App\Models\Company;
+use App\Models\CompanyDocumentSequence;
 use App\Models\DocumentNumberReservation;
 use App\Services\Invoicing\DocumentSequenceService;
 use Illuminate\Http\JsonResponse;
@@ -61,6 +62,7 @@ class CompanyNumberAllocatorController extends Controller
             'series_ref' => ['sometimes', 'nullable', 'string', 'min:8', 'max:64', 'regex:/^[A-Za-z0-9._-]+$/'],
             'series_format' => ['sometimes', 'nullable', 'string', 'max:64'],
             'series_reset_period' => ['sometimes', 'nullable', 'string', 'in:yearly,monthly,never'],
+            'series_purpose' => ['sometimes', 'nullable', 'string', 'in:bitcoin'],
         ]);
 
         $reservation = $this->sequenceService->reserveNumberForIssue(
@@ -73,6 +75,7 @@ class CompanyNumberAllocatorController extends Controller
             $validated['series_ref'] ?? null,
             $validated['series_format'] ?? null,
             $validated['series_reset_period'] ?? null,
+            $validated['series_purpose'] ?? null,
         );
 
         return response()->json(['data' => $this->reservationPayload($reservation)]);
@@ -156,6 +159,8 @@ class CompanyNumberAllocatorController extends Controller
      */
     protected function reservationPayload(DocumentNumberReservation $reservation): array
     {
+        $sequence = $reservation->sequence;
+
         return [
             'issue_request_id' => $reservation->issue_request_id,
             'document_type' => $reservation->document_type,
@@ -166,7 +171,7 @@ class CompanyNumberAllocatorController extends Controller
             // Which sequence the number came from (null = the default one).
             // A retried request returns its FIRST reservation, so the client
             // compares this with the series it is issuing in.
-            'series_ref' => $reservation->sequence?->client_series_ref,
+            'series_ref' => $sequence instanceof CompanyDocumentSequence ? $sequence->client_series_ref : null,
         ];
     }
 }

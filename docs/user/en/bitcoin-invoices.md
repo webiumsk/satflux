@@ -14,6 +14,8 @@ When you know a customer will pay in Bitcoin, you can issue the invoice as a **B
 - it always carries the **Bitcoin payment QR code** of your store,
 - it is **not sent through e-invoicing (Peppol)** - you deliver it by e-mail or post.
 
+Bitcoin invoices are part of local-first invoicing, the mode described in [Getting started with invoicing](/documentation/getting-started-with-invoicing).
+
 > Whether an invoice may stay out of e-invoicing depends on your tax obligations, not on the payment method alone. Satflux does not decide this for you. Check with your accountant which invoices you may issue this way.
 
 ## Before you start
@@ -34,7 +36,7 @@ You can rename a series, change its format or enter the last used number, the sa
 - The format must produce numbers that cannot be mistaken for another series of the same document type. Satflux refuses a format that would.
 - A Bitcoin series is never the default series, and each document type has at most one.
 
-**Why `XBT` and not `BTC`?** In a number format the letter `C` stands for a counter digit, so `BTC` cannot be used as fixed text. `XBT` is the international currency code of Bitcoin.
+**Why `XBT` and not `BTC`?** In a number format the letter `C` stands for a counter digit, so `BTC` cannot be used as fixed text. `XBT` is a currency code commonly used for Bitcoin.
 
 You can also create the series by hand: add a series for invoices or credit notes and tick **Series for invoices paid in Bitcoin**.
 
@@ -52,7 +54,7 @@ Issuing works as usual. The number is reserved on the server from the Bitcoin se
 
 ### Customers that always pay in Bitcoin
 
-Open the contact, tab **Default values**, and tick **Pays in Bitcoin**. Every new invoice for this contact then starts as a Bitcoin invoice. You can still untick it on a single invoice, and once you change the switch yourself, picking another customer no longer moves it.
+Open the contact, tab **Default values**, and tick **Pays in Bitcoin**. Once Bitcoin invoices are enabled and the store is linked, every new invoice for this contact starts as a Bitcoin invoice. You can still untick it on a single invoice, and once you change the switch yourself, picking another customer no longer moves it.
 
 ## After issuing
 
@@ -61,7 +63,7 @@ Open the contact, tab **Default values**, and tick **Pays in Bitcoin**. Every ne
 - Deliver the invoice with **Send by email**, or download the PDF and send it by post.
 - The number series and the Bitcoin payment of an issued Bitcoin invoice can no longer be changed.
 
-A **credit note** created from a Bitcoin invoice is numbered in the Bitcoin credit-note series and is not sent through e-invoicing either.
+A **credit note** created from a Bitcoin invoice is numbered in the Bitcoin credit-note series. If you removed that series, the credit note uses your default credit-note series. In both cases it is not sent through e-invoicing.
 
 ## Good to know
 

@@ -31,7 +31,12 @@ export type DocumentSeriesProfile<Row extends SeriesRow = EvoluNumberSeriesRow> 
     bitcoin: boolean;
     /** Kept out of e-faktura (Peppol). */
     efakturaExcluded: boolean;
-    efakturaExcludedBy: "series" | "source_document" | null;
+    /**
+     * "series_unavailable": the document (or the invoice a credit note
+     * corrects) names a series this device does not have - not synced yet.
+     * It may be a Bitcoin series, so the document is kept out until known.
+     */
+    efakturaExcludedBy: "series" | "source_document" | "series_unavailable" | null;
 };
 
 export function isBitcoinSeries(series: { purpose?: string | null } | null | undefined): boolean {
@@ -86,18 +91,31 @@ export function resolveDocumentSeriesProfile<Row extends SeriesRow>(
         return { series, seriesMissing, bitcoin, efakturaExcluded: true, efakturaExcludedBy: "series" };
     }
 
+    const unavailable: DocumentSeriesProfile<Row> = {
+        series,
+        seriesMissing,
+        bitcoin: false,
+        efakturaExcluded: true,
+        efakturaExcludedBy: "series_unavailable",
+    };
+    if (seriesMissing) return unavailable;
+
     if (doc.documentType === "credit_note" && doc.sourceDocumentId) {
         const source = allDocuments.find(
             (row) => row.id === doc.sourceDocumentId && row.companyId === doc.companyId,
         );
-        if (source && source.documentType === "invoice" && isBitcoinSeries(explicitSeries(source, allSeries))) {
-            return {
-                series,
-                seriesMissing,
-                bitcoin: false,
-                efakturaExcluded: true,
-                efakturaExcludedBy: "source_document",
-            };
+        if (source && source.documentType === "invoice") {
+            const sourceSeries = explicitSeries(source, allSeries);
+            if (isBitcoinSeries(sourceSeries)) {
+                return {
+                    series,
+                    seriesMissing,
+                    bitcoin: false,
+                    efakturaExcluded: true,
+                    efakturaExcludedBy: "source_document",
+                };
+            }
+            if (source.numberSeriesId && !sourceSeries) return unavailable;
         }
     }
 

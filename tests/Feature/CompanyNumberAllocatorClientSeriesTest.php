@@ -81,6 +81,7 @@ class CompanyNumberAllocatorClientSeriesTest extends TestCase
             'series_ref' => self::BITCOIN_SERIES,
             'series_format' => 'XBTYYYYNNNN',
             'series_reset_period' => 'yearly',
+            'series_purpose' => 'bitcoin',
             ...$extra,
         ];
     }
@@ -181,9 +182,9 @@ class CompanyNumberAllocatorClientSeriesTest extends TestCase
     }
 
     #[Test]
-    public function server_documents_do_not_move_a_client_series_counter(): void
+    public function a_server_document_with_a_number_of_the_series_is_never_duplicated(): void
     {
-        // A legacy server document whose number happens to match the format.
+        // A server-mode document whose number already lies in the series.
         BusinessDocument::create([
             'company_id' => $this->company->id,
             'user_id' => $this->user->id,
@@ -197,7 +198,44 @@ class CompanyNumberAllocatorClientSeriesTest extends TestCase
 
         $this->reserve($this->bitcoin('doc-after-legacy'))
             ->assertOk()
-            ->assertJsonPath('data.counter', 1);
+            ->assertJsonPath('data.counter', 78);
+
+        // An ordinary server invoice does not move the Bitcoin counter.
+        BusinessDocument::create([
+            'company_id' => $this->company->id,
+            'user_id' => $this->user->id,
+            'type' => 'invoice',
+            'status' => 'issued',
+            'number' => 'INV'.now()->year.'0500',
+            'title' => 'Ordinary',
+            'issue_date' => now()->toDateString(),
+            'currency' => 'EUR',
+        ]);
+        $this->reserve($this->bitcoin('doc-after-ordinary'))
+            ->assertOk()
+            ->assertJsonPath('data.counter', 79);
+    }
+
+    #[Test]
+    public function the_purpose_of_a_client_series_is_recorded_and_never_cleared(): void
+    {
+        $this->reserve($this->bitcoin('doc-purpose-1'))->assertOk();
+        $this->assertDatabaseHas('company_document_sequences', [
+            'company_id' => $this->company->id,
+            'client_series_ref' => self::BITCOIN_SERIES,
+            'client_series_purpose' => 'bitcoin',
+        ]);
+
+        // A request without the purpose (an older client) leaves it in place.
+        $this->reserve($this->bitcoin('doc-purpose-2', ['series_purpose' => null]))->assertOk();
+        $this->assertDatabaseHas('company_document_sequences', [
+            'client_series_ref' => self::BITCOIN_SERIES,
+            'client_series_purpose' => 'bitcoin',
+        ]);
+
+        $this->reserve($this->bitcoin('doc-purpose-bad', ['series_purpose' => 'cash']))
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['series_purpose']);
     }
 
     #[Test]

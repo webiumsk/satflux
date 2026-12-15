@@ -162,6 +162,7 @@ describe("issuing a Bitcoin invoice", () => {
             ref: "series-bitcoin",
             format: "XBTYYYYNNNN",
             resetPeriod: "yearly",
+            purpose: "bitcoin",
         });
         const issued = evolu.calls.find((c) => c.table === "document" && c.row.status === "issued");
         expect(issued?.row.number).toBe("XBT20270003");
@@ -257,6 +258,27 @@ describe("credit note of a Bitcoin invoice", () => {
         const inserted = evolu.calls.find((c) => c.table === "document" && c.row.documentType === "credit_note")?.row;
         expect(inserted?.numberSeriesId).toBe("series-bitcoin-cn");
         expect(inserted?.paymentBtcEnabled).toBe(0);
+    });
+
+    it("can be issued without a Bitcoin payment of its own", async () => {
+        const { issueLocalDocumentAsync } = await import("@/evolu/documentCrud");
+        const invoice = doc({ id: "inv-1", status: "issued", number: "XBT20270003" });
+        const creditNote = doc({
+            documentType: "credit_note",
+            numberSeriesId: "series-bitcoin-cn",
+            sourceDocumentId: "inv-1",
+            paymentBtcEnabled: 0,
+            storeId: null,
+        });
+        const evolu = fakeEvolu([creditNote, invoice]);
+        reserveMock.mockResolvedValue(reservation({ counter: 1, seriesRef: "series-bitcoin-cn" }));
+
+        const result = await issueLocalDocumentAsync(evolu as never, "doc-1" as DocumentId, company);
+
+        expect(result.ok).toBe(true);
+        expect(reserveMock.mock.calls[0][5]).toMatchObject({ ref: "series-bitcoin-cn", purpose: "bitcoin" });
+        const issued = evolu.calls.find((c) => c.table === "document" && c.row.status === "issued");
+        expect(issued?.row.number).toBe("XBTD20270001");
     });
 
     it("stays in the default series when there is no Bitcoin credit-note series", async () => {

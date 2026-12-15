@@ -2235,7 +2235,8 @@
     "issue_error_bitcoin_series_requires_store": "Bitcoin faktura potřebuje obchod připojený k této firmě. Nejprve jej připojte v nastavení firmy.",
     "issue_error_bitcoin_series_requires_btc_payment": "Bitcoin faktura musí mít zapnutou platbu Bitcoinem, aby měla platební QR kód.",
     "issue_error_bitcoin_series_payment_locked": "Platbu Bitcoinem na vystavené Bitcoin faktuře nelze změnit.",
-    "history_business_document_efaktura_skipped": "Neodesláno přes eFakturu - Bitcoin číselná řada"
+    "history_business_document_efaktura_skipped": "Neodesláno přes eFakturu - Bitcoin číselná řada",
+    "efaktura_panel_excluded_unavailable": "Číselná řada tohoto dokladu ještě není na tomto zařízení dostupná, proto je odeslání přes eFakturu pozastaveno. Počkejte na dokončení synchronizace a doklad otevřete znovu."
   },
   "common": {
     "danger_type_word_label": "Napište {word} pro potvrzení",

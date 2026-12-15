@@ -246,7 +246,9 @@
           <p class="text-xs text-gray-700">
             {{ seriesProfile.efakturaExcludedBy === 'source_document'
               ? t('invoicing.efaktura_panel_excluded_source')
-              : t('invoicing.efaktura_panel_excluded_series', { series: seriesProfile.series?.name ?? '' }) }}
+              : seriesProfile.efakturaExcludedBy === 'series_unavailable'
+                ? t('invoicing.efaktura_panel_excluded_unavailable')
+                : t('invoicing.efaktura_panel_excluded_series', { series: seriesProfile.series?.name ?? '' }) }}
           </p>
         </section>
         <InvoiceEfakturaPanel
