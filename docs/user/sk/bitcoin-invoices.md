@@ -24,7 +24,7 @@ Firma musí mať **pripojený obchod**, pretože faktúra musí byť zaplatiteľ
 
 ## Zapnutie Bitcoin faktúr
 
-Otvorte **Nastavenia aplikácie → Číslovanie**. V rámčeku **Faktúry platené Bitcoinom** zvoľte **Zapnúť Bitcoin faktúry**. Satflux vytvorí dva číselné rady:
+V hornom menu fakturácie otvorte **Nástroje → Aplikácia** a záložku **Číselníky**. V rámčeku **Faktúry platené Bitcoinom** zvoľte **Zapnúť Bitcoin faktúry**. Kým Bitcoin faktúry nie sú zapnuté, nová faktúra má pod odberateľom odkaz **Zapnúť Bitcoin faktúry**, ktorý vás na túto záložku zavedie (ak firma ešte nemá obchod, odkaz **Pripojiť obchod** vedie do profilu firmy). Satflux vytvorí dva číselné rady:
 
 | Rad | Formát | Prvé číslo v roku 2026 |
 | --- | --- | --- |

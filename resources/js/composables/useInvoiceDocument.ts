@@ -878,6 +878,17 @@ export function useInvoiceDocument() {
     return documentType.value === 'credit_note' || linkedStores.value.length > 0;
   });
 
+  /**
+   * What is still missing before the switch can be offered on an invoice.
+   * Shown as a link on the form, so the feature can be found from the place
+   * where it is needed and not only from the number series settings.
+   */
+  const bitcoinDocumentSetup = computed<'store' | 'series' | null>(() => {
+    if (!local || !company.value) return null;
+    if (documentType.value !== 'invoice' || bitcoinDocumentAvailable.value) return null;
+    return linkedStores.value.length === 0 ? 'store' : 'series';
+  });
+
   /** Why the switch is on: null = the user's own choice. */
   const bitcoinPrefill = ref<'contact' | null>(null);
   /** The user touched the switch on this draft - on or off, it stays theirs. */
@@ -1652,6 +1663,7 @@ export function useInvoiceDocument() {
     isBitcoinDocument,
     bitcoinSeries,
     bitcoinDocumentAvailable,
+    bitcoinDocumentSetup,
     bitcoinPrefill,
     setBitcoinDocument,
     applyContactBitcoinPreference,

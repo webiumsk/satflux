@@ -156,6 +156,17 @@
                   {{ t('invoicing.bitcoin_document_from_contact') }}
                 </p>
               </div>
+              <!-- Not set up yet: say so here, with the way to the setting. -->
+              <p
+                v-else-if="bitcoinDocumentSetup && !isLocked && documentStatus === 'draft'"
+                class="text-xs text-gray-500 leading-relaxed"
+                data-testid="bitcoin-document-setup"
+              >
+                {{ t(`invoicing.bitcoin_document_setup_${bitcoinDocumentSetup}`) }}
+                <RouterLink :to="bitcoinDocumentSetupTo" class="text-indigo-600 hover:underline">
+                  {{ t(`invoicing.bitcoin_document_setup_${bitcoinDocumentSetup}_action`) }}
+                </RouterLink>
+              </p>
               <div class="flex flex-wrap gap-3 text-sm">
                 <button
                   v-if="!isLocked"
@@ -625,10 +636,17 @@ const {
   seriesProfile,
   isBitcoinDocument,
   bitcoinDocumentAvailable,
+  bitcoinDocumentSetup,
   bitcoinPrefill,
   setBitcoinDocument,
   applyContactBitcoinPreference,
 } = useInvoiceDocument();
+
+/** Store is linked in the company profile, the series in the number series tab. */
+const bitcoinDocumentSetupTo = computed(() => ({
+  name: bitcoinDocumentSetup.value === 'store' ? 'invoicing-company' : 'invoicing-company-app-series',
+  params: { companyId: companyId.value },
+}));
 
 const { rememberCompany } = useInvoicingLayout();
 const { enabled: efakturaGloballyEnabled, load: loadEfakturaFeature } = useEfakturaFeature();

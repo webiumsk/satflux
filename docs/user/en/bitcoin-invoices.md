@@ -24,7 +24,7 @@ Your company needs a **linked store**, because the invoice must be payable in Bi
 
 ## Enable Bitcoin invoices
 
-Open **App settings → Numbering**. In the box **Invoices paid in Bitcoin** choose **Enable Bitcoin invoices**. Satflux creates two number series:
+In the invoicing top menu open **Tools → Application** and the tab **Number series**. In the box **Invoices paid in Bitcoin** choose **Enable Bitcoin invoices**. Until Bitcoin invoices are enabled, a new invoice shows a link **Enable Bitcoin invoices** under the customer that takes you to this tab (if the company has no store yet, the link **Link a store** leads to the company profile). Satflux creates two number series:
 
 | Series | Format | First number in 2026 |
 | --- | --- | --- |

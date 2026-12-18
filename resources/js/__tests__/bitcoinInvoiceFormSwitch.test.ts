@@ -1,6 +1,6 @@
 import { enableAutoUnmount, flushPromises, shallowMount } from '@vue/test-utils';
 import { ref } from 'vue';
-import { createMemoryHistory, createRouter } from 'vue-router';
+import { createMemoryHistory, createRouter, RouterLink } from 'vue-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import InvoiceForm from '@/pages/invoicing/InvoiceForm.vue';
 
@@ -121,6 +121,30 @@ describe('Bitcoin invoice switch on the invoice form', () => {
     seriesRows.value = [...seriesRows.value, { id: 'series-bitcoin', companyId, documentType: 'invoice', name: 'Bitcoin invoices', format: 'XBTYYYYNNNN', isDefault: 0, purpose: 'bitcoin' }];
     state.linkedStore = false;
     expect((await openForm()).find('[data-testid="bitcoin-document-switch"]').exists()).toBe(false);
+  });
+
+  it('points to the setting that is still missing instead of showing nothing', async () => {
+    seriesRows.value = seriesRows.value.filter((row) => row.purpose !== 'bitcoin');
+    const withoutSeries = (await openForm()).get('[data-testid="bitcoin-document-setup"]');
+    expect(withoutSeries.text()).toContain('invoicing.bitcoin_document_setup_series');
+    expect(withoutSeries.findComponent(RouterLink).props('to')).toEqual({
+      name: 'invoicing-company-app-series',
+      params: { companyId },
+    });
+
+    state.linkedStore = false;
+    const withoutStore = (await openForm()).get('[data-testid="bitcoin-document-setup"]');
+    expect(withoutStore.text()).toContain('invoicing.bitcoin_document_setup_store');
+    expect(withoutStore.findComponent(RouterLink).props('to')).toEqual({
+      name: 'invoicing-company',
+      params: { companyId },
+    });
+  });
+
+  it('shows no setup pointer once the switch is offered', async () => {
+    const form = await openForm();
+    expect(form.find('[data-testid="bitcoin-document-switch"]').exists()).toBe(true);
+    expect(form.find('[data-testid="bitcoin-document-setup"]').exists()).toBe(false);
   });
 
   it('saves an ordinary invoice without a series while the switch is off', async () => {
