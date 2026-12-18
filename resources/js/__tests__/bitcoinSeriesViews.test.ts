@@ -30,7 +30,7 @@ import { clearCompanyShares, setCompanyShare, type CompanyShareRole } from '@/ev
 import { hidesSeriesExcludedDocuments, withoutHiddenSeriesDocuments } from '@/evolu/seriesDocumentVisibility';
 import type { EvoluDocumentRow } from '@/evolu/documentMap';
 import { filterLocalDocumentRows } from '@/evolu/documentListFilters';
-import { resolveBulkTargets } from '@/evolu/documentBulkLocal';
+import { explicitSeriesRef, resolveBulkTargets } from '@/evolu/documentBulkLocal';
 
 const COMPANY = 'company-1';
 
@@ -182,6 +182,14 @@ describe('accountant of a shared company is not shown series-excluded documents'
         expect(
             filterLocalDocumentRows([...documents], { series: series as never, hideSeriesExcluded: true }).map((row) => row.id),
         ).toEqual(['INV1']);
+    });
+
+    it('names the explicit series of a document for the release of its number', () => {
+        expect(explicitSeriesRef(doc('XBT1', { numberSeriesId: 's-btc' }), series as never)).toBe('s-btc');
+        // The default series, named or not, and a series this device no longer has.
+        expect(explicitSeriesRef(doc('INV1', { numberSeriesId: 's-inv' }), series as never)).toBeNull();
+        expect(explicitSeriesRef(doc('INV2'), series as never)).toBeNull();
+        expect(explicitSeriesRef(doc('XBT2', { numberSeriesId: 's-gone' }), series as never)).toBeNull();
     });
 
     it('drops them from an explicit bulk selection too', () => {

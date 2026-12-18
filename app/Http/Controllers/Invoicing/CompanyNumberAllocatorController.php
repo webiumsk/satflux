@@ -126,6 +126,7 @@ class CompanyNumberAllocatorController extends Controller
             'document_type' => ['required', 'string', Rule::in(self::DOCUMENT_TYPES)],
             'issue_request_id' => ['nullable', 'required_without:number', 'string', 'min:8', 'max:64', 'regex:/^[A-Za-z0-9._-]+$/'],
             'number' => ['nullable', 'required_without:issue_request_id', 'string', 'min:1', 'max:64'],
+            'series_ref' => ['sometimes', 'nullable', 'string', 'min:8', 'max:64', 'regex:/^[A-Za-z0-9._-]+$/'],
         ]);
 
         $result = $this->sequenceService->releaseReservation(
@@ -133,6 +134,7 @@ class CompanyNumberAllocatorController extends Controller
             $validated['document_type'],
             $validated['issue_request_id'] ?? null,
             $validated['number'] ?? null,
+            $validated['series_ref'] ?? null,
         );
 
         return response()->json(['data' => $result]);

@@ -102,28 +102,24 @@ export function parseDocumentNumber(pattern: string, number: string): ParsedDocu
     return matched && { counter: matched.counter, year: matched.year, month: matched.month };
 }
 
+/** Place of one counter token in a number: offsets into the trimmed number, and the token's width. */
+export type DocumentNumberCounterSpan = { start: number; end: number; digits: number };
+
 /**
- * Where the counter stands in a number of `pattern` (offsets into the trimmed
- * number) and how wide its token is. Found through the pattern's tokens, not
- * by looking for the counter's digits - those may occur in the year as well.
+ * Where the counter stands in a number of `pattern` - every place, as a
+ * pattern may repeat the token. Found through the pattern's tokens, not by
+ * looking for the counter's digits - those may occur in the year as well.
  */
 export function locateDocumentNumberCounter(
     pattern: string,
     number: string,
-): { counter: number; start: number; end: number; digits: number } | null {
+): { counter: number; spans: DocumentNumberCounterSpan[] } | null {
     const matched = matchDocumentNumber(pattern, number);
-    return matched && {
-        counter: matched.counter,
-        start: matched.counterStart,
-        end: matched.counterEnd,
-        digits: matched.counterDigits,
-    };
+    return matched && { counter: matched.counter, spans: matched.counterSpans };
 }
 
 function matchDocumentNumber(pattern: string, number: string): (ParsedDocumentNumber & {
-    counterStart: number;
-    counterEnd: number;
-    counterDigits: number;
+    counterSpans: DocumentNumberCounterSpan[];
 }) | null {
     const p = (pattern || "").toUpperCase().trim();
     if (!p) return null;
@@ -164,17 +160,15 @@ function matchDocumentNumber(pattern: string, number: string): (ParsedDocumentNu
         month: null,
     };
     let offset = 0;
-    let counterStart = 0;
-    let counterDigits = 0;
+    const counterSpans: DocumentNumberCounterSpan[] = [];
     for (let g = 0; g < segments.length; g++) {
         const value = match[g + 1];
         const { kind, run } = segments[g];
         if (kind !== "literal") {
             // A repeated token must agree with itself.
             if (parts[kind] !== null && parts[kind] !== value) return null;
-            if (kind === "counter" && parts.counter === null) {
-                counterStart = offset;
-                counterDigits = run;
+            if (kind === "counter") {
+                counterSpans.push({ start: offset, end: offset + value.length, digits: run });
             }
             parts[kind] = value;
         }
@@ -185,9 +179,7 @@ function matchDocumentNumber(pattern: string, number: string): (ParsedDocumentNu
         counter: parseInt(parts.counter ?? "0", 10),
         year: parts.year,
         month: parts.month,
-        counterStart,
-        counterEnd: counterStart + (parts.counter ?? "").length,
-        counterDigits,
+        counterSpans,
     };
 }
 

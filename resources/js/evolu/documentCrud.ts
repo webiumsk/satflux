@@ -1066,7 +1066,7 @@ export async function deleteLocalDocumentAsync(
     // The same guard as the list's can_delete and the bulk path - the UI
     // flag may be stale (a credit note synced in from another member, a
     // newer invoice issued on another device).
-    const { canDeleteLocalDocument, holdsSequenceNumber } = await import("./documentBulkLocal");
+    const { canDeleteLocalDocument, explicitSeriesRef, holdsSequenceNumber } = await import("./documentBulkLocal");
     if (doc && !canDeleteLocalDocument(doc, documents, { ...policy, allSeries: policy.allSeries ?? allSeries })) {
         return { ok: false as const, error: "not_deletable" };
     }
@@ -1084,6 +1084,7 @@ export async function deleteLocalDocumentAsync(
             String(doc.documentType),
             String(doc.number),
             String(doc.id),
+            explicitSeriesRef(doc, policy.allSeries ?? allSeries),
         );
         if (!release.ok) {
             return { ok: false as const, error: release.error };

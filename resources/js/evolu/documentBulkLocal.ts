@@ -63,6 +63,17 @@ export function holdsSequenceNumber(doc: EvoluDocumentRow): boolean {
     return doc.status !== "draft" && Boolean(doc.number);
 }
 
+/**
+ * Id of the explicit (non-default) series a document was numbered in - the
+ * key of its own counter on the server - or null for the default series and
+ * for a series this device no longer has.
+ */
+export function explicitSeriesRef(doc: EvoluDocumentRow, allSeries: readonly EvoluNumberSeriesRow[]): string | null {
+    if (!doc.numberSeriesId) return null;
+    const series = allSeries.find((row) => row.id === doc.numberSeriesId && row.companyId === doc.companyId);
+    return series && series.isDefault === 0 ? String(series.id) : null;
+}
+
 export function resolveBulkTargets(options: ResolveBulkTargetsOptions): EvoluDocumentRow[] {
     const { companyId, selectAll, selectedIds, allDocuments, ...filterOpts } = options;
 
@@ -252,6 +263,7 @@ export async function bulkDeleteLocal(
                 String(row.documentType),
                 String(row.number),
                 String(row.id),
+                explicitSeriesRef(row, effectivePolicy.allSeries ?? []),
             );
             if (!release.ok) {
                 skipped++;

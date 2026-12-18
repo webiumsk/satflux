@@ -484,6 +484,16 @@ describe("Bitcoin series in maintenance paths", () => {
         });
         expect(sameAsYear[0].missing[0]).toBe(year + 1);
 
+        // A format that repeats the counter: every place is normalised.
+        const repeated = buildNumberGapReport([
+            makeDocument(`XBT0001/${year}/0001`, { numberSeriesId: "series-bitcoin" }),
+            makeDocument(`XBT0003/${year}/0003`, { numberSeriesId: "series-bitcoin" }),
+            makeDocument(`XBT10000/${year}/10000`, { numberSeriesId: "series-bitcoin" }),
+        ], [makeSeries(), makeSeries({ ...bitcoinSeries(), format: "XBTNNNN/YYYY/NNNN" })], companyId);
+        expect(repeated).toHaveLength(1);
+        expect(repeated[0]).toMatchObject({ prefix: `XBTNNNN/${year}/NNNN`, minCounter: 1, maxCounter: 10000 });
+        expect(repeated[0].missing[0]).toBe(2);
+
         // The counter outgrew its four digits.
         const overflow = buildNumberGapReport([
             makeDocument(`XBT${year}9999`, { numberSeriesId: "series-bitcoin" }),

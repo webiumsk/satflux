@@ -896,7 +896,7 @@ class EphemeralBusinessDocumentController extends Controller
         // number reservation is the server's own record of the series and
         // also stops a stale tab or an older client build that sends no mark.
         if ($request->boolean('document.efaktura_excluded')
-            || $this->sequenceService->isIssuedInBitcoinClientSeries($evoluDocumentId, $user->id, $bridgeCompany)) {
+            || $this->sequenceService->isIssuedInBitcoinClientSeries($evoluDocumentId, $user->id, $auditCompany)) {
             throw ValidationException::withMessages([
                 'document' => ['This document belongs to a Bitcoin number series and is not sent to e-faktura.'],
             ]);

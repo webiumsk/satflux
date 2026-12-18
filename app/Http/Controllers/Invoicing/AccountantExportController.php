@@ -136,22 +136,30 @@ class AccountantExportController extends Controller
             $request->user()?->id,
             $auditCompany,
         );
-        // A number is unique only within one company: it is matched on the
-        // company the package is built for, and not at all on the route that
-        // names no company.
-        $bitcoinNumbers = $auditCompany === null ? [] : $this->sequenceService->bitcoinClientSeriesNumbers(
-            array_values(array_filter(array_map(
-                static fn (mixed $item): ?string => $idOf($item) === null ? $numberOf($item) : null,
-                $items,
-            ), 'is_string')),
-            $auditCompany,
-        );
+        // A number is unique only within one company and one document type:
+        // it is matched on the company the package is built for and the type
+        // of the item, and not at all on the route that names no company.
+        $typeOf = static fn (mixed $item): ?string => is_array($item) && is_array($item['document'] ?? null)
+            && is_string($item['document']['type'] ?? null)
+            ? $item['document']['type']
+            : null;
+        $numbersByType = [];
+        foreach ($auditCompany === null ? [] : $items as $item) {
+            if ($idOf($item) === null && $numberOf($item) !== null && $typeOf($item) !== null) {
+                $numbersByType[$typeOf($item)][] = $numberOf($item);
+            }
+        }
+        $bitcoinNumbers = [];
+        foreach ($numbersByType as $type => $numbers) {
+            $bitcoinNumbers[$type] = $this->sequenceService->bitcoinClientSeriesNumbers($numbers, $auditCompany, (string) $type);
+        }
+        $bitcoinNumbers = array_filter($bitcoinNumbers);
         if ($bitcoinIds !== [] || $bitcoinNumbers !== []) {
             $kept = array_values(array_filter(
                 $items,
                 static fn (mixed $item): bool => $idOf($item) !== null
                     ? ! in_array($idOf($item), $bitcoinIds, true)
-                    : ! in_array($numberOf($item), $bitcoinNumbers, true),
+                    : ! in_array($numberOf($item), $bitcoinNumbers[$typeOf($item) ?? ''] ?? [], true),
             ));
             $options = $options->withExcludedSeriesDocuments(
                 $options->excludedSeriesDocuments + count($items) - count($kept),

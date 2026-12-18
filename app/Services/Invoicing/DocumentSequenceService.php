@@ -253,7 +253,10 @@ class DocumentSequenceService
      * on the reservation, so a by-number lookup silently missed and the
      * reservation floor kept the deleted number burned. The number lookup
      * (current period of the default series) remains for documents whose
-     * reservation key the client does not know (imported / auto-issued).
+     * reservation key the client does not know (imported / auto-issued) -
+     * and is skipped for a document of a client series ($clientSeriesRef):
+     * its number was never the default series' to release, and a retry after
+     * a lost answer would free an ordinary document with the same number.
      *
      * Returns released=false with reason "not_found" when no reservation
      * holds the number (pre-allocator documents) - a harmless no-op.
@@ -265,8 +268,9 @@ class DocumentSequenceService
         string $documentType,
         ?string $issueRequestId,
         ?string $number,
+        ?string $clientSeriesRef = null,
     ): array {
-        return DB::transaction(function () use ($company, $documentType, $issueRequestId, $number) {
+        return DB::transaction(function () use ($company, $documentType, $issueRequestId, $number, $clientSeriesRef) {
             // A local-first document sent to e-Faktura is on record at the
             // tax authority under this number - releasing it would hand the
             // same number to the next invoice. Mirrors the server-document
@@ -294,7 +298,8 @@ class DocumentSequenceService
                 $candidate = $this->findReservation($company, $documentType, $issueRequestId);
             }
 
-            if (! $candidate && $number !== null && $number !== '') {
+            if (! $candidate && $number !== null && $number !== ''
+                && ($clientSeriesRef === null || $clientSeriesRef === '')) {
                 $default = $this->resolveSeriesForIssue($company, $documentType);
                 $periodKey = $this->currentPeriodKey($default->reset_period);
                 $candidate = DocumentNumberReservation::query()
@@ -1022,7 +1027,7 @@ class DocumentSequenceService
 
     /**
      * True when the number of this local-first document was reserved in a
-     * Bitcoin client series - by this user, or on the given company. The
+     * Bitcoin client series - see bitcoinClientSeriesValues() for whose. The
      * reservation is the server's own record of the series, independent of
      * what the sending client says about the document.
      */
@@ -1047,8 +1052,9 @@ class DocumentSequenceService
      * The same by document number, for an item that arrives without its
      * document id (the export sends the id only with a Bitcoin payment link).
      *
-     * A number, unlike a document id, is unique only within one company, so
-     * it is matched on the company of the export alone. Best effort: the
+     * A number, unlike a document id, is unique only within one company and
+     * one document type (formats are kept apart per type), so it is matched
+     * on the company of the export and the type of the item. Best effort: the
      * reservation stores the number in the client's own format, except for a
      * format the server cannot store (see storableClientSeriesFormat) - such
      * a number is not recognised here and the client's own selection is the
@@ -1057,22 +1063,32 @@ class DocumentSequenceService
      * @param  list<string>  $numbers
      * @return list<string>
      */
-    public function bitcoinClientSeriesNumbers(array $numbers, Company $company): array
+    public function bitcoinClientSeriesNumbers(array $numbers, Company $company, string $documentType): array
     {
-        return $this->bitcoinClientSeriesValues('number', $numbers, null, $company);
+        return $this->bitcoinClientSeriesValues('number', $numbers, null, $company, $documentType);
     }
 
     /**
-     * Reservations of Bitcoin client series in reach of this request: made by
-     * the user, on the given company, or on any company the user owns or
-     * shares - a document of a shared company is reserved by whichever member
-     * issued it, and the company-less routes name no company at all.
+     * Reservations of Bitcoin client series in reach of this request.
+     *
+     * A request that names its company is answered by that company's
+     * reservations (whichever member made them) and by the user's own: a
+     * reservation in another company the user merely has access to must not
+     * decide about this company's document. Only a request that names no
+     * company (the company-less routes) looks at every company the user owns
+     * or shares - there a document of a shared company, reserved by whichever
+     * member issued it, cannot be found any other way.
      *
      * @param  list<string>  $values
      * @return list<string>
      */
-    protected function bitcoinClientSeriesValues(string $column, array $values, ?int $userId, ?Company $company): array
-    {
+    protected function bitcoinClientSeriesValues(
+        string $column,
+        array $values,
+        ?int $userId,
+        ?Company $company,
+        ?string $documentType = null,
+    ): array {
         $values = array_values(array_unique(array_filter(
             $values,
             static fn (string $value): bool => $value !== '',
@@ -1084,16 +1100,18 @@ class DocumentSequenceService
         return DocumentNumberReservation::query()
             ->whereIn($column, $values)
             ->where('status', '!=', DocumentNumberReservation::STATUS_VOIDED)
+            ->when($documentType !== null, fn ($query) => $query->where('document_type', $documentType))
             ->where(function ($query) use ($userId, $company) {
                 if ($userId !== null) {
-                    $query->orWhere('reserved_by_user_id', $userId)
-                        ->orWhereIn('company_id', Company::query()
-                            ->where('user_id', $userId)
-                            ->orWhereHas('members', fn ($members) => $members->where('user_id', $userId))
-                            ->select('id'));
+                    $query->orWhere('reserved_by_user_id', $userId);
                 }
                 if ($company !== null) {
                     $query->orWhere('company_id', $company->id);
+                } elseif ($userId !== null) {
+                    $query->orWhereIn('company_id', Company::query()
+                        ->where('user_id', $userId)
+                        ->orWhereHas('members', fn ($members) => $members->where('user_id', $userId))
+                        ->select('id'));
                 }
             })
             ->whereHas('sequence', fn ($query) => $query->where('client_series_purpose', self::CLIENT_SERIES_PURPOSE_BITCOIN))

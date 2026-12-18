@@ -78,14 +78,21 @@ function parseCounterWithFormat(number: string, format: string): { prefix: strin
     const trimmed = number.trim();
     const located = locateDocumentNumberCounter(format, trimmed);
     if (!located) return null;
-    const before = trimmed.slice(0, located.start);
-    const after = trimmed.slice(located.end);
-    return {
-        // The marker has the width of the format's token, not of this number's
-        // counter, so an overflowing counter stays in the group of the others.
-        prefix: after === "" ? before : `${before}${"N".repeat(located.digits)}${after}`,
-        counter: located.counter,
-    };
+    const { spans } = located;
+    // A single counter at the end: the group is what stands before it.
+    if (spans.length === 1 && spans[0].end === trimmed.length) {
+        return { prefix: trimmed.slice(0, spans[0].start), counter: located.counter };
+    }
+    // Otherwise every place of the counter is replaced by a marker. It has
+    // the width of the format's token, not of this number's counter, so an
+    // overflowing counter stays in the group of the others.
+    let prefix = "";
+    let at = 0;
+    for (const span of spans) {
+        prefix += `${trimmed.slice(at, span.start)}${"N".repeat(span.digits)}`;
+        at = span.end;
+    }
+    return { prefix: prefix + trimmed.slice(at), counter: located.counter };
 }
 
 function parseCounter(number: string, digits: number): { prefix: string; counter: number } | null {

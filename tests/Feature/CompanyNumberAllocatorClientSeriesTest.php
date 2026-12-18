@@ -370,6 +370,61 @@ class CompanyNumberAllocatorClientSeriesTest extends TestCase
     }
 
     #[Test]
+    public function a_release_that_names_a_client_series_never_falls_back_to_a_default_series_number(): void
+    {
+        $default = $this->reserve(['issue_request_id' => 'doc-default-1'])->assertOk()->json('data.number');
+        $route = "/api/invoicing/companies/{$this->company->id}/number-allocator/release";
+
+        // The Bitcoin document's own reservation is already gone (released
+        // before, the answer got lost) and its number equals an ordinary one.
+        $this->actingAs($this->user)->postJson($route, [
+            'document_type' => 'invoice',
+            'issue_request_id' => 'doc-bitcoin-gone',
+            'number' => $default,
+            'series_ref' => self::BITCOIN_SERIES,
+        ])->assertOk()->assertJsonPath('data.released', false)->assertJsonPath('data.reason', 'not_found');
+        $this->assertDatabaseHas('document_number_reservations', ['issue_request_id' => 'doc-default-1']);
+
+        // Without a series the number lookup of the default series still works.
+        $this->actingAs($this->user)->postJson($route, [
+            'document_type' => 'invoice',
+            'issue_request_id' => 'doc-unknown-key',
+            'number' => $default,
+        ])->assertOk()->assertJsonPath('data.released', true);
+    }
+
+    #[Test]
+    public function a_bitcoin_reservation_answers_for_its_own_company_and_document_type_only(): void
+    {
+        $service = app(DocumentSequenceService::class);
+        $member = User::factory()->create();
+        $other = Company::create([
+            'user_id' => $this->user->id,
+            'legal_name' => 'Second s.r.o.',
+            'jurisdiction' => CompanyJurisdiction::EuSk,
+            'default_currency' => 'EUR',
+            'vat_payer' => false,
+        ]);
+
+        $number = $this->reserve($this->bitcoin('doc-bitcoin-1'))->assertOk()->json('data.number');
+        // Somebody else reserved the same document id in the user's other company.
+        $service->reserveNumberForIssue(
+            $other, 'invoice', 'doc-of-this-company', null, $member->id, null,
+            'bitcoinSeriesId00009', 'XBTYYYYNNNN', 'yearly', 'bitcoin',
+        );
+
+        // A number is matched within one document type.
+        $this->assertSame([$number], $service->bitcoinClientSeriesNumbers([$number], $this->company, 'invoice'));
+        $this->assertSame([], $service->bitcoinClientSeriesNumbers([$number], $this->company, 'credit_note'));
+
+        // A request that names its company is not answered by another one...
+        $this->assertSame([], $service->bitcoinClientSeriesIssueIds(['doc-of-this-company'], $this->user->id, $this->company));
+        // ...the company-less routes still look at every company of the user.
+        $this->assertSame(['doc-of-this-company'], $service->bitcoinClientSeriesIssueIds(['doc-of-this-company'], $this->user->id));
+        $this->assertSame(['doc-bitcoin-1'], $service->bitcoinClientSeriesIssueIds(['doc-bitcoin-1'], $this->user->id, $this->company));
+    }
+
+    #[Test]
     public function a_series_that_holds_no_number_may_become_ordinary_again(): void
     {
         $this->reserve($this->bitcoin('doc-only'))->assertOk();
