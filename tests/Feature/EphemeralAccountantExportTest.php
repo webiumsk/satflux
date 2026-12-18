@@ -242,6 +242,39 @@ class EphemeralAccountantExportTest extends TestCase
     }
 
     #[Test]
+    public function a_bitcoin_reservation_of_another_document_type_does_not_drop_the_document(): void
+    {
+        [$user, $company] = $this->proUserWithCompany();
+
+        // Somebody admitted to the company reserved a Bitcoin QUOTE number
+        // under the id of an ordinary invoice.
+        $this->actingAs($user)->postJson(
+            "/api/invoicing/companies/{$company->id}/number-allocator/reserve",
+            [
+                'document_type' => 'quote',
+                'issue_request_id' => 'evolu-doc-ordinary',
+                'series_ref' => 'bitcoinSeriesId00002',
+                'series_format' => 'XBQYYYYNNNN',
+                'series_reset_period' => 'yearly',
+                'series_purpose' => 'bitcoin',
+            ],
+        )->assertOk();
+
+        $payload = $this->payload();
+        $payload['documents'][0]['evolu_document_id'] = 'evolu-doc-ordinary';
+
+        $response = $this->actingAs($user)->postJson(
+            "/api/invoicing/companies/{$company->id}/documents/ephemeral/accountant-export",
+            $payload,
+        );
+
+        $response->assertOk();
+        $entries = $this->zipEntries($response->getContent());
+        $this->assertArrayHasKey('issued/LOCAL-2026-001.pdf', $entries);
+        $this->assertStringContainsString('Vystavene doklady: 1', $entries['manifest.txt']);
+    }
+
+    #[Test]
     public function a_bitcoin_series_document_without_its_id_is_dropped_by_its_number(): void
     {
         [$user, $company] = $this->proUserWithCompany();

@@ -422,6 +422,45 @@ class CompanyNumberAllocatorClientSeriesTest extends TestCase
         // ...the company-less routes still look at every company of the user.
         $this->assertSame(['doc-of-this-company'], $service->bitcoinClientSeriesIssueIds(['doc-of-this-company'], $this->user->id));
         $this->assertSame(['doc-bitcoin-1'], $service->bitcoinClientSeriesIssueIds(['doc-bitcoin-1'], $this->user->id, $this->company));
+
+        // The allocator keys a reservation by type as well: one made under the
+        // id of an ordinary invoice in a Bitcoin series of another type does
+        // not decide about the invoice.
+        $this->reserve(['issue_request_id' => 'doc-ordinary-invoice'])->assertOk();
+        $this->reserve($this->bitcoin('doc-ordinary-invoice', [
+            'document_type' => 'quote',
+            'series_ref' => 'bitcoinSeriesId00002',
+        ]))->assertOk();
+        $this->assertSame([], $service->bitcoinClientSeriesIssueIds(['doc-ordinary-invoice'], $this->user->id, $this->company, 'invoice'));
+        $this->assertFalse($service->isIssuedInBitcoinClientSeries('doc-ordinary-invoice', $this->user->id, $this->company, 'invoice'));
+        $this->assertTrue($service->isIssuedInBitcoinClientSeries('doc-ordinary-invoice', $this->user->id, $this->company, 'quote'));
+        $this->assertTrue($service->isIssuedInBitcoinClientSeries('doc-bitcoin-1', $this->user->id, $this->company, 'invoice'));
+    }
+
+    #[Test]
+    public function a_voided_bitcoin_reservation_still_marks_its_document(): void
+    {
+        $service = app(DocumentSequenceService::class);
+
+        // The client stores the issued document before it confirms the
+        // number, so a void can reach a reservation that a document carries.
+        $number = $this->reserve($this->bitcoin('doc-voided'))->assertOk()->json('data.number');
+        $this->actingAs($this->user)->postJson(
+            "/api/invoicing/companies/{$this->company->id}/number-allocator/void",
+            ['document_type' => 'invoice', 'issue_request_id' => 'doc-voided'],
+        )->assertOk()->assertJsonPath('data.status', 'voided');
+
+        $this->assertTrue($service->isIssuedInBitcoinClientSeries('doc-voided', $this->user->id, $this->company, 'invoice'));
+        $this->assertSame([$number], $service->bitcoinClientSeriesNumbers([$number], $this->company, 'invoice'));
+
+        // ...and the series it stands in does not become ordinary under it.
+        $this->reserve($this->bitcoin('doc-after-void', ['series_purpose' => null]))
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['series_purpose']);
+        $this->assertDatabaseHas('company_document_sequences', [
+            'client_series_ref' => self::BITCOIN_SERIES,
+            'client_series_purpose' => 'bitcoin',
+        ]);
     }
 
     #[Test]

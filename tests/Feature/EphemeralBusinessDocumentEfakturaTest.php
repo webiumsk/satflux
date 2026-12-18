@@ -151,6 +151,52 @@ class EphemeralBusinessDocumentEfakturaTest extends TestCase
     }
 
     #[Test]
+    public function a_voided_bitcoin_reservation_still_keeps_its_document_out_of_efaktura(): void
+    {
+        Cache::flush();
+
+        config([
+            'efaktura.enabled' => true,
+            'efaktura.allowed_sapi_hosts' => ['sapi.test'],
+        ]);
+
+        Http::fake();
+
+        $user = $this->createProUser();
+        $company = $this->createBridgeCompany($user);
+
+        // The document was stored as issued, its confirmation never arrived
+        // and the unconfirmed reservation was voided afterwards.
+        $reservation = [
+            'document_type' => 'invoice',
+            'issue_request_id' => 'evolu-doc-bitcoin-voided',
+        ];
+        $this->actingAs($user)->postJson(
+            "/api/invoicing/companies/{$company->id}/number-allocator/reserve",
+            $reservation + [
+                'series_ref' => 'bitcoinSeriesId00001',
+                'series_format' => 'XBTYYYYNNNN',
+                'series_reset_period' => 'yearly',
+                'series_purpose' => 'bitcoin',
+            ],
+        )->assertOk();
+        $this->actingAs($user)->postJson(
+            "/api/invoicing/companies/{$company->id}/number-allocator/void",
+            $reservation,
+        )->assertOk()->assertJsonPath('data.status', 'voided');
+
+        $payload = $this->ephemeralPayload();
+        $payload['evolu_document_id'] = 'evolu-doc-bitcoin-voided';
+
+        $this->actingAs($user)
+            ->postJson('/api/invoicing/ephemeral/efaktura/send', $payload)
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['document']);
+
+        Http::assertNothingSent();
+    }
+
+    #[Test]
     public function authenticated_user_can_poll_ephemeral_efaktura_status(): void
     {
         $user = $this->createProUser();

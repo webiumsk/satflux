@@ -942,10 +942,13 @@ class DocumentSequenceService
             // does not have those documents, or by another member) would
             // otherwise reclassify them, or issue a document that this very
             // sequence then treats as the other kind.
+            //
+            // A voided reservation counts as a number held: the client stores
+            // the issued document before it confirms, so a void that arrives
+            // in between leaves a real document behind it.
             if ($series->client_series_purpose !== $purpose) {
                 $holdsNumbers = DocumentNumberReservation::query()
                     ->where('company_document_sequence_id', $series->id)
-                    ->where('status', '!=', DocumentNumberReservation::STATUS_VOIDED)
                     ->exists();
                 if ($holdsNumbers) {
                     throw $this->clientSeriesPurposeConflict();
@@ -1031,21 +1034,35 @@ class DocumentSequenceService
      * reservation is the server's own record of the series, independent of
      * what the sending client says about the document.
      */
-    public function isIssuedInBitcoinClientSeries(string $issueRequestId, ?int $userId, ?Company $company = null): bool
-    {
-        return $this->bitcoinClientSeriesIssueIds([$issueRequestId], $userId, $company) !== [];
+    public function isIssuedInBitcoinClientSeries(
+        string $issueRequestId,
+        ?int $userId,
+        ?Company $company = null,
+        ?string $documentType = null,
+    ): bool {
+        return $this->bitcoinClientSeriesIssueIds([$issueRequestId], $userId, $company, $documentType) !== [];
     }
 
     /**
      * Those of the given local-first document ids whose number was reserved
      * in a Bitcoin client series - one query for a whole export batch.
      *
+     * The allocator keys a reservation by company, document type and this
+     * id, so the same id can be reserved again under another type. With
+     * $documentType (the type of the document being sent or exported) only a
+     * reservation of that type answers - one made under the id of an
+     * ordinary document in a Bitcoin series of another type does not.
+     *
      * @param  list<string>  $issueRequestIds
      * @return list<string>
      */
-    public function bitcoinClientSeriesIssueIds(array $issueRequestIds, ?int $userId, ?Company $company = null): array
-    {
-        return $this->bitcoinClientSeriesValues('issue_request_id', $issueRequestIds, $userId, $company);
+    public function bitcoinClientSeriesIssueIds(
+        array $issueRequestIds,
+        ?int $userId,
+        ?Company $company = null,
+        ?string $documentType = null,
+    ): array {
+        return $this->bitcoinClientSeriesValues('issue_request_id', $issueRequestIds, $userId, $company, $documentType);
     }
 
     /**
@@ -1079,6 +1096,13 @@ class DocumentSequenceService
      * or shares - there a document of a shared company, reserved by whichever
      * member issued it, cannot be found any other way.
      *
+     * A voided reservation answers too. The client stores the issued document
+     * before its best-effort confirmation, so a void that reaches an
+     * unconfirmed reservation does not mean that no document carries the
+     * number. The number of a voided reservation is never handed out again
+     * and its issue request is never given another one, so it cannot stand
+     * for an ordinary document either.
+     *
      * @param  list<string>  $values
      * @return list<string>
      */
@@ -1099,7 +1123,6 @@ class DocumentSequenceService
 
         return DocumentNumberReservation::query()
             ->whereIn($column, $values)
-            ->where('status', '!=', DocumentNumberReservation::STATUS_VOIDED)
             ->when($documentType !== null, fn ($query) => $query->where('document_type', $documentType))
             ->where(function ($query) use ($userId, $company) {
                 if ($userId !== null) {

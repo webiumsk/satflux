@@ -131,24 +131,38 @@ class AccountantExportController extends Controller
             && is_string($item['document']['number'] ?? null) && $item['document']['number'] !== ''
             ? $item['document']['number']
             : null;
-        $bitcoinIds = $this->sequenceService->bitcoinClientSeriesIssueIds(
-            array_values(array_filter(array_map($idOf, $items), 'is_string')),
-            $request->user()?->id,
-            $auditCompany,
-        );
-        // A number is unique only within one company and one document type:
-        // it is matched on the company the package is built for and the type
-        // of the item, and not at all on the route that names no company.
+        // A reservation is kept per company, document type and document id,
+        // and a number is unique only within one company and one type - so
+        // both are matched within the type of the item. The number is
+        // matched on the company the package is built for, and not at all on
+        // the route that names no company.
         $typeOf = static fn (mixed $item): ?string => is_array($item) && is_array($item['document'] ?? null)
             && is_string($item['document']['type'] ?? null)
             ? $item['document']['type']
             : null;
+        $idsByType = [];
         $numbersByType = [];
-        foreach ($auditCompany === null ? [] : $items as $item) {
-            if ($idOf($item) === null && $numberOf($item) !== null && $typeOf($item) !== null) {
-                $numbersByType[$typeOf($item)][] = $numberOf($item);
+        foreach ($items as $item) {
+            $type = $typeOf($item);
+            if ($type === null) {
+                continue;
+            }
+            if ($idOf($item) !== null) {
+                $idsByType[$type][] = $idOf($item);
+            } elseif ($auditCompany !== null && $numberOf($item) !== null) {
+                $numbersByType[$type][] = $numberOf($item);
             }
         }
+        $bitcoinIds = [];
+        foreach ($idsByType as $type => $ids) {
+            $bitcoinIds[$type] = $this->sequenceService->bitcoinClientSeriesIssueIds(
+                $ids,
+                $request->user()?->id,
+                $auditCompany,
+                (string) $type,
+            );
+        }
+        $bitcoinIds = array_filter($bitcoinIds);
         $bitcoinNumbers = [];
         foreach ($numbersByType as $type => $numbers) {
             $bitcoinNumbers[$type] = $this->sequenceService->bitcoinClientSeriesNumbers($numbers, $auditCompany, (string) $type);
@@ -158,7 +172,7 @@ class AccountantExportController extends Controller
             $kept = array_values(array_filter(
                 $items,
                 static fn (mixed $item): bool => $idOf($item) !== null
-                    ? ! in_array($idOf($item), $bitcoinIds, true)
+                    ? ! in_array($idOf($item), $bitcoinIds[$typeOf($item) ?? ''] ?? [], true)
                     : ! in_array($numberOf($item), $bitcoinNumbers[$typeOf($item) ?? ''] ?? [], true),
             ));
             $options = $options->withExcludedSeriesDocuments(
