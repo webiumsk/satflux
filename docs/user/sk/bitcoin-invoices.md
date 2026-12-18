@@ -72,7 +72,11 @@ Keď má firma Bitcoin rad, v zozname faktúr a dobropisov pribudne vo filtroch 
 
 DPH report má pre firmu s Bitcoin radom pole **Číselný rad**. Otvára sa s voľbou **Bez Bitcoin radu** - Bitcoin faktúry a ich dobropisy v ňom nie sú a nad reportom je uvedené, koľko dokladov z obdobia zostalo mimo. Voľba **Iba Bitcoin rad** zobrazí samostatný report za Bitcoin doklady, voľba **Všetky doklady** celé obdobie. CSV aj tlač obsahujú to, čo je práve zobrazené.
 
-> Zobrazenie v reporte nemení vaše daňové povinnosti. Upozornenie na limit obratu pre registráciu k DPH počíta vždy so všetkými dokladmi vrátane Bitcoin faktúr.
+> Zobrazenie v reporte nemení vaše daňové povinnosti. Upozornenie na limit obratu pre registráciu k DPH vám počíta vždy so všetkými dokladmi vrátane Bitcoin faktúr.
+
+### Zdieľaná firma
+
+Člen s rolou **Účtovník** Bitcoin faktúry a ich dobropisy nevidí - ani v zozname, ani v DPH reporte. Je to pravidlo zobrazenia, nie ochrana údajov; podrobnosti sú v článku [Zdieľanie firmy s účtovníkom](/documentation/share-with-accountant).
 
 **Dobropis** vytvorený z Bitcoin faktúry sa čísluje v Bitcoin rade dobropisov. Ak ste tento rad odstránili, dobropis použije predvolený rad dobropisov. V oboch prípadoch sa cez eFaktúru neodosiela.
 

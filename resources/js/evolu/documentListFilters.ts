@@ -18,6 +18,11 @@ export type LocalDocumentFilterOptions = {
     contactId?: string;
     /** Number series of the company - needed by the Bitcoin series filter. */
     series?: readonly FilterSeriesRow[];
+    /**
+     * Leave out documents kept out by their number series - the display rule
+     * for the accountant of a shared company (seriesDocumentVisibility.ts).
+     */
+    hideSeriesExcluded?: boolean;
 };
 
 function resolveQuoteStatus(doc: EvoluDocumentRow): string | null {
@@ -179,6 +184,11 @@ export function filterLocalDocumentRows(
     options: LocalDocumentFilterOptions,
 ): EvoluDocumentRow[] {
     let filtered = rows;
+
+    if (options.hideSeriesExcluded) {
+        const series = options.series ?? [];
+        filtered = filtered.filter((row) => !resolveDocumentSeriesProfile(row, series, rows).efakturaExcluded);
+    }
 
     if (options.apiType) {
         filtered = filtered.filter((row) => row.documentType === options.apiType);

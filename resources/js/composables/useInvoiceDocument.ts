@@ -28,6 +28,7 @@ import { resolveInvoicePreviewContact } from './invoicePreviewContact';
 import type { EvoluDocumentRow } from '../evolu/documentMap';
 import type { EvoluNumberSeriesRow } from '../evolu/numberSeriesMap';
 import { BITCOIN_SERIES_PURPOSE, resolveDocumentSeriesProfile } from '../evolu/documentSeriesProfile';
+import { hidesSeriesExcludedDocuments, isSeriesExcludedDocument } from '../evolu/seriesDocumentVisibility';
 import type { InvoicingCompanyRecord } from '../evolu/companyMap';
 import type { CompanyContactRow } from './useCompanyContact';
 import {
@@ -571,6 +572,16 @@ export function useInvoiceDocument() {
         ? t('invoicing.issue_error')
         : null)
       || t('common.error')
+    );
+  }
+
+  /** Display rule for the accountant of a shared company - see seriesDocumentVisibility.ts. */
+  function isHiddenFromThisMember(row: import('../evolu/documentMap').EvoluDocumentRow): boolean {
+    if (!local || !hidesSeriesExcludedDocuments(String(row.companyId))) return false;
+    return isSeriesExcludedDocument(
+      row,
+      toAppRows<EvoluNumberSeriesRow>(local.seriesRows.value),
+      toAppRows<import('../evolu/documentMap').EvoluDocumentRow>(local.documentRows.value),
     );
   }
 
@@ -1120,7 +1131,8 @@ export function useInvoiceDocument() {
     if (local) {
       await local.refreshAll();
       if (!editor.isCurrent()) return;
-      doc = existingLocalDocument(id)?.companyId === editor.companyId ? local.documentApi(id) : null;
+      const row = existingLocalDocument(id);
+      doc = row?.companyId === editor.companyId && !isHiddenFromThisMember(row) ? local.documentApi(id) : null;
       if (!doc) {
         resetDocumentStateForNewDraft();
         error.value = t('errors.not_found');

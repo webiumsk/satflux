@@ -7,6 +7,7 @@ import type { EvoluDocumentRow } from "@/evolu/documentMap";
 const mocks = vi.hoisted(() => ({
     support: {} as Record<string, unknown>, route: {} as Record<string, unknown>, auth: {} as { user: { id: number } | null },
     get: vi.fn(), post: vi.fn(), status: null as EphemeralPaymentLink | null,
+    share: undefined as { role: string } | undefined,
 }));
 vi.mock("@/evolu/client", () => ({
     allCompaniesDetailQuery: "companies", allContactsQuery: "contacts", allDocumentLinesQuery: "lines",
@@ -19,7 +20,7 @@ vi.mock("@/composables/useLocalInvoiceDocument", () => ({ useLocalInvoiceDocumen
 vi.mock("@/store/stores", () => ({ useStoresStore: () => ({ stores: [], fetchStores: vi.fn() }) }));
 vi.mock("@/store/auth", () => ({ useAuthStore: () => mocks.auth }));
 vi.mock("@/evolu/companySettingsCrud", () => ({ resolveLocalEmailSettingsForBridge: () => ({}) }));
-vi.mock("@/evolu/companyShareRegistry", () => ({ isCompanyShareRegistryReady: () => true, companyShareInfo: () => undefined }));
+vi.mock("@/evolu/companyShareRegistry", () => ({ isCompanyShareRegistryReady: () => true, companyShareInfo: () => mocks.share, companyShareRoutingKey: () => "" }));
 vi.mock("vue-router", () => ({ useRoute: () => mocks.route, useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 vi.mock("@/services/api", () => ({ default: { get: mocks.get, post: mocks.post }, invoicingApi: { companies: { list: async () => [] } } }));
 
@@ -36,14 +37,15 @@ beforeEach(() => {
     vi.clearAllMocks();
     mocks.route = reactive({ params: { companyId: "company", documentId: "document" }, meta: { documentKind: "invoice" } });
     mocks.auth = reactive({ user: { id: 1 } });
+    mocks.share = undefined;
     mocks.status = activeIntent();
     mocks.get.mockImplementation(async () => ({ data: { data: mocks.status } }));
     mocks.post.mockResolvedValue({ data: { data: null } });
 });
 afterEach(() => { wrappers.splice(0).forEach(wrapper => wrapper.unmount()); vi.useRealTimers(); });
 
-async function editor() {
-    const document = { id: "document", ownerId: "owner", companyId: "company", documentType: "invoice", status: "issued",
+async function editor(extra: Record<string, unknown> = {}, series: unknown[] = []) {
+    const document = { ...extra, id: "document", ownerId: "owner", companyId: "company", documentType: "invoice", status: "issued",
         number: "20260001", title: "Synthetic invoice", currency: "EUR", subtotal: "100.00", taxTotal: "0.00", total: "100.00",
         paymentBtcEnabled: 1, paymentBankEnabled: 1, storeId: "store", amountPaid: null } as unknown as EvoluDocumentRow;
     const update = vi.fn((table: string, patch: Record<string, unknown>):
@@ -59,7 +61,7 @@ async function editor() {
             update, insert: vi.fn(() => ({ ok: true, value: { id: "event" } })),
             getQueryRows: () => [document], loadQuery: async () => [],
         },
-        refreshAll, documentRows: ref([document]),
+        refreshAll, documentRows: ref([document]), seriesRows: ref(series),
         companyRows: ref([{ id: "company", ownerId: "owner" }]),
         documentApi,
     };
@@ -71,6 +73,29 @@ async function editor() {
     await flushPromises();
     return { state, document, update, wrapper, refreshAll, documentApi };
 }
+
+describe("accountant of a shared company", () => {
+    const bitcoinSeries = [{ id: "s-btc", companyId: "company", documentType: "invoice", isDefault: 0, purpose: "bitcoin" }];
+
+    it("does not open a Bitcoin-series document", async () => {
+        mocks.share = { role: "accountant" };
+        const { state, documentApi } = await editor({ numberSeriesId: "s-btc" }, bitcoinSeries);
+
+        expect(documentApi).not.toHaveBeenCalled();
+        expect(state.error.value).not.toBe("");
+    });
+
+    it("opens ordinary documents, and other members open Bitcoin documents", async () => {
+        mocks.share = { role: "accountant" };
+        const ordinary = await editor({}, bitcoinSeries);
+        expect(ordinary.documentApi).toHaveBeenCalled();
+        expect(ordinary.state.error.value).toBe("");
+
+        mocks.share = { role: "member" };
+        const member = await editor({ numberSeriesId: "s-btc" }, bitcoinSeries);
+        expect(member.documentApi).toHaveBeenCalled();
+    });
+});
 
 function heldResponse() {
     let resolve!: (value: unknown) => void;

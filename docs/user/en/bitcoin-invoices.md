@@ -72,7 +72,11 @@ When the company has a Bitcoin series, the invoice and credit-note lists get a *
 
 For a company with a Bitcoin series the VAT report has a **Number series** field. It opens with **Without the Bitcoin series** - Bitcoin invoices and their credit notes are not in it, and a line above the report says how many documents of the period were left out. **Bitcoin series only** shows a separate report for the Bitcoin documents, **All documents** the whole period. CSV and print contain what is currently shown.
 
-> The view in the report does not change your tax obligations. The alert for the VAT registration turnover limit always counts all documents, Bitcoin invoices included.
+> The view in the report does not change your tax obligations. Your alert for the VAT registration turnover limit always counts all documents, Bitcoin invoices included.
+
+### Shared company
+
+A member with the **Accountant** role does not see Bitcoin invoices and their credit notes - neither in the list nor in the VAT report. It is a display rule, not data protection; see [Share a company with your accountant](/documentation/share-with-accountant).
 
 A **credit note** created from a Bitcoin invoice is numbered in the Bitcoin credit-note series. If you removed that series, the credit note uses your default credit-note series. In both cases it is not sent through e-invoicing.
 

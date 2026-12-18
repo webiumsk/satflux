@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils';
-import { describe, expect, it, vi } from 'vitest';
-import { reactive, ref } from 'vue';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { computed, reactive, ref } from 'vue';
 
 const mocks = vi.hoisted(() => ({ rows: new Map<string, { value: unknown[] }>() }));
 
@@ -19,6 +19,8 @@ import InvoicingDocumentFilterBar from '@/components/invoicing/InvoicingDocument
 import { defaultAdvancedFilters } from '@/composables/useInvoicingDocumentListFilters';
 import { defaultIssuePeriodState } from '@/composables/useInvoicingIssuePeriod';
 import { useVatReport, type VatReportSeriesScope } from '@/composables/useVatReport';
+import { clearCompanyShares, setCompanyShare, type CompanyShareRole } from '@/evolu/companyShareRegistry';
+import { hidesSeriesExcludedDocuments, withoutHiddenSeriesDocuments } from '@/evolu/seriesDocumentVisibility';
 import type { EvoluDocumentRow } from '@/evolu/documentMap';
 import { filterLocalDocumentRows } from '@/evolu/documentListFilters';
 
@@ -125,5 +127,65 @@ describe('VAT report by number series', () => {
     it('shows only the Bitcoin series on request', () => {
         const { summary } = report('bitcoin');
         expect(summary.value.byCurrency[0]).toMatchObject({ documentCount: 2, turnover: 233.7, vat: 43.7 });
+    });
+});
+
+describe('accountant of a shared company is not shown series-excluded documents', () => {
+    afterEach(() => clearCompanyShares());
+
+    function share(role: CompanyShareRole, companyId = COMPANY) {
+        setCompanyShare({ companyId, ownerId: `owner-${companyId}` as never, role, status: 'active', bridgeCompanyId: null });
+    }
+
+    it('applies to the accountant role only', () => {
+        expect(hidesSeriesExcludedDocuments(COMPANY)).toBe(false); // private company
+        share('owner');
+        expect(hidesSeriesExcludedDocuments(COMPANY)).toBe(false);
+        share('member');
+        expect(hidesSeriesExcludedDocuments(COMPANY)).toBe(false);
+        share('accountant');
+        expect(hidesSeriesExcludedDocuments(COMPANY)).toBe(true);
+    });
+
+    it('follows a change of the share binding reactively', () => {
+        const hidden = computed(() => hidesSeriesExcludedDocuments(COMPANY));
+        expect(hidden.value).toBe(false);
+        share('accountant');
+        expect(hidden.value).toBe(true);
+    });
+
+    it('hides the Bitcoin invoice and its credit note, per company', () => {
+        share('accountant');
+        const other = doc('OTHER-XBT', { companyId: 'company-2', numberSeriesId: 's-btc-2' });
+        const allSeries = [...series, { id: 's-btc-2', companyId: 'company-2', documentType: 'invoice', isDefault: 0, purpose: 'bitcoin' }];
+
+        const shown = withoutHiddenSeriesDocuments([...documents, other], allSeries as never).map((row) => row.id);
+        // company-2 is not shared with this user as an accountant - nothing is hidden there.
+        expect(shown).toEqual(['INV1', 'OTHER-XBT']);
+    });
+
+    it('hides them in the list and in "select all" bulk targets, whatever the series filter says', () => {
+        const rows = filterLocalDocumentRows([...documents], {
+            advanced: { ...defaultAdvancedFilters(), series: 'bitcoin' },
+            series: series as never,
+            hideSeriesExcluded: true,
+        });
+        expect(rows).toEqual([]);
+        expect(
+            filterLocalDocumentRows([...documents], { series: series as never, hideSeriesExcluded: true }).map((row) => row.id),
+        ).toEqual(['INV1']);
+    });
+
+    it('narrows the VAT report without offering the series view or the count', () => {
+        share('accountant');
+        mocks.rows.set('documents', { value: documents });
+        mocks.rows.set('lines', { value: [] });
+        mocks.rows.set('series', { value: series });
+        const { summary, hasBitcoinSeries, period } = useVatReport(ref(COMPANY), { seriesScope: ref('all') });
+        period.value = { preset: 'custom', customFrom: '2026-01-01', customTo: '2026-12-31' };
+
+        expect(summary.value.byCurrency[0]).toMatchObject({ documentCount: 1, turnover: 123 });
+        expect(summary.value.leftOutDocuments).toBe(0);
+        expect(hasBitcoinSeries.value).toBe(false);
     });
 });

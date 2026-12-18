@@ -3,7 +3,7 @@ title: Share a company with your accountant
 category: invoicing
 order: 7
 meta_description: Invite your accountant to a company with end-to-end encrypted sharing.
-updated: 2026-10-14
+updated: 2026-12-18
 ---
 
 # Share a company with your accountant
@@ -21,6 +21,14 @@ You can give your accountant (or a colleague) access to a company without handin
 An invited accountant does not need their own paid plan to work in a company you own.
 
 The company owner must have invoicing access. Promotional PRO access does not invite you automatically or change your role in a shared company.
+
+## What the accountant does not see
+
+A member with the **Accountant** role does not see documents of the [Bitcoin number series](/documentation/bitcoin-invoices) - Bitcoin invoices and their credit notes. They are not in the accountant's document list, cannot be opened, and are not in the accountant's VAT report, contact statistics or the invoice picker for a credit note. The alert for the VAT turnover limit counts only the documents the accountant sees. You as the owner and members with the **Member** role see everything.
+
+> This is a display rule, not data protection. A shared company syncs in full to every member's device, so these documents are stored on the accountant's device as well - the app just does not show them. The accountant still sees the number series, including the Bitcoin series, and bank payments matched to such a document. If something has to stay truly confidential, do not share the company.
+
+Bitcoin invoices remain documents of your company. If your accountant needs them, hand them over another way.
 
 ## Managing members
 

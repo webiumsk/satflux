@@ -28,7 +28,7 @@ Nulový počet přijatých dokladů znamená, že aktuálnímu výběru exportu 
 
 Doklady číslované v Bitcoin číselné řadě firmy - Bitcoin faktury a jejich dobropisy - nejsou součástí balíčku. Náhled ukáže, kolik vystavených dokladů z období zůstalo mimo; samotný balíček je nezmiňuje.
 
-Zůstávají vystavenými doklady vaší firmy: účetní je předejte zvlášť. Najdete je v seznamu dokladů přes filtr **Bitcoin** a DPH report má pro ně samostatný pohled. Firma sdílená s účetní je zobrazuje dál.
+Zůstávají vystavenými doklady vaší firmy: účetní je předejte zvlášť. Najdete je v seznamu dokladů přes filtr **Bitcoin** a DPH report má pro ně samostatný pohled. Ve sdílené firmě je člen s rolí Účetní také nevidí.
 
 ## Omezení Pohody
 

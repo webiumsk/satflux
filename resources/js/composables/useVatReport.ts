@@ -11,6 +11,7 @@ import type { EvoluDocumentLineRow, EvoluDocumentRow } from '@/evolu/documentMap
 import { BITCOIN_SERIES_PURPOSE, resolveDocumentSeriesProfile } from '@/evolu/documentSeriesProfile';
 import type { EvoluNumberSeriesRow } from '@/evolu/numberSeriesMap';
 import type { CompanyId } from '@/evolu/schema';
+import { hidesSeriesExcludedDocuments } from '@/evolu/seriesDocumentVisibility';
 import {
     type IssuePeriodState,
     resolveIssuePeriodRange,
@@ -73,6 +74,8 @@ export function useVatReport(companyId: Ref<string>, options: { seriesScope?: Re
         customTo: '',
     });
 
+    const seriesExcludedHidden = computed(() => hidesSeriesExcludedDocuments(companyId.value));
+
     const summary = computed<VatSummary>(() => {
         const range = resolveIssuePeriodRange(period.value);
         const from = range.from ?? MIN_DATE;
@@ -86,20 +89,24 @@ export function useVatReport(companyId: Ref<string>, options: { seriesScope?: Re
             documentIds.has(row.documentId),
         );
 
-        const scope = options.seriesScope?.value ?? 'all';
+        // Accountant of a shared company: always the view without these
+        // documents, also for the limit alert, and without the count of what
+        // was left out (owner decision - seriesDocumentVisibility.ts).
+        const scope = seriesExcludedHidden.value ? 'ordinary' : options.seriesScope?.value ?? 'all';
         if (scope === 'all') return buildVatSummary(companyDocuments, companyLines, { from, to });
 
         const series = toAppRows<EvoluNumberSeriesRow>(seriesRows.value);
         const wantSeriesExcluded = scope === 'bitcoin';
-        return buildVatSummary(companyDocuments, companyLines, { from, to }, {
+        const narrowed = buildVatSummary(companyDocuments, companyLines, { from, to }, {
             include: (doc) =>
                 resolveDocumentSeriesProfile(doc, series, companyDocuments).efakturaExcluded === wantSeriesExcluded,
         });
+        return seriesExcludedHidden.value ? { ...narrowed, leftOutDocuments: 0 } : narrowed;
     });
 
     /** The view by series is offered only to a company that has a Bitcoin series. */
     const hasBitcoinSeries = computed(() =>
-        seriesRows.value.some(
+        !seriesExcludedHidden.value && seriesRows.value.some(
             (row) => row.companyId === (companyId.value as CompanyId) && row.purpose === BITCOIN_SERIES_PURPOSE,
         ),
     );

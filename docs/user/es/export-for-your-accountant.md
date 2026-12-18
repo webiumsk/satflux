@@ -28,7 +28,7 @@ Una cifra de cero documentos recibidos significa que ningún gasto cumple los cr
 
 Los documentos numerados en la serie numérica Bitcoin de la empresa - las facturas Bitcoin y sus notas de crédito - no forman parte del paquete. La vista previa muestra cuántos documentos emitidos del periodo se han dejado fuera; el paquete en sí no los menciona.
 
-Siguen siendo documentos emitidos de su empresa: entréguelos a su contable por separado. Los encontrará en la lista de documentos con el filtro **Bitcoin**, y el informe de IVA tiene una vista propia para ellos. Una empresa compartida con el contable los sigue mostrando.
+Siguen siendo documentos emitidos de su empresa: entréguelos a su contable por separado. Los encontrará en la lista de documentos con el filtro **Bitcoin**, y el informe de IVA tiene una vista propia para ellos. En una empresa compartida, un miembro con el rol de contable tampoco los ve.
 
 ## Limitaciones de Pohoda
 

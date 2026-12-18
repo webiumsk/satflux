@@ -28,7 +28,7 @@ Eine Anzahl von null empfangenen Belegen bedeutet, dass keine Ausgabe für die a
 
 Belege im Bitcoin-Nummernkreis der Firma - Bitcoin-Rechnungen und ihre Gutschriften - sind nicht Teil des Pakets. Die Vorschau zeigt, wie viele ausgestellte Belege des Zeitraums ausgelassen wurden; das Paket selbst erwähnt sie nicht.
 
-Sie bleiben ausgestellte Belege Ihrer Firma: Übergeben Sie sie Ihrer Buchhaltung gesondert. Sie finden sie in der Belegliste über den Filter **Bitcoin**, und der USt-Bericht hat eine eigene Ansicht für sie. Eine mit der Buchhaltung geteilte Firma zeigt sie weiterhin.
+Sie bleiben ausgestellte Belege Ihrer Firma: Übergeben Sie sie Ihrer Buchhaltung gesondert. Sie finden sie in der Belegliste über den Filter **Bitcoin**, und der USt-Bericht hat eine eigene Ansicht für sie. In einer geteilten Firma sieht ein Mitglied mit der Rolle Buchhaltung sie ebenfalls nicht.
 
 ## Einschränkungen von Pohoda
 

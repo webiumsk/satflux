@@ -1495,6 +1495,7 @@ const isQuoteList = computed(() => activeDocumentNav.value.kind === "quote");
  */
 const showSeriesFilter = computed(() => {
   if (!localFirst || !localDocuments) return false;
+  if (localDocuments.seriesExcludedHidden.value) return false;
   if (advancedApplied.series !== "all") return true;
   const apiType = activeDocumentNav.value.apiType;
   return localDocuments.seriesRows.value.some(
@@ -2087,6 +2088,7 @@ async function runBulkLocal(action: string) {
     selectedIds: selectedIds.value,
     allDocuments,
     ...filterOpts,
+    hideSeriesExcluded: localDocuments.seriesExcludedHidden.value,
   });
 
   if (targets.length === 0) {
