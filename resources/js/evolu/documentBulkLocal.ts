@@ -65,13 +65,18 @@ export function holdsSequenceNumber(doc: EvoluDocumentRow): boolean {
 
 /**
  * Id of the explicit (non-default) series a document was numbered in - the
- * key of its own counter on the server - or null for the default series and
- * for a series this device no longer has.
+ * key of its own counter on the server - or null for the default series.
+ *
+ * A series this device no longer has keeps its id: whether it was the default
+ * one cannot be told any more, and reading it as the default would let a
+ * release look the number up there (see releaseIssuedNumber). The document's
+ * own reservation is still found by the document id.
  */
 export function explicitSeriesRef(doc: EvoluDocumentRow, allSeries: readonly EvoluNumberSeriesRow[]): string | null {
     if (!doc.numberSeriesId) return null;
     const series = allSeries.find((row) => row.id === doc.numberSeriesId && row.companyId === doc.companyId);
-    return series && series.isDefault === 0 ? String(series.id) : null;
+    if (!series) return String(doc.numberSeriesId);
+    return series.isDefault === 0 ? String(series.id) : null;
 }
 
 export function resolveBulkTargets(options: ResolveBulkTargetsOptions): EvoluDocumentRow[] {

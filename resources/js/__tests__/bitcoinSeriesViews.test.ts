@@ -186,10 +186,11 @@ describe('accountant of a shared company is not shown series-excluded documents'
 
     it('names the explicit series of a document for the release of its number', () => {
         expect(explicitSeriesRef(doc('XBT1', { numberSeriesId: 's-btc' }), series as never)).toBe('s-btc');
-        // The default series, named or not, and a series this device no longer has.
+        // The default series, named or not.
         expect(explicitSeriesRef(doc('INV1', { numberSeriesId: 's-inv' }), series as never)).toBeNull();
         expect(explicitSeriesRef(doc('INV2'), series as never)).toBeNull();
-        expect(explicitSeriesRef(doc('XBT2', { numberSeriesId: 's-gone' }), series as never)).toBeNull();
+        // A series this device no longer has is not taken for the default one.
+        expect(explicitSeriesRef(doc('XBT2', { numberSeriesId: 's-gone' }), series as never)).toBe('s-gone');
     });
 
     it('drops them from an explicit bulk selection too', () => {
