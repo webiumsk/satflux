@@ -132,15 +132,27 @@ export function isLatestForCompanyType(
 ): boolean {
     // "Top number" is per series: a Bitcoin invoice and an ordinary invoice
     // are numbered independently, so neither blocks deleting the other.
-    const seriesOf = (row: EvoluDocumentRow) =>
-        resolveSeriesForDocument([...allSeries], row.companyId, row.documentType as DocumentType, row.numberSeriesId);
-    const series = seriesOf(doc);
+    //
+    // A document whose series this device no longer has belongs to that
+    // series, not to the default one the profile falls back to (the same
+    // reading as explicitSeriesRef): among the default-series numbers it
+    // would block deleting their real top, or pass as the top itself.
+    const profileOf = (row: EvoluDocumentRow) => resolveDocumentSeriesProfile(row, allSeries);
+    const seriesKeyOf = (row: EvoluDocumentRow) => {
+        const profile = profileOf(row);
+        return profile.seriesMissing ? `missing:${row.numberSeriesId}` : (profile.series?.id ?? null);
+    };
+    const docProfile = profileOf(doc);
+    // The format of a series that is gone is not known - its numbers are
+    // then ordered by their trailing counter.
+    const series = docProfile.seriesMissing ? null : docProfile.series;
+    const seriesKey = seriesKeyOf(doc);
     const numbered = allDocuments.filter(
         (row) =>
             row.companyId === doc.companyId
             && row.documentType === doc.documentType
             && holdsSequenceNumber(row)
-            && (seriesOf(row)?.id ?? null) === (series?.id ?? null),
+            && seriesKeyOf(row) === seriesKey,
     );
     if (numbered.length === 0) {
         return true;

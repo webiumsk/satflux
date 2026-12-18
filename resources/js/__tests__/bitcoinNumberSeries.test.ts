@@ -423,6 +423,19 @@ describe("numbering in two series of one document type", () => {
         expect(isLatestForCompanyType(bitcoinFirst, docs, series)).toBe(false);
     });
 
+    it("keeps documents of a series this device no longer has apart from the default series", () => {
+        const [ordinary, bitcoinFirst, bitcoinLast] = documents();
+        const docs = [ordinary, bitcoinFirst, bitcoinLast];
+        // The Bitcoin series row is gone (not synced yet, or deleted elsewhere).
+        const series = all().filter((row) => row.id !== bitcoinLast.numberSeriesId);
+
+        // They neither block the top of the default series nor pass as it...
+        expect(isLatestForCompanyType(ordinary, docs, series)).toBe(true);
+        // ...and are still ordered among themselves.
+        expect(isLatestForCompanyType(bitcoinLast, docs, series)).toBe(true);
+        expect(isLatestForCompanyType(bitcoinFirst, docs, series)).toBe(false);
+    });
+
     it("flags Bitcoin documents on list rows", () => {
         const series = all();
         const docs = documents();
