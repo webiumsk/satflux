@@ -71,7 +71,8 @@ export type AllocatorReserveResult =
     | { ok: true; value: AllocatorReservation }
     | {
         ok: false;
-        error: "issue_requires_online" | "reserve_failed" | "company_limit" | "series_changed_after_reservation";
+        error: "issue_requires_online" | "reserve_failed" | "company_limit" | "series_changed_after_reservation"
+            | "series_purpose_conflict";
     };
 
 type BridgeCompanyRow = {
@@ -217,6 +218,12 @@ export async function reserveIssueNumber(
         // with this series would duplicate or skip a number there. A server
         // that does not know series_ref answers without the field: also a
         // counter of the default sequence, never to be used for this series.
+        //
+        // The first reservation is NOT released here to reserve afresh, even
+        // while it is unconfirmed: confirmation is best-effort, so another
+        // device may already have issued the document under that number, and
+        // freeing it would hand the number out twice. A gap in the other
+        // series (when the draft is abandoned) is the lesser harm.
         const reservedSeriesRef = data.series_ref ?? null;
         if (reservedSeriesRef !== (series?.ref ?? null)) {
             return { ok: false, error: "series_changed_after_reservation" };
@@ -235,6 +242,12 @@ export async function reserveIssueNumber(
     } catch (error: unknown) {
         if (isCompanyLimitError(error)) {
             return { ok: false, error: "company_limit" };
+        }
+        // The sequence of this series holds Bitcoin documents on the server
+        // and the series is ordinary here: no number is handed out.
+        const response = (error as { response?: { status?: number; data?: { errors?: Record<string, unknown> } } })?.response;
+        if (response?.status === 422 && response.data?.errors?.series_purpose) {
+            return { ok: false, error: "series_purpose_conflict" };
         }
         return { ok: false, error: isNetworkError(error) ? "issue_requires_online" : "reserve_failed" };
     }

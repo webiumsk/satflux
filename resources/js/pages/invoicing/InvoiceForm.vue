@@ -843,14 +843,26 @@ const discountAmount = computed(() => {
   return subtotal + tax - total;
 });
 
+/**
+ * A series switch selects the series at once and fills in the number preview,
+ * title and variable symbol a moment later. A save in between would store the
+ * new series with the other series' title - so save() waits for these.
+ */
+const pendingSeriesSwitches = new Set<Promise<void>>();
+
+function trackSeriesSwitch(operation: Promise<void>) {
+  pendingSeriesSwitches.add(operation);
+  void operation.catch(() => undefined).finally(() => pendingSeriesSwitches.delete(operation));
+}
+
 function onBitcoinDocumentToggle(event: Event) {
-  void setBitcoinDocument((event.target as HTMLInputElement).checked);
+  trackSeriesSwitch(setBitcoinDocument((event.target as HTMLInputElement).checked));
 }
 
 function onContactChange() {
   const c = selectedContact.value;
   // A buyer known to pay in Bitcoin switches the draft to the Bitcoin series.
-  void applyContactBitcoinPreference(c);
+  trackSeriesSwitch(applyContactBitcoinPreference(c));
   if (!c || form.due_date) return;
   const days = isQuote.value ? 14 : Number(c.default_payment_terms_days ?? 14);
   const base = form.issue_date ? new Date(`${form.issue_date}T12:00:00`) : new Date();
@@ -881,6 +893,7 @@ watch(documentId, () => { savedOfflineDraftId.value = null; });
 
 watch(editorRevision, () => {
   pendingTemplateApplications.clear();
+  pendingSeriesSwitches.clear();
   savedOfflineDraftId.value = null;
   issuingLocalDraft.value = false;
   saving.value = false;
@@ -903,6 +916,8 @@ async function save(downloadPdf: boolean) {
     if (localFirst) {
       // A previously selected template can still be filling in the number and title.
       if (issueDraft && pendingTemplateApplications.size) await Promise.all(pendingTemplateApplications);
+      // ...and so can a Bitcoin switch (by hand or from the chosen buyer).
+      if (issueDraft && pendingSeriesSwitches.size) await Promise.allSettled(pendingSeriesSwitches);
       if (!submission.isCurrent()) return;
       const submittedRevision = editRevision;
       const result = await saveLocalDocumentFlow(submission);

@@ -5,6 +5,7 @@ type ApiMocks = {
     create: ReturnType<typeof vi.fn>;
     reserve: ReturnType<typeof vi.fn>;
     confirm: ReturnType<typeof vi.fn>;
+    release: ReturnType<typeof vi.fn>;
 };
 
 async function loadBridge(mocks: Partial<ApiMocks> = {}) {
@@ -14,11 +15,12 @@ async function loadBridge(mocks: Partial<ApiMocks> = {}) {
         create: mocks.create ?? vi.fn(),
         reserve: mocks.reserve ?? vi.fn(),
         confirm: mocks.confirm ?? vi.fn().mockResolvedValue({}),
+        release: mocks.release ?? vi.fn().mockResolvedValue({ released: false }),
     };
     vi.doMock("@/services/api", () => ({
         invoicingApi: {
             companies: { list: api.list, create: api.create },
-            numberAllocator: { reserve: api.reserve, confirm: api.confirm },
+            numberAllocator: { reserve: api.reserve, confirm: api.confirm, release: api.release },
         },
         default: {},
     }));
@@ -140,6 +142,38 @@ describe("reserveIssueNumber", () => {
         });
         expect(await switchedBack.bridge.reserveIssueNumber(identity, "invoice", "doc-request-0104"))
             .toEqual({ ok: false, error: "series_changed_after_reservation" });
+    });
+
+    it("never frees the first reservation to reserve in the other series, confirmed or not", async () => {
+        const bitcoin = { ref: "series-bitcoin-1", format: "XBTYYYYNNNN", resetPeriod: "yearly" as const };
+        const list = vi.fn().mockResolvedValue([{ id: "co-1", legal_name: "ACME s.r.o.", registration_number: "12345678" }]);
+
+        // An unconfirmed reservation may already be a document on another
+        // device (confirmation is best-effort) - its number is not reused.
+        for (const status of ["reserved", "confirmed"]) {
+            const { bridge, api } = await loadBridge({
+                list,
+                reserve: vi.fn().mockResolvedValue({ number: "20270071", counter: 71, status, series_ref: null }),
+            });
+            expect(await bridge.reserveIssueNumber(identity, "invoice", "doc-request-0201", 0, undefined, bitcoin))
+                .toEqual({ ok: false, error: "series_changed_after_reservation" });
+            expect(api.reserve).toHaveBeenCalledTimes(1);
+            expect(api.release).not.toHaveBeenCalled();
+        }
+    });
+
+    it("reports a series the server knows as Bitcoin when an ordinary number is asked from it", async () => {
+        const conflict = Object.assign(new Error("422"), {
+            response: { status: 422, data: { errors: { series_purpose: ["This number series holds Bitcoin documents."] } } },
+        });
+        const { bridge } = await loadBridge({
+            list: vi.fn().mockResolvedValue([{ id: "co-1", legal_name: "ACME s.r.o.", registration_number: "12345678" }]),
+            reserve: vi.fn().mockRejectedValue(conflict),
+        });
+
+        expect(await bridge.reserveIssueNumber(identity, "invoice", "doc-request-0204", 0, undefined, {
+            ref: "series-once-bitcoin", format: "XBTYYYYNNNN", resetPeriod: "yearly",
+        })).toEqual({ ok: false, error: "series_purpose_conflict" });
     });
 
     it("creates a minimal identity-only bridge company when none matches", async () => {

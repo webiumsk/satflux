@@ -354,6 +354,9 @@ class DocumentSequenceService
                 $series->period_floors = $floors;
                 $series->save();
             }
+            if ($this->lowerCarriedCounter($series, $reservation)) {
+                $series->save();
+            }
 
             AuditLog::log('company.document_number_released', 'company', $company->id, [
                 'document_type' => $documentType,
@@ -363,6 +366,61 @@ class DocumentSequenceService
 
             return ['released' => true];
         });
+    }
+
+    /**
+     * The other half of carryCounterIntoResetPeriod(): a counter carried over
+     * a reset-policy change stands in another period than the reservation it
+     * came from. When that reservation is released, the carried value has to
+     * go down with it, or the freed number is never handed out again.
+     *
+     * Only a period of another kind (all / year / month) whose counter is
+     * exactly the released one and which has no reservation of its own at or
+     * above it is touched - a counter held up by its own reservations stays.
+     */
+    protected function lowerCarriedCounter(CompanyDocumentSequence $series, DocumentNumberReservation $released): bool
+    {
+        $counter = (int) $released->counter;
+        if ($counter <= 0) {
+            return false;
+        }
+        $kind = $this->periodKind($released->period_key);
+        $carriedInto = fn (?string $key, int $value): bool => $key !== null
+            && $this->periodKind($key) !== $kind
+            && $value === $counter
+            && (int) DocumentNumberReservation::query()
+                ->where('company_document_sequence_id', $series->id)
+                ->where('period_key', $key)
+                ->max('counter') < $counter;
+
+        $changed = false;
+        if ($carriedInto($series->period_key, (int) $series->last_number)) {
+            $series->last_number = $counter - 1;
+            $changed = true;
+        }
+
+        $floors = is_array($series->period_floors) ? $series->period_floors : [];
+        foreach ($floors as $key => $value) {
+            if ($carriedInto((string) $key, (int) $value)) {
+                $floors[$key] = $counter - 1;
+                $changed = true;
+            }
+        }
+        if ($changed) {
+            $series->period_floors = $floors ?: null;
+        }
+
+        return $changed;
+    }
+
+    /** "all", "year" or "month" - which reset policy a period key belongs to. */
+    protected function periodKind(?string $periodKey): string
+    {
+        return match (true) {
+            $periodKey === null, $periodKey === 'all' => 'all',
+            str_contains($periodKey, '-') => 'month',
+            default => 'year',
+        };
     }
 
     /**
@@ -870,11 +928,26 @@ class DocumentSequenceService
                 $series->format = $format;
                 $dirty = true;
             }
-            // Only ever raised: the client locks the purpose of a series
-            // with documents, so a request without it (an older client) must
-            // not make its documents sendable to e-faktura.
+            // Raised at any time. Dropped only while the sequence holds no
+            // number: once Bitcoin documents were numbered here, a request
+            // for an ordinary number (the series was changed on a device that
+            // does not know those documents, an older client) is refused -
+            // its document would be issued as ordinary and then be kept out
+            // of e-faktura and the accountant package by this very sequence.
             if ($purpose !== null && $series->client_series_purpose !== $purpose) {
                 $series->client_series_purpose = $purpose;
+                $dirty = true;
+            } elseif ($purpose === null && $series->client_series_purpose !== null) {
+                $holdsNumbers = DocumentNumberReservation::query()
+                    ->where('company_document_sequence_id', $series->id)
+                    ->where('status', '!=', DocumentNumberReservation::STATUS_VOIDED)
+                    ->exists();
+                if ($holdsNumbers) {
+                    throw ValidationException::withMessages([
+                        'series_purpose' => ['This number series holds Bitcoin documents and cannot number an ordinary document.'],
+                    ]);
+                }
+                $series->client_series_purpose = null;
                 $dirty = true;
             }
             if ($dirty) {
@@ -931,28 +1004,65 @@ class DocumentSequenceService
      */
     public function bitcoinClientSeriesIssueIds(array $issueRequestIds, ?int $userId, ?Company $company = null): array
     {
-        $issueRequestIds = array_values(array_unique(array_filter(
-            $issueRequestIds,
-            static fn (string $id): bool => $id !== '',
+        return $this->bitcoinClientSeriesValues('issue_request_id', $issueRequestIds, $userId, $company);
+    }
+
+    /**
+     * The same by document number, for an item that arrives without its
+     * document id (the export sends the id only with a Bitcoin payment link).
+     *
+     * A number, unlike a document id, is unique only within one company, so
+     * it is matched on the company of the export alone. Best effort: the
+     * reservation stores the number in the client's own format, except for a
+     * format the server cannot store (see storableClientSeriesFormat) - such
+     * a number is not recognised here and the client's own selection is the
+     * only thing that leaves the document out.
+     *
+     * @param  list<string>  $numbers
+     * @return list<string>
+     */
+    public function bitcoinClientSeriesNumbers(array $numbers, Company $company): array
+    {
+        return $this->bitcoinClientSeriesValues('number', $numbers, null, $company);
+    }
+
+    /**
+     * Reservations of Bitcoin client series in reach of this request: made by
+     * the user, on the given company, or on any company the user owns or
+     * shares - a document of a shared company is reserved by whichever member
+     * issued it, and the company-less routes name no company at all.
+     *
+     * @param  list<string>  $values
+     * @return list<string>
+     */
+    protected function bitcoinClientSeriesValues(string $column, array $values, ?int $userId, ?Company $company): array
+    {
+        $values = array_values(array_unique(array_filter(
+            $values,
+            static fn (string $value): bool => $value !== '',
         )));
-        if ($issueRequestIds === [] || ($userId === null && $company === null)) {
+        if ($values === [] || ($userId === null && $company === null)) {
             return [];
         }
 
         return DocumentNumberReservation::query()
-            ->whereIn('issue_request_id', $issueRequestIds)
+            ->whereIn($column, $values)
             ->where('status', '!=', DocumentNumberReservation::STATUS_VOIDED)
             ->where(function ($query) use ($userId, $company) {
                 if ($userId !== null) {
-                    $query->orWhere('reserved_by_user_id', $userId);
+                    $query->orWhere('reserved_by_user_id', $userId)
+                        ->orWhereIn('company_id', Company::query()
+                            ->where('user_id', $userId)
+                            ->orWhereHas('members', fn ($members) => $members->where('user_id', $userId))
+                            ->select('id'));
                 }
                 if ($company !== null) {
                     $query->orWhere('company_id', $company->id);
                 }
             })
             ->whereHas('sequence', fn ($query) => $query->where('client_series_purpose', self::CLIENT_SERIES_PURPOSE_BITCOIN))
-            ->pluck('issue_request_id')
-            ->map(static fn (mixed $id): string => (string) $id)
+            ->pluck($column)
+            ->map(static fn (mixed $value): string => (string) $value)
             ->unique()
             ->values()
             ->all();

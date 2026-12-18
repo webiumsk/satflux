@@ -121,20 +121,37 @@ class AccountantExportController extends Controller
         // mention them - owner decision). A client that does not know the
         // rule yet (stale tab, older build) may still send them: drop those
         // by the server's own record of the number reservation.
+        // An item carries its document id only together with a Bitcoin payment
+        // link (PDFs on); without the id it is matched by its number.
         $items = array_values((array) ($validated['documents'] ?? []));
+        $idOf = static fn (mixed $item): ?string => is_array($item) && is_string($item['evolu_document_id'] ?? null) && $item['evolu_document_id'] !== ''
+            ? $item['evolu_document_id']
+            : null;
+        $numberOf = static fn (mixed $item): ?string => is_array($item) && is_array($item['document'] ?? null)
+            && is_string($item['document']['number'] ?? null) && $item['document']['number'] !== ''
+            ? $item['document']['number']
+            : null;
         $bitcoinIds = $this->sequenceService->bitcoinClientSeriesIssueIds(
-            array_values(array_filter(array_map(
-                static fn (mixed $item): mixed => is_array($item) ? ($item['evolu_document_id'] ?? null) : null,
-                $items,
-            ), 'is_string')),
+            array_values(array_filter(array_map($idOf, $items), 'is_string')),
             $request->user()?->id,
             $auditCompany,
         );
-        if ($bitcoinIds !== []) {
+        // A number is unique only within one company: it is matched on the
+        // company the package is built for, and not at all on the route that
+        // names no company.
+        $bitcoinNumbers = $auditCompany === null ? [] : $this->sequenceService->bitcoinClientSeriesNumbers(
+            array_values(array_filter(array_map(
+                static fn (mixed $item): ?string => $idOf($item) === null ? $numberOf($item) : null,
+                $items,
+            ), 'is_string')),
+            $auditCompany,
+        );
+        if ($bitcoinIds !== [] || $bitcoinNumbers !== []) {
             $kept = array_values(array_filter(
                 $items,
-                static fn (mixed $item): bool => ! is_array($item)
-                    || ! in_array($item['evolu_document_id'] ?? null, $bitcoinIds, true),
+                static fn (mixed $item): bool => $idOf($item) !== null
+                    ? ! in_array($idOf($item), $bitcoinIds, true)
+                    : ! in_array($numberOf($item), $bitcoinNumbers, true),
             ));
             $options = $options->withExcludedSeriesDocuments(
                 $options->excludedSeriesDocuments + count($items) - count($kept),

@@ -1,6 +1,6 @@
 import type { EvoluDocumentRow } from "./documentMap";
 import type { EvoluNumberSeriesRow } from "./numberSeriesMap";
-import { counterDigitsInFormat } from "./numberSeriesFormat";
+import { counterDigitsInFormat, parseDocumentNumber } from "./numberSeriesFormat";
 
 /**
  * Document-number gap report (GoBD): sequential numbering may contain gaps
@@ -68,6 +68,28 @@ function counterDigitsByType(
     return byType;
 }
 
+/**
+ * A document numbered in an explicit series is read with that series' whole
+ * format: the counter may stand anywhere in the number and may have outgrown
+ * its width, which the trailing-digits reading gets wrong. The rest of the
+ * number (year, month, literals) is the group it is counted in.
+ */
+function parseCounterWithFormat(number: string, format: string): { prefix: string; counter: number } | null {
+    const trimmed = number.trim();
+    const parsed = parseDocumentNumber(format, trimmed);
+    if (!parsed) return null;
+    const padded = String(parsed.counter).padStart(counterDigitsInFormat(format), "0");
+    if (trimmed.endsWith(padded)) {
+        return { prefix: trimmed.slice(0, -padded.length), counter: parsed.counter };
+    }
+    const at = trimmed.lastIndexOf(padded);
+    if (at < 0) return null;
+    return {
+        prefix: `${trimmed.slice(0, at)}${"N".repeat(padded.length)}${trimmed.slice(at + padded.length)}`,
+        counter: parsed.counter,
+    };
+}
+
 function parseCounter(number: string, digits: number): { prefix: string; counter: number } | null {
     const trimmed = number.trim();
     if (trimmed.length < digits) return null;
@@ -89,10 +111,14 @@ export function buildNumberGapReport(
     // A document numbered in an explicit series (a Bitcoin series) is parsed
     // with that series' own counter width, not the default series' one.
     const digitsBySeriesId = new Map<string, number>();
+    const formatBySeriesId = new Map<string, string>();
     for (const row of series) {
         if (row.companyId !== companyId) continue;
         const digits = counterDigitsInFormat(row.format);
-        if (digits > 0) digitsBySeriesId.set(row.id, digits);
+        if (digits > 0) {
+            digitsBySeriesId.set(row.id, digits);
+            formatBySeriesId.set(row.id, row.format);
+        }
     }
 
     type Group = {
@@ -108,7 +134,9 @@ export function buildNumberGapReport(
         const digits = (doc.numberSeriesId ? digitsBySeriesId.get(doc.numberSeriesId) : undefined)
             ?? digitsByType.get(doc.documentType)
             ?? FALLBACK_COUNTER_DIGITS;
-        const parsed = parseCounter(doc.number, digits);
+        const explicitFormat = doc.numberSeriesId ? formatBySeriesId.get(doc.numberSeriesId) : undefined;
+        const parsed = (explicitFormat ? parseCounterWithFormat(doc.number, explicitFormat) : null)
+            ?? parseCounter(doc.number, digits);
         if (!parsed) continue;
 
         const key = `${doc.documentType} ${parsed.prefix}`;

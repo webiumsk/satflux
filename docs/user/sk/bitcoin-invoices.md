@@ -78,7 +78,7 @@ DPH report má pre firmu s Bitcoin radom pole **Číselný rad**. Otvára sa s v
 
 Člen s rolou **Účtovník** Bitcoin faktúry a ich dobropisy nevidí - ani v zozname, ani v DPH reporte. Je to pravidlo zobrazenia, nie ochrana údajov; podrobnosti sú v článku [Zdieľanie firmy s účtovníkom](/documentation/share-with-accountant).
 
-**Dobropis** vytvorený z Bitcoin faktúry sa čísluje v Bitcoin rade dobropisov. Ak ste tento rad odstránili, dobropis použije predvolený rad dobropisov. V oboch prípadoch sa cez eFaktúru neodosiela.
+**Dobropis** vytvorený z Bitcoin faktúry sa čísluje v Bitcoin rade dobropisov a cez eFaktúru sa neodosiela. V bežnom rade ho vystaviť nemožno: ak ste Bitcoin rad dobropisov odstránili, Satflux vás najprv požiada o jeho opätovné vytvorenie (**Zapnúť Bitcoin faktúry**, alebo rad pridajte ručne).
 
 ## Dobré vedieť
 

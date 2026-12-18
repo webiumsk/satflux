@@ -78,7 +78,7 @@ For a company with a Bitcoin series the VAT report has a **Number series** field
 
 A member with the **Accountant** role does not see Bitcoin invoices and their credit notes - neither in the list nor in the VAT report. It is a display rule, not data protection; see [Share a company with your accountant](/documentation/share-with-accountant).
 
-A **credit note** created from a Bitcoin invoice is numbered in the Bitcoin credit-note series. If you removed that series, the credit note uses your default credit-note series. In both cases it is not sent through e-invoicing.
+A **credit note** created from a Bitcoin invoice is numbered in the Bitcoin credit-note series and is not sent through e-invoicing. It cannot be issued in an ordinary series: if you removed the Bitcoin credit-note series, Satflux asks you to create it again first (**Enable Bitcoin invoices**, or add the series by hand).
 
 ## Good to know
 

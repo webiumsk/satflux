@@ -206,6 +206,35 @@ class CompanyNumberAllocatorClientSeriesTest extends TestCase
     }
 
     #[Test]
+    public function numbers_released_across_a_reset_policy_change_are_handed_out_again(): void
+    {
+        $never = ['series_format' => 'XBTNNNN', 'series_reset_period' => 'never'];
+        $yearly = ['series_format' => 'XBTNNNN', 'series_reset_period' => 'yearly', 'local_high_counter' => 0];
+        foreach ([1, 2, 3] as $counter) {
+            $this->reserve($this->bitcoin("doc-never-{$counter}", $never))->assertOk();
+        }
+        $this->reserve($this->bitcoin('doc-yearly-4', $yearly))
+            ->assertOk()
+            ->assertJsonPath('data.counter', 4);
+
+        // The two newest documents are deleted, newest first: one numbered
+        // after the policy change, one before it.
+        foreach (['doc-yearly-4', 'doc-never-3'] as $issueRequestId) {
+            $this->actingAs($this->user)->postJson(
+                "/api/invoicing/companies/{$this->company->id}/number-allocator/release",
+                ['document_type' => 'invoice', 'issue_request_id' => $issueRequestId],
+            )->assertOk()->assertJsonPath('data.released', true);
+        }
+
+        // The counter carried into the yearly period goes down with the
+        // reservation it came from - 3 is free again, not skipped.
+        $this->reserve($this->bitcoin('doc-yearly-next', $yearly))
+            ->assertOk()
+            ->assertJsonPath('data.counter', 3)
+            ->assertJsonPath('data.number', 'XBT0003');
+    }
+
+    #[Test]
     public function a_format_the_server_cannot_store_does_not_block_the_reservation(): void
     {
         $this->reserve($this->bitcoin('doc-odd-format', ['series_format' => 'XBT-YYYY/NNNN']))
@@ -263,7 +292,7 @@ class CompanyNumberAllocatorClientSeriesTest extends TestCase
     }
 
     #[Test]
-    public function the_purpose_of_a_client_series_is_recorded_and_never_cleared(): void
+    public function the_purpose_of_a_client_series_is_recorded_and_kept_while_it_holds_numbers(): void
     {
         $this->reserve($this->bitcoin('doc-purpose-1'))->assertOk();
         $this->assertDatabaseHas('company_document_sequences', [
@@ -272,16 +301,39 @@ class CompanyNumberAllocatorClientSeriesTest extends TestCase
             'client_series_purpose' => 'bitcoin',
         ]);
 
-        // A request without the purpose (an older client) leaves it in place.
-        $this->reserve($this->bitcoin('doc-purpose-2', ['series_purpose' => null]))->assertOk();
+        // The series was made ordinary on a device that does not know its
+        // documents: no ordinary number is handed out from a sequence that
+        // holds Bitcoin documents, and the purpose stays.
+        $this->reserve($this->bitcoin('doc-purpose-2', ['series_purpose' => null]))
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['series_purpose']);
         $this->assertDatabaseHas('company_document_sequences', [
             'client_series_ref' => self::BITCOIN_SERIES,
             'client_series_purpose' => 'bitcoin',
         ]);
+        $this->assertDatabaseMissing('document_number_reservations', ['issue_request_id' => 'doc-purpose-2']);
 
         $this->reserve($this->bitcoin('doc-purpose-bad', ['series_purpose' => 'cash']))
             ->assertStatus(422)
             ->assertJsonValidationErrors(['series_purpose']);
+    }
+
+    #[Test]
+    public function a_series_that_holds_no_number_may_become_ordinary_again(): void
+    {
+        $this->reserve($this->bitcoin('doc-only'))->assertOk();
+        $this->actingAs($this->user)->postJson(
+            "/api/invoicing/companies/{$this->company->id}/number-allocator/release",
+            ['document_type' => 'invoice', 'issue_request_id' => 'doc-only'],
+        )->assertOk()->assertJsonPath('data.released', true);
+
+        $this->reserve($this->bitcoin('doc-ordinary', ['series_purpose' => null]))
+            ->assertOk()
+            ->assertJsonPath('data.counter', 1);
+        $this->assertDatabaseHas('company_document_sequences', [
+            'client_series_ref' => self::BITCOIN_SERIES,
+            'client_series_purpose' => null,
+        ]);
     }
 
     #[Test]

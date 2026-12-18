@@ -11,18 +11,26 @@ vi.mock('@/evolu/client', () => ({
     allDocumentsQuery: 'documents',
     allDocumentLinesQuery: 'lines',
     allNumberSeriesQuery: 'series',
+    allContactsQuery: 'contacts',
     useInvoicingEvolu: () => ({ loadQuery: () => Promise.resolve([]) }),
 }));
-vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
+vi.mock('@/evolu/flags', () => ({ isInvoicingLocalFirst: () => true }));
+vi.mock('vue-i18n', async (load) => ({
+    ...await load<typeof import('vue-i18n')>(),
+    useI18n: () => ({ t: (key: string) => key }),
+}));
 
 import InvoicingDocumentFilterBar from '@/components/invoicing/InvoicingDocumentFilterBar.vue';
 import { defaultAdvancedFilters } from '@/composables/useInvoicingDocumentListFilters';
 import { defaultIssuePeriodState } from '@/composables/useInvoicingIssuePeriod';
 import { useVatReport, type VatReportSeriesScope } from '@/composables/useVatReport';
+import { useInvoicingContact } from '@/composables/useInvoicingContacts';
+import { nextTick } from 'vue';
 import { clearCompanyShares, setCompanyShare, type CompanyShareRole } from '@/evolu/companyShareRegistry';
 import { hidesSeriesExcludedDocuments, withoutHiddenSeriesDocuments } from '@/evolu/seriesDocumentVisibility';
 import type { EvoluDocumentRow } from '@/evolu/documentMap';
 import { filterLocalDocumentRows } from '@/evolu/documentListFilters';
+import { resolveBulkTargets } from '@/evolu/documentBulkLocal';
 
 const COMPANY = 'company-1';
 
@@ -174,6 +182,36 @@ describe('accountant of a shared company is not shown series-excluded documents'
         expect(
             filterLocalDocumentRows([...documents], { series: series as never, hideSeriesExcluded: true }).map((row) => row.id),
         ).toEqual(['INV1']);
+    });
+
+    it('drops them from an explicit bulk selection too', () => {
+        const options = {
+            companyId: COMPANY as never,
+            selectAll: false,
+            selectedIds: ['INV1', 'XBT1', 'CN1'],
+            allDocuments: [...documents],
+            series: series as never,
+        };
+        expect(resolveBulkTargets({ ...options, hideSeriesExcluded: true }).map((row) => row.id)).toEqual(['INV1']);
+        expect(resolveBulkTargets(options).map((row) => row.id)).toEqual(['INV1', 'XBT1', 'CN1']);
+    });
+
+    it('recounts contact statistics when the role changes, without handing out a new contact', async () => {
+        const forContact = documents.map((row) => ({ ...row, contactId: 'contact-1' }));
+        mocks.rows.set('documents', { value: forContact });
+        mocks.rows.set('series', { value: series });
+        mocks.rows.set('contacts', { value: [{ id: 'contact-1', companyId: COMPANY, name: 'Satoshi s.r.o.', isActive: 1 }] });
+
+        const { contact } = useInvoicingContact(ref(COMPANY), ref('contact-1'));
+        const first = contact.value;
+        // The ordinary and the Bitcoin invoice (a credit note is not an invoice).
+        expect(first?.stats?.invoiced_count).toBe(2);
+
+        // The edit form watches the contact object: it must stay the same one.
+        share('accountant');
+        await nextTick();
+        expect(contact.value).toBe(first);
+        expect(contact.value?.stats?.invoiced_count).toBe(1);
     });
 
     it('narrows the VAT report without offering the series view or the count', () => {

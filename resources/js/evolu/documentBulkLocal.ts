@@ -8,6 +8,7 @@ import {
     markLocalDocumentPaid,
 } from "./documentCrud";
 import { resolveSeriesForDocument, syncNumberSeriesCounterFromDocuments } from "./numberSeriesCrud";
+import { resolveDocumentSeriesProfile } from "./documentSeriesProfile";
 import { documentNumberSortKey } from "./numberSeriesFormat";
 import { reverseDocumentStockOnCancelAsync } from "./documentStockMovement";
 import {
@@ -72,7 +73,14 @@ export function resolveBulkTargets(options: ResolveBulkTargetsOptions): EvoluDoc
     }
 
     const idSet = new Set(selectedIds);
-    return companyDocs.filter((row) => idSet.has(row.id));
+    const selected = companyDocs.filter((row) => idSet.has(row.id));
+    if (!filterOpts.hideSeriesExcluded) {
+        return selected;
+    }
+    // A selection made before the member's role changed may still name
+    // documents that are no longer shown to them.
+    const series = filterOpts.series ?? [];
+    return selected.filter((row) => !resolveDocumentSeriesProfile(row, series, companyDocs).efakturaExcluded);
 }
 
 export function hasBlockingRelations(

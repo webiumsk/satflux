@@ -219,6 +219,9 @@ function resolveLocalContactId(
     if (existing) {
         // Shops without company-field support must not erase saved tax identity.
         Object.assign(form, preserveWooBuyerTaxIdentity(form, existing));
+        // The shop knows nothing about it: leave the stored preference alone
+        // (the empty form's default would clear it).
+        form.prefers_bitcoin = undefined;
         const updated = updateLocalContactFromForm(evolu, existing.id as ContactId, form, false);
         if (!updated.ok) {
             return { ok: false, error: "contact_create_failed" };

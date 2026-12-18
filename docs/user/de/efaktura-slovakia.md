@@ -67,7 +67,7 @@ Diese erste Versandversion lehnt Dokumente mit Positions- oder Rechnungsrabatten
 
 Öffnen Sie für ein berechtigtes slowakisches Unternehmen mit voller Umsatzsteuerregistrierung eine ausgestellte inländische B2B-Rechnung oder Gutschrift und wählen Sie **E-Rechnung senden**. Speichern Sie zuerst die richtige Unternehmensverbindung. Aussteller und Zugangsdaten müssen zum selben Unternehmen gehören. Automatischer Versand über ePostman bleibt deaktiviert.
 
-Belege eines Bitcoin-Nummernkreises werden nicht zum Versand angeboten - ihre Detailansicht zeigt statt **E-Rechnung senden** einen Hinweis. Siehe [Bitcoin-Rechnungen](/documentation/bitcoin-invoices).
+Belege eines Bitcoin-Nummernkreises werden nicht zum Versand angeboten - solange der Beleg den Status **Ausgestellt** hat, zeigt seine Detailansicht statt **E-Rechnung senden** einen Hinweis. Nach der Zahlung wird der E-Rechnungs-Bereich nicht angezeigt, wie bei anderen Belegen auch. Siehe [Bitcoin-Rechnungen](/documentation/bitcoin-invoices).
 
 Eine erfolgreiche Übermittlung bedeutet **zur Verarbeitung angenommen**. Zustellung und Steuermeldung werden bei eingerichtetem Enterprise-API-Schlüssel getrennt angezeigt. Der Link zum ePostman-Portal bleibt für die passende Produktiv- oder Testumgebung verfügbar.
 

@@ -2249,6 +2249,9 @@
     "issue_error_series_changed_after_reservation": "Für diesen Entwurf wurde bereits eine Nummer in einem anderen Nummernkreis reserviert. Stellen Sie die Bitcoin-Einstellung zurück oder kopieren Sie den Entwurf und stellen Sie die Kopie aus.",
     "issue_error_bitcoin_series_requires_store": "Eine Bitcoin-Rechnung braucht den mit dieser Firma verknüpften Store. Verknüpfen Sie ihn zuerst in den Firmeneinstellungen.",
     "issue_error_bitcoin_series_requires_btc_payment": "Bei einer Bitcoin-Rechnung muss die Bitcoin-Zahlung aktiviert sein, damit sie den Zahlungs-QR-Code trägt.",
+    "issue_error_series_purpose_conflict": "In diesem Nummernkreis sind bereits Bitcoin-Belege ausgestellt, deshalb kann darin kein gewöhnlicher Beleg ausgestellt werden. Schalten Sie die Bitcoin-Einstellung am Beleg aus oder kennzeichnen Sie den Nummernkreis wieder als Bitcoin-Nummernkreis.",
+    "issue_error_bitcoin_credit_note_requires_series": "Die Gutschrift zu einer Bitcoin-Rechnung wird im Bitcoin-Nummernkreis für Gutschriften nummeriert. Schalten Sie am Beleg Bitcoin-Gutschrift ein; fehlt der Nummernkreis, legen Sie ihn in den Einstellungen der Nummernkreise an.",
+    "issue_error_credit_note_source_unavailable": "Die Rechnung, die diese Gutschrift korrigiert, ist noch nicht auf diesem Gerät. Warten Sie, bis die Synchronisierung abgeschlossen ist, und versuchen Sie es erneut.",
     "issue_error_bitcoin_series_payment_locked": "Die Bitcoin-Zahlung einer ausgestellten Bitcoin-Rechnung kann nicht geändert werden.",
     "history_business_document_efaktura_skipped": "Nicht per E-Rechnung versendet - Bitcoin-Nummernkreis",
     "efaktura_panel_excluded_unavailable": "Der Nummernkreis dieses Belegs ist auf diesem Gerät noch nicht verfügbar, daher ist der Versand per E-Rechnung angehalten. Warten Sie, bis die Synchronisierung abgeschlossen ist, und öffnen Sie den Beleg erneut."

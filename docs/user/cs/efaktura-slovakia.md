@@ -67,7 +67,7 @@ Tato první verze odesílání odmítne doklady se slevou na položce nebo faktu
 
 U oprávněné slovenské firmy, která je plným plátcem DPH, otevřete vystavenou tuzemskou B2B fakturu nebo dobropis a zvolte **Odeslat e-fakturu**. Nejprve uložte správné firemní propojení. Vystavitel i přístupové údaje musí patřit stejné firmě. Automatické odesílání přes ePostman zůstává vypnuté.
 
-Doklady z Bitcoin číselné řady se k odeslání nenabízejí - na jejich detailu je místo **Odeslat e-fakturu** informace. Viz [Bitcoin faktury](/documentation/bitcoin-invoices).
+Doklady z Bitcoin číselné řady se k odeslání nenabízejí - dokud je doklad ve stavu **Vystavená**, je na jeho detailu místo **Odeslat e-fakturu** informace. Po úhradě se panel e-faktury nezobrazuje, stejně jako u jiných dokladů. Viz [Bitcoin faktury](/documentation/bitcoin-invoices).
 
 Úspěšné podání znamená **přijetí ke zpracování**. Doručení a daňové hlášení se zobrazují odděleně, pokud je nastaven Enterprise API klíč. Odkaz do portálu ePostman zůstává dostupný pro stejné produkční nebo testovací prostředí.
 

@@ -104,11 +104,21 @@ export function seriesFormatsCollide(formatA: string, formatB: string, date = ne
     const b = formatB.trim().toUpperCase();
     if (!a || !b) return false;
     if (a === b) return true;
-    return (
-        parseDocumentNumber(b, formatDocumentNumber(a, 1, date)) !== null
-        || parseDocumentNumber(a, formatDocumentNumber(b, 1, date)) !== null
+    // Two formats may meet only at some counters (a literal digit next to
+    // the counter, a counter outgrowing its width), so the first number
+    // alone does not tell.
+    return COLLISION_SAMPLE_COUNTERS.some(
+        (counter) =>
+            parseDocumentNumber(b, formatDocumentNumber(a, counter, date)) !== null
+            || parseDocumentNumber(a, formatDocumentNumber(b, counter, date)) !== null,
     );
 }
+
+/** 1-200 (every last digit and two-digit ending) and the width boundaries. */
+const COLLISION_SAMPLE_COUNTERS: readonly number[] = [
+    ...Array.from({ length: 200 }, (_, index) => index + 1),
+    ...[3, 4, 5, 6, 7, 8].flatMap((digits) => [10 ** digits - 1, 10 ** digits, 10 ** digits + 1]),
+];
 
 /** Any (also draft) document that explicitly points at the series. */
 export function isSeriesReferencedByDocuments(
@@ -116,6 +126,24 @@ export function isSeriesReferencedByDocuments(
     documents: readonly EvoluDocumentRow[],
 ): boolean {
     return documents.some((doc) => doc.numberSeriesId === seriesId);
+}
+
+/**
+ * Numbered documents that name no series are numbered in the default series
+ * of their type - they belong to it as much as the explicit ones.
+ */
+function hasImplicitDefaultDocuments(
+    series: EvoluNumberSeriesRow,
+    documents: readonly EvoluDocumentRow[],
+): boolean {
+    return series.isDefault !== 0 && documents.some(
+        (doc) =>
+            !doc.numberSeriesId
+            && doc.companyId === series.companyId
+            && doc.documentType === series.documentType
+            && doc.status !== "draft"
+            && Boolean(doc.number),
+    );
 }
 
 function purposeGuardError(
@@ -141,6 +169,11 @@ function purposeGuardError(
         const typeChanges = documentType !== existing.documentType;
         if (context.documents) {
             if ((purposeChanges || typeChanges) && isSeriesReferencedByDocuments(existing.id, context.documents)) {
+                return "purpose_locked";
+            }
+            // The default series turned into a Bitcoin series (and so no
+            // longer the default) would leave its ordinary documents behind.
+            if (purposeChanges && hasImplicitDefaultDocuments(existing, context.documents)) {
                 return "purpose_locked";
             }
         } else if (purposeChanges || (typeChanges && isBitcoinSeries(existing))) {

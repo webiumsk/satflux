@@ -2249,6 +2249,9 @@
     "issue_error_series_changed_after_reservation": "Pro tento koncept už bylo rezervováno číslo v jiné řadě. Vraťte nastavení Bitcoin faktury zpět, nebo koncept zkopírujte a vystavte kopii.",
     "issue_error_bitcoin_series_requires_store": "Bitcoin faktura potřebuje obchod připojený k této firmě. Nejprve jej připojte v nastavení firmy.",
     "issue_error_bitcoin_series_requires_btc_payment": "Bitcoin faktura musí mít zapnutou platbu Bitcoinem, aby měla platební QR kód.",
+    "issue_error_series_purpose_conflict": "V této číselné řadě jsou už vystavené Bitcoin doklady, proto v ní nelze vystavit běžný doklad. Vypněte na dokladu nastavení Bitcoin, nebo řadu znovu označte jako Bitcoin řadu.",
+    "issue_error_bitcoin_credit_note_requires_series": "Dobropis k Bitcoin faktuře se čísluje v Bitcoin řadě dobropisů. Zapněte na dokladu Bitcoin dobropis; pokud řada chybí, vytvořte ji v nastavení číselných řad.",
+    "issue_error_credit_note_source_unavailable": "Faktura, kterou tento dobropis opravuje, ještě není na tomto zařízení. Počkejte na dokončení synchronizace a zkuste to znovu.",
     "issue_error_bitcoin_series_payment_locked": "Platbu Bitcoinem na vystavené Bitcoin faktuře nelze změnit.",
     "history_business_document_efaktura_skipped": "Neodesláno přes eFakturu - Bitcoin číselná řada",
     "efaktura_panel_excluded_unavailable": "Číselná řada tohoto dokladu ještě není na tomto zařízení dostupná, proto je odeslání přes eFakturu pozastaveno. Počkejte na dokončení synchronizace a doklad otevřete znovu."

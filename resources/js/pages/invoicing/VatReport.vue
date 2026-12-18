@@ -43,7 +43,8 @@
       </button>
     </template>
 
-    <!-- A narrowed report says so, on screen, in the CSV name and in print. -->
+    <!-- The narrowed default view says so on screen. The CSV name and the
+         printed heading name only the Bitcoin view (owner decision pending). -->
     <p
       v-if="!loading && !loadError && seriesScope === 'ordinary' && summary.leftOutDocuments > 0"
       class="mb-4 text-xs text-amber-700"

@@ -319,6 +319,7 @@ const creditNoteErrors: Record<string, string> = {
   cancelled: "common.error",
   not_issued: "common.error",
   no_number: "common.error",
+  bitcoin_credit_note_requires_series: "invoicing.issue_error_bitcoin_credit_note_requires_series",
 };
 
 async function createLocalCreditNote(invoiceId: string) {

@@ -5311,6 +5311,9 @@
     "issue_error_series_changed_after_reservation": "Ya se reservó un número para este borrador en otra serie. Vuelva a cambiar el ajuste Bitcoin o copie el borrador y emita la copia.",
     "issue_error_bitcoin_series_requires_store": "Una factura Bitcoin necesita la tienda vinculada a esta empresa. Vincúlela primero en los ajustes de la empresa.",
     "issue_error_bitcoin_series_requires_btc_payment": "Una factura Bitcoin debe tener activado el pago en Bitcoin para llevar el código QR de pago.",
+    "issue_error_series_purpose_conflict": "En esta serie numérica ya hay documentos Bitcoin emitidos, por lo que no se puede emitir en ella un documento ordinario. Desactive el ajuste Bitcoin en el documento o vuelva a marcar la serie como serie Bitcoin.",
+    "issue_error_bitcoin_credit_note_requires_series": "La nota de crédito de una factura Bitcoin se numera en la serie Bitcoin de notas de crédito. Active Nota de crédito Bitcoin en el documento; si falta la serie, créela en los ajustes de series numéricas.",
+    "issue_error_credit_note_source_unavailable": "La factura que corrige esta nota de crédito aún no está en este dispositivo. Espere a que termine la sincronización e inténtelo de nuevo.",
     "issue_error_bitcoin_series_payment_locked": "El pago en Bitcoin de una factura Bitcoin emitida no se puede cambiar.",
     "history_business_document_efaktura_skipped": "No enviado por facturación electrónica - serie numérica Bitcoin",
     "efaktura_panel_excluded_unavailable": "La serie numérica de este documento aún no está disponible en este dispositivo, por lo que el envío por facturación electrónica está en pausa. Espere a que termine la sincronización y vuelva a abrir el documento."

@@ -67,7 +67,7 @@ Táto prvá verzia odosielania odmietne doklady so zľavou na položke alebo fak
 
 Pri oprávnenej slovenskej firme, ktorá je plným platiteľom DPH, otvorte vystavenú tuzemskú B2B faktúru alebo dobropis a vyberte **Odoslať e-faktúru**. Najskôr uložte správne firemné pripojenie. Vystaviteľ aj prístupové údaje musia patriť rovnakej firme. Automatické odosielanie cez ePostman zostáva vypnuté.
 
-Doklady z Bitcoin číselného radu sa na odoslanie neponúkajú - na ich detaile je namiesto **Odoslať e-faktúru** informácia. Pozrite [Bitcoin faktúry](/documentation/bitcoin-invoices).
+Doklady z Bitcoin číselného radu sa na odoslanie neponúkajú - kým je doklad v stave **Vystavená**, na jeho detaile je namiesto **Odoslať e-faktúru** informácia. Po úhrade sa panel e-faktúry nezobrazuje, rovnako ako pri iných dokladoch. Pozrite [Bitcoin faktúry](/documentation/bitcoin-invoices).
 
 Úspešné podanie znamená **prijatie na spracovanie**. Doručenie a daňové hlásenie sa zobrazujú oddelene, ak je nastavený Enterprise API kľúč. Odkaz do portálu ePostman zostáva dostupný pre rovnaké produkčné alebo testovacie prostredie.
 

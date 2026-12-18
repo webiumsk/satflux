@@ -32,6 +32,27 @@ describe("contact that pays in Bitcoin", () => {
         expect(contactPayloadFromForm({ ...legacyForm, prefers_bitcoin: false } as never, false).prefersBitcoin).toBe(0);
     });
 
+    it("keeps the stored preference when a historical import updates the contact", async () => {
+        const { resolveLocalContact } = await import("@/evolu/documentImportLocal");
+        const update = vi.fn((_table: string, row: Record<string, unknown>) => ({ ok: true as const, value: { id: row.id } }));
+        const existing = {
+            id: "contact-1",
+            companyId: "company-1",
+            ...contactPayloadFromForm({ ...emptyContactForm(), name: "Satoshi s.r.o.", prefers_bitcoin: true }, false),
+        } as unknown as EvoluContactRow;
+
+        const result = resolveLocalContact(
+            { update } as never,
+            "company-1" as never,
+            [existing],
+            { name: "Satoshi s.r.o.", city: "Bratislava" } as never,
+            false,
+        );
+
+        expect(result).toMatchObject({ contactId: "contact-1", linked: true });
+        expect(update).toHaveBeenCalledWith("contact", expect.objectContaining({ id: "contact-1", prefersBitcoin: 1 }));
+    });
+
     it("reads a contact saved before the flag existed as not paying in Bitcoin", () => {
         const legacy = { ...contactPayloadFromForm({ ...emptyContactForm(), name: "Old" }, false) } as Record<string, unknown>;
         delete legacy.prefersBitcoin;

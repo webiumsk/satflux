@@ -634,6 +634,19 @@ export async function issueLocalDocumentAsync(
     // fall back to the default series - it would become an ordinary invoice.
     const seriesProfile = resolveDocumentSeriesProfile(draft, series, documents);
     if (seriesProfile.seriesMissing) return { ok: false as const, error: "number_series_missing" as const };
+    // The credit note of a Bitcoin invoice is numbered in the Bitcoin series
+    // of credit notes, never in an ordinary one: there it would leave a hole
+    // in what the accountant sees, and its number reservation would not tell
+    // the server to keep it out of e-faktura. While the corrected invoice (or
+    // its series) is not on this device yet, that cannot be decided.
+    if (draft.documentType === "credit_note" && !seriesProfile.bitcoin) {
+        if (seriesProfile.efakturaExcludedBy === "source_document") {
+            return { ok: false as const, error: "bitcoin_credit_note_requires_series" as const };
+        }
+        if (seriesProfile.efakturaExcludedBy === "series_unavailable") {
+            return { ok: false as const, error: "credit_note_source_unavailable" as const };
+        }
+    }
     const bitcoinError = bitcoinDocumentError(
         {
             documentType: draft.documentType,
@@ -720,7 +733,10 @@ export async function issueLocalDocumentAsync(
     const currentSeriesProfile = resolveDocumentSeriesProfile(
         currentDraft, toAppRows<EvoluNumberSeriesRow>(currentSeries), toAppRows<EvoluDocumentRow>(currentDocuments),
     );
-    if (currentSeriesProfile.seriesMissing || issueSeriesRevision(currentSeriesProfile.series) !== seriesRevision) {
+    // The same holds for what the profile says about e-faktura - for a credit
+    // note that depends on the corrected invoice and its series as well.
+    if (currentSeriesProfile.seriesMissing || issueSeriesRevision(currentSeriesProfile.series) !== seriesRevision
+        || currentSeriesProfile.efakturaExcludedBy !== seriesProfile.efakturaExcludedBy) {
         return { ok: false as const, error: "number_series_missing" as const };
     }
 
@@ -1394,11 +1410,16 @@ export function createLocalCreditNoteFromInvoice(
     payload.payment_btc_enabled = false;
     payload.payment_bank_enabled = false;
     // The credit note of a Bitcoin invoice goes to the Bitcoin series of
-    // credit notes. Without one it is numbered in the default series - and
-    // still stays out of e-faktura (resolveDocumentSeriesProfile).
-    payload.number_series_id = resolveDocumentSeriesProfile(invoice, allSeries).bitcoin
-        ? (resolveBitcoinSeries(allSeries, invoice.companyId, "credit_note")?.id ?? null)
-        : null;
+    // credit notes - and only there (see issueLocalDocumentAsync). Without
+    // that series the user is told to create it first.
+    payload.number_series_id = null;
+    if (resolveDocumentSeriesProfile(invoice, allSeries).bitcoin) {
+        const bitcoinSeries = resolveBitcoinSeries(allSeries, invoice.companyId, "credit_note");
+        if (!bitcoinSeries) {
+            return { ok: false as const, error: "bitcoin_credit_note_requires_series" as const };
+        }
+        payload.number_series_id = bitcoinSeries.id;
+    }
 
     const result = saveLocalDocument(evolu, invoice.companyId, payload, {
         ...saveOptions,

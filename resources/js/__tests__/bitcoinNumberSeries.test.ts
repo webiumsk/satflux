@@ -114,6 +114,15 @@ describe("Bitcoin series formats", () => {
         expect(seriesFormatsCollide("YYYYNNNN", "XBTYYYYNNNN")).toBe(false);
     });
 
+    it("detects formats that meet only at some counters", () => {
+        // XBT0015 is number 15 of the second format and number 1 of the first.
+        expect(seriesFormatsCollide("XBTNN5", "XBTNNNN")).toBe(true);
+        // A literal digit before the counter: X1001 is 1 here and 1001 there.
+        expect(seriesFormatsCollide("X1NNN", "XNNNN")).toBe(true);
+        // A different literal keeps two otherwise equal formats apart.
+        expect(seriesFormatsCollide("XBTNNNN", "XBDNNNN")).toBe(false);
+    });
+
     it("keeps the built-in Bitcoin formats apart from every seeded default", () => {
         const defaults = localizedDefaultSeries((key) => key);
         for (const def of defaults) {
@@ -219,6 +228,25 @@ describe("Bitcoin series rules", () => {
             lastNumber: "5",
             purpose: "bitcoin",
         }));
+    });
+
+    it("does not turn the default series into a Bitcoin series under its ordinary documents", () => {
+        const evolu = fakeEvolu();
+        const defaults = makeSeries();
+        // Numbered in the default series without naming it.
+        const documents = [makeDocument(`INV${year}0001`)];
+        const toBitcoin = form({ name: "Invoices", format: "INVYYYYNNNN" });
+
+        expect(updateNumberSeries(
+            evolu as never, defaults.id as NumberSeriesId, companyId, [defaults], toBitcoin, defaults,
+            { hasLinkedStore: true, documents },
+        )).toEqual({ ok: false, error: "purpose_locked" });
+
+        // A draft holds no number - it does not tie the series down.
+        expect(updateNumberSeries(
+            evolu as never, defaults.id as NumberSeriesId, companyId, [defaults], toBitcoin, defaults,
+            { hasLinkedStore: true, documents: [makeDocument(null)] },
+        ).ok).toBe(true);
     });
 
     it("does not switch the purpose when it cannot see the documents", () => {
@@ -431,6 +459,25 @@ describe("Bitcoin series in maintenance paths", () => {
 
         expect(bitcoin).toMatchObject({ minCounter: 1, maxCounter: 3, missing: [2], numberedCount: 2 });
         expect(report.find((row) => row.prefix === `INV${year}`)).toMatchObject({ missingTotal: 0 });
+    });
+
+    it("reads the counter of an explicit series with the series' whole format", () => {
+        // The counter stands before the year.
+        const leading = [makeSeries(), makeSeries({ ...bitcoinSeries(), format: "XBTNNNN-YYYY" })];
+        const leadingReport = buildNumberGapReport([
+            makeDocument(`XBT0001-${year}`, { numberSeriesId: "series-bitcoin" }),
+            makeDocument(`XBT0003-${year}`, { numberSeriesId: "series-bitcoin" }),
+        ], leading, companyId);
+        expect(leadingReport).toHaveLength(1);
+        expect(leadingReport[0]).toMatchObject({ prefix: `XBTNNNN-${year}`, minCounter: 1, maxCounter: 3, missing: [2] });
+
+        // The counter outgrew its four digits.
+        const overflow = buildNumberGapReport([
+            makeDocument(`XBT${year}9999`, { numberSeriesId: "series-bitcoin" }),
+            makeDocument(`XBT${year}10001`, { numberSeriesId: "series-bitcoin" }),
+        ], [makeSeries(), bitcoinSeries()], companyId);
+        expect(overflow).toHaveLength(1);
+        expect(overflow[0]).toMatchObject({ prefix: `XBT${year}`, minCounter: 9999, maxCounter: 10001, missing: [10000] });
     });
 
     it("keeps the default and the Bitcoin series apart when merged companies are deduplicated", () => {

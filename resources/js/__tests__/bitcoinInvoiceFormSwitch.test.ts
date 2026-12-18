@@ -195,6 +195,32 @@ describe('Bitcoin invoice switch on the invoice form', () => {
     expect(String(payload?.variable_symbol)).not.toBe('20270008');
   });
 
+  it('waits with the save until the switch has filled in the number of the new series', async () => {
+    const form = await openForm();
+    let releaseBitcoin!: (number: string) => void;
+    calls.previewNumber.mockImplementation((_company: string, _type: string, seriesId?: string | null) =>
+      seriesId === 'series-bitcoin'
+        ? new Promise<string>((resolve) => { releaseBitcoin = resolve; })
+        : Promise.resolve('INV20270008'));
+
+    // Switched on and saved at once, before the Bitcoin preview arrived.
+    const input = switchInput(form);
+    (input.element as HTMLInputElement).checked = true;
+    await input.trigger('change');
+    await flushPromises();
+    await form.get('form').trigger('submit');
+    await flushPromises();
+    expect(calls.save).not.toHaveBeenCalled();
+
+    releaseBitcoin('XBT20270001');
+    await flushPromises();
+
+    const payload = calls.save.mock.calls[0]?.[2] as Record<string, unknown>;
+    expect(payload).toMatchObject({ number_series_id: 'series-bitcoin' });
+    expect(String(payload.title)).toContain('XBT20270001');
+    expect(String(payload.title)).not.toContain('INV20270008');
+  });
+
   it('returns to the default series when switched off again', async () => {
     const form = await openForm();
     await toggle(form, true);

@@ -513,6 +513,9 @@ export function useInvoiceDocument() {
     'bitcoin_series_requires_store',
     'bitcoin_series_requires_btc_payment',
     'bitcoin_series_payment_locked',
+    'series_purpose_conflict',
+    'bitcoin_credit_note_requires_series',
+    'credit_note_source_unavailable',
   ]);
 
   // True when the last issue attempt was blocked by the server company limit
@@ -542,6 +545,9 @@ export function useInvoiceDocument() {
       'bitcoin_series_requires_store',
       'bitcoin_series_requires_btc_payment',
       'bitcoin_series_payment_locked',
+      'series_purpose_conflict',
+      'bitcoin_credit_note_requires_series',
+      'credit_note_source_unavailable',
     ].includes(e.message)) {
       return t(`invoicing.issue_error_${e.message}`);
     }
@@ -1456,11 +1462,13 @@ export function useInvoiceDocument() {
   async function loadNeighbors() {
     if (local) {
       await local.refreshAll();
-      neighborIds.value = local.documentRows.value
+      // Previous / next must not lead to a document this member is not shown.
+      neighborIds.value = toAppRows<import('../evolu/documentMap').EvoluDocumentRow>(local.documentRows.value)
         .filter(
           (d) =>
             d.companyId === companyId.value
-            && d.documentType === documentType.value,
+            && d.documentType === documentType.value
+            && !isHiddenFromThisMember(d),
         )
         .map((d) => d.id);
       return;

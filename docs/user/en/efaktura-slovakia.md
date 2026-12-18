@@ -67,7 +67,7 @@ This first sending version rejects documents with line or invoice discounts, pri
 
 For an eligible Slovak full VAT payer, open an issued domestic B2B invoice or credit note and choose **Send e-invoice**. Save the correct company connection first. The issuer and credentials must belong to the same company. Automatic sending through ePostman remains disabled.
 
-Documents of a Bitcoin number series are not offered for sending - their detail shows a notice instead of **Send e-invoice**. See [Bitcoin invoices](/documentation/bitcoin-invoices).
+Documents of a Bitcoin number series are not offered for sending - while the document is in the **Issued** status, its detail shows a notice instead of **Send e-invoice**. Once it is paid the e-invoice panel is not shown, as with any other document. See [Bitcoin invoices](/documentation/bitcoin-invoices).
 
 A successful submission means **accepted for processing**. Delivery and tax reporting are shown separately when an Enterprise API key is configured. The linked ePostman portal remains available in the matching production/test environment.
 

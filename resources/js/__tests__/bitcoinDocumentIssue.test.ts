@@ -281,18 +281,78 @@ describe("credit note of a Bitcoin invoice", () => {
         expect(issued?.row.number).toBe("XBTD20270001");
     });
 
-    it("stays in the default series when there is no Bitcoin credit-note series", async () => {
+    it("is not created while the company has no Bitcoin credit-note series", async () => {
         const { createLocalCreditNoteFromInvoice } = await import("@/evolu/documentCrud");
         const invoice = doc({ status: "issued", number: "XBT20270003" });
         const evolu = fakeEvolu([invoice]);
         const withoutCreditSeries = [defaultSeries, bitcoinSeries] as unknown as EvoluNumberSeriesRow[];
 
-        createLocalCreditNoteFromInvoice(
+        const result = createLocalCreditNoteFromInvoice(
             evolu as never, "doc-1" as DocumentId, [invoice], [line], saveOptions as never, undefined, withoutCreditSeries,
         );
 
-        const inserted = evolu.calls.find((c) => c.table === "document" && c.row.documentType === "credit_note")?.row;
-        expect(inserted?.numberSeriesId).toBeNull();
+        expect(result).toEqual({ ok: false, error: "bitcoin_credit_note_requires_series" });
+        expect(evolu.calls.some((c) => c.table === "document")).toBe(false);
+    });
+
+    it("is not issued in an ordinary series", async () => {
+        const { issueLocalDocumentAsync } = await import("@/evolu/documentCrud");
+        const invoice = doc({ id: "inv-1", status: "issued", number: "XBT20270003" });
+        // The Bitcoin switch was turned off on the credit note draft.
+        const creditNote = doc({
+            documentType: "credit_note",
+            numberSeriesId: null,
+            sourceDocumentId: "inv-1",
+            paymentBtcEnabled: 0,
+            storeId: null,
+        });
+        const evolu = fakeEvolu([creditNote, invoice]);
+
+        const result = await issueLocalDocumentAsync(evolu as never, "doc-1" as DocumentId, company);
+
+        expect(result).toEqual({ ok: false, error: "bitcoin_credit_note_requires_series" });
+        expect(reserveMock).not.toHaveBeenCalled();
+    });
+
+    it("waits for the corrected invoice when it is not on this device yet", async () => {
+        const { issueLocalDocumentAsync } = await import("@/evolu/documentCrud");
+        const creditNote = doc({
+            documentType: "credit_note",
+            numberSeriesId: null,
+            sourceDocumentId: "inv-not-synced",
+            paymentBtcEnabled: 0,
+            storeId: null,
+        });
+        const evolu = fakeEvolu([creditNote]);
+
+        const result = await issueLocalDocumentAsync(evolu as never, "doc-1" as DocumentId, company);
+
+        expect(result).toEqual({ ok: false, error: "credit_note_source_unavailable" });
+        expect(reserveMock).not.toHaveBeenCalled();
+    });
+
+    it("is not issued when the corrected invoice turns out to be a Bitcoin one during the reservation", async () => {
+        const { issueLocalDocumentAsync } = await import("@/evolu/documentCrud");
+        const creditNote = doc({
+            documentType: "credit_note",
+            numberSeriesId: null,
+            sourceDocumentId: "inv-1",
+            paymentBtcEnabled: 0,
+            storeId: null,
+        });
+        const invoice = doc({ id: "inv-1", status: "issued", number: "INV20270001", numberSeriesId: null });
+        const documents = [creditNote, invoice];
+        const evolu = fakeEvolu(documents);
+        // Another device's edit of the invoice arrives while the number is on its way.
+        reserveMock.mockImplementation(async () => {
+            documents[1] = doc({ id: "inv-1", status: "issued", number: "XBT20270001" });
+            return reservation({ seriesRef: null });
+        });
+
+        const result = await issueLocalDocumentAsync(evolu as never, "doc-1" as DocumentId, company);
+
+        expect(result).toEqual({ ok: false, error: "number_series_missing" });
+        expect(evolu.calls.some((c) => c.table === "document" && c.row.status === "issued")).toBe(false);
     });
 
     it("leaves the credit note of an ordinary invoice in the default series", async () => {
