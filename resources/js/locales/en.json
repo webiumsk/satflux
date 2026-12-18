@@ -2249,7 +2249,7 @@
     "issue_error_series_changed_after_reservation": "A number was already reserved for this draft in another series. Switch the Bitcoin setting back, or copy the draft and issue the copy.",
     "issue_error_bitcoin_series_requires_store": "A Bitcoin invoice needs the store linked to this company. Link a store in the company settings first.",
     "issue_error_bitcoin_series_requires_btc_payment": "A Bitcoin invoice must have the Bitcoin payment switched on, so that it carries the payment QR code.",
-    "issue_error_series_purpose_conflict": "This number series already numbers Bitcoin documents, so an ordinary document cannot be issued in it. Switch the Bitcoin setting on this document off, or mark the series as a Bitcoin series again.",
+    "issue_error_series_purpose_conflict": "This number series already holds numbers issued under the other Bitcoin setting, so its kind cannot change. Set the series back to what it was (Bitcoin series or ordinary series), or copy the draft and issue the copy in another series.",
     "issue_error_bitcoin_credit_note_requires_series": "The credit note of a Bitcoin invoice is numbered in the Bitcoin series of credit notes. Switch on Bitcoin credit note on the document; if the series is missing, create it in the number series settings.",
     "issue_error_credit_note_source_unavailable": "The invoice this credit note corrects is not on this device yet. Wait for the synchronization to finish and try again.",
     "issue_error_bitcoin_series_payment_locked": "The Bitcoin payment of an issued Bitcoin invoice cannot be changed.",

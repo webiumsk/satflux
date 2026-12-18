@@ -130,6 +130,8 @@ class DocumentSequenceService
                     ->lockForUpdate()
                     ->first();
                 if ($existing) {
+                    $this->assertRetryKeepsClientSeriesPurpose($existing, $clientSeriesRef, $clientSeriesPurpose);
+
                     return $existing;
                 }
 
@@ -928,26 +930,22 @@ class DocumentSequenceService
                 $series->format = $format;
                 $dirty = true;
             }
-            // Raised at any time. Dropped only while the sequence holds no
-            // number: once Bitcoin documents were numbered here, a request
-            // for an ordinary number (the series was changed on a device that
-            // does not know those documents, an older client) is refused -
-            // its document would be issued as ordinary and then be kept out
-            // of e-faktura and the accountant package by this very sequence.
-            if ($purpose !== null && $series->client_series_purpose !== $purpose) {
-                $series->client_series_purpose = $purpose;
-                $dirty = true;
-            } elseif ($purpose === null && $series->client_series_purpose !== null) {
+            // The purpose changes, in either direction, only while the
+            // sequence holds no number. E-faktura and the accountant package
+            // read it for every document numbered here: a request that knows
+            // the series as another kind (it was changed on a device that
+            // does not have those documents, or by another member) would
+            // otherwise reclassify them, or issue a document that this very
+            // sequence then treats as the other kind.
+            if ($series->client_series_purpose !== $purpose) {
                 $holdsNumbers = DocumentNumberReservation::query()
                     ->where('company_document_sequence_id', $series->id)
                     ->where('status', '!=', DocumentNumberReservation::STATUS_VOIDED)
                     ->exists();
                 if ($holdsNumbers) {
-                    throw ValidationException::withMessages([
-                        'series_purpose' => ['This number series holds Bitcoin documents and cannot number an ordinary document.'],
-                    ]);
+                    throw $this->clientSeriesPurposeConflict();
                 }
-                $series->client_series_purpose = null;
+                $series->client_series_purpose = $purpose;
                 $dirty = true;
             }
             if ($dirty) {
@@ -981,6 +979,44 @@ class DocumentSequenceService
             'client_series_purpose' => $purpose,
             'period_key' => $this->currentPeriodKey($resetPeriod),
             'last_number' => 0,
+        ]);
+    }
+
+    /**
+     * A retried issue request gets its reservation back without touching the
+     * sequence, so the purpose rule of a fresh reservation has to be asked
+     * here too: the series may have been turned into the other kind locally
+     * between the two attempts (its only number is this unissued one, which
+     * the device does not count as a document). Returning the reservation
+     * then would issue the document as one kind while the server keeps it as
+     * the other. The reservation itself stays as it is.
+     */
+    protected function assertRetryKeepsClientSeriesPurpose(
+        DocumentNumberReservation $reservation,
+        ?string $clientSeriesRef,
+        ?string $clientSeriesPurpose,
+    ): void {
+        if ($clientSeriesRef === null || $clientSeriesRef === ''
+            || $reservation->status === DocumentNumberReservation::STATUS_VOIDED) {
+            return;
+        }
+
+        $series = CompanyDocumentSequence::query()->find($reservation->company_document_sequence_id);
+        // A reservation of another series is the caller's to refuse.
+        if (! $series || $series->client_series_ref !== $clientSeriesRef) {
+            return;
+        }
+
+        $purpose = $clientSeriesPurpose === self::CLIENT_SERIES_PURPOSE_BITCOIN ? $clientSeriesPurpose : null;
+        if ($series->client_series_purpose !== $purpose) {
+            throw $this->clientSeriesPurposeConflict();
+        }
+    }
+
+    protected function clientSeriesPurposeConflict(): ValidationException
+    {
+        return ValidationException::withMessages([
+            'series_purpose' => ['This number series already holds numbers of the other kind (Bitcoin or ordinary) and cannot change it.'],
         ]);
     }
 

@@ -471,6 +471,19 @@ describe("Bitcoin series in maintenance paths", () => {
         expect(leadingReport).toHaveLength(1);
         expect(leadingReport[0]).toMatchObject({ prefix: `XBTNNNN-${year}`, minCounter: 1, maxCounter: 3, missing: [2] });
 
+        // A counter equal to the year is still read at the counter's place,
+        // and one that outgrew its width stays in the same group.
+        const sameAsYear = buildNumberGapReport([
+            makeDocument(`XBT${year}-${year}`, { numberSeriesId: "series-bitcoin" }),
+            makeDocument(`XBT${year + 2}-${year}`, { numberSeriesId: "series-bitcoin" }),
+            makeDocument(`XBT10001-${year}`, { numberSeriesId: "series-bitcoin" }),
+        ], leading, companyId);
+        expect(sameAsYear).toHaveLength(1);
+        expect(sameAsYear[0]).toMatchObject({
+            prefix: `XBTNNNN-${year}`, minCounter: year, maxCounter: 10001, numberedCount: 3,
+        });
+        expect(sameAsYear[0].missing[0]).toBe(year + 1);
+
         // The counter outgrew its four digits.
         const overflow = buildNumberGapReport([
             makeDocument(`XBT${year}9999`, { numberSeriesId: "series-bitcoin" }),

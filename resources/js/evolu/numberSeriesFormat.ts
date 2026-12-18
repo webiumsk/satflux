@@ -98,11 +98,40 @@ function escapeRegex(value: string): string {
  * Mirrors DocumentNumberFormatter::parse on the server.
  */
 export function parseDocumentNumber(pattern: string, number: string): ParsedDocumentNumber | null {
+    const matched = matchDocumentNumber(pattern, number);
+    return matched && { counter: matched.counter, year: matched.year, month: matched.month };
+}
+
+/**
+ * Where the counter stands in a number of `pattern` (offsets into the trimmed
+ * number) and how wide its token is. Found through the pattern's tokens, not
+ * by looking for the counter's digits - those may occur in the year as well.
+ */
+export function locateDocumentNumberCounter(
+    pattern: string,
+    number: string,
+): { counter: number; start: number; end: number; digits: number } | null {
+    const matched = matchDocumentNumber(pattern, number);
+    return matched && {
+        counter: matched.counter,
+        start: matched.counterStart,
+        end: matched.counterEnd,
+        digits: matched.counterDigits,
+    };
+}
+
+function matchDocumentNumber(pattern: string, number: string): (ParsedDocumentNumber & {
+    counterStart: number;
+    counterEnd: number;
+    counterDigits: number;
+}) | null {
     const p = (pattern || "").toUpperCase().trim();
     if (!p) return null;
 
+    // Every segment is captured, literals too, so that the position of a
+    // token is the summed length of the segments before it.
     let regex = "";
-    const groups: Array<"counter" | "year" | "month"> = [];
+    const segments: Array<{ kind: "counter" | "year" | "month" | "literal"; run: number }> = [];
     let i = 0;
     while (i < p.length) {
         const ch = p[i];
@@ -111,20 +140,21 @@ export function parseDocumentNumber(pattern: string, number: string): ParsedDocu
 
         if (ch === "M") {
             regex += `(\\d{${run}})`;
-            groups.push("month");
+            segments.push({ kind: "month", run });
         } else if (ch === "R" || (ch === "Y" && run >= 2)) {
             regex += `(\\d{${run}})`;
-            groups.push("year");
+            segments.push({ kind: "year", run });
         } else if (ch === "C" || (ch === "N" && run >= 2)) {
             // padStart never truncates - an overflowing counter is longer.
             regex += `(\\d{${run},})`;
-            groups.push("counter");
+            segments.push({ kind: "counter", run });
         } else {
-            regex += escapeRegex(ch.repeat(run));
+            regex += `(${escapeRegex(ch.repeat(run))})`;
+            segments.push({ kind: "literal", run });
         }
     }
 
-    if (!groups.includes("counter")) return null;
+    if (!segments.some((segment) => segment.kind === "counter")) return null;
     const match = new RegExp(`^${regex}$`, "i").exec(String(number ?? "").trim());
     if (!match) return null;
 
@@ -133,18 +163,31 @@ export function parseDocumentNumber(pattern: string, number: string): ParsedDocu
         year: null,
         month: null,
     };
-    for (let g = 0; g < groups.length; g++) {
+    let offset = 0;
+    let counterStart = 0;
+    let counterDigits = 0;
+    for (let g = 0; g < segments.length; g++) {
         const value = match[g + 1];
-        const name = groups[g];
-        // A repeated token must agree with itself.
-        if (parts[name] !== null && parts[name] !== value) return null;
-        parts[name] = value;
+        const { kind, run } = segments[g];
+        if (kind !== "literal") {
+            // A repeated token must agree with itself.
+            if (parts[kind] !== null && parts[kind] !== value) return null;
+            if (kind === "counter" && parts.counter === null) {
+                counterStart = offset;
+                counterDigits = run;
+            }
+            parts[kind] = value;
+        }
+        offset += value.length;
     }
 
     return {
         counter: parseInt(parts.counter ?? "0", 10),
         year: parts.year,
         month: parts.month,
+        counterStart,
+        counterEnd: counterStart + (parts.counter ?? "").length,
+        counterDigits,
     };
 }
 

@@ -2249,7 +2249,7 @@
     "issue_error_series_changed_after_reservation": "Pre tento koncept už bolo rezervované číslo v inom rade. Vráťte nastavenie Bitcoin faktúry späť, alebo koncept skopírujte a vystavte kópiu.",
     "issue_error_bitcoin_series_requires_store": "Bitcoin faktúra potrebuje obchod pripojený k tejto firme. Najprv ho pripojte v nastaveniach firmy.",
     "issue_error_bitcoin_series_requires_btc_payment": "Bitcoin faktúra musí mať zapnutú platbu Bitcoinom, aby mala platobný QR kód.",
-    "issue_error_series_purpose_conflict": "V tomto číselnom rade sú už vystavené Bitcoin doklady, preto v ňom nemožno vystaviť bežný doklad. Vypnite na doklade nastavenie Bitcoin, alebo rad znova označte ako Bitcoin rad.",
+    "issue_error_series_purpose_conflict": "V tomto číselnom rade sú už čísla vydané s opačným nastavením Bitcoin, preto sa jeho druh nedá zmeniť. Vráťte radu pôvodné nastavenie (Bitcoin rad alebo bežný rad), alebo koncept skopírujte a kópiu vystavte v inom rade.",
     "issue_error_bitcoin_credit_note_requires_series": "Dobropis k Bitcoin faktúre sa čísluje v Bitcoin rade dobropisov. Zapnite na doklade Bitcoin dobropis; ak rad chýba, vytvorte ho v nastaveniach číselných radov.",
     "issue_error_credit_note_source_unavailable": "Faktúra, ktorú tento dobropis opravuje, ešte nie je na tomto zariadení. Počkajte na dokončenie synchronizácie a skúste to znova.",
     "issue_error_bitcoin_series_payment_locked": "Platbu Bitcoinom na vystavenej Bitcoin faktúre nemožno zmeniť.",

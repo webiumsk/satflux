@@ -319,6 +319,57 @@ class CompanyNumberAllocatorClientSeriesTest extends TestCase
     }
 
     #[Test]
+    public function an_ordinary_series_that_holds_numbers_does_not_become_a_bitcoin_series(): void
+    {
+        // An ordinary non-default series with one document.
+        $this->reserve($this->bitcoin('doc-ordinary-1', ['series_purpose' => null]))->assertOk();
+
+        // Another member, or a device without that document, marks the series
+        // as Bitcoin: the earlier document must not be reclassified with it.
+        $this->reserve($this->bitcoin('doc-bitcoin-late'))
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['series_purpose']);
+        $this->assertDatabaseHas('company_document_sequences', [
+            'client_series_ref' => self::BITCOIN_SERIES,
+            'client_series_purpose' => null,
+        ]);
+        $this->assertDatabaseMissing('document_number_reservations', ['issue_request_id' => 'doc-bitcoin-late']);
+        $this->assertSame([], app(DocumentSequenceService::class)
+            ->bitcoinClientSeriesIssueIds(['doc-ordinary-1'], $this->user->id, $this->company));
+    }
+
+    #[Test]
+    public function a_retried_request_must_name_the_purpose_its_number_was_reserved_under(): void
+    {
+        $first = $this->reserve($this->bitcoin('doc-retry'))->assertOk();
+
+        // The same request again is idempotent.
+        $this->reserve($this->bitcoin('doc-retry'))
+            ->assertOk()
+            ->assertJsonPath('data.number', $first->json('data.number'));
+
+        // The series was made ordinary locally before the issue finished (its
+        // only number is this unissued one): the retry is refused, and the
+        // reservation and the purpose stay as they are.
+        $this->reserve($this->bitcoin('doc-retry', ['series_purpose' => null]))
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['series_purpose']);
+        $this->assertDatabaseHas('document_number_reservations', [
+            'issue_request_id' => 'doc-retry',
+            'status' => 'reserved',
+        ]);
+        $this->assertDatabaseHas('company_document_sequences', [
+            'client_series_ref' => self::BITCOIN_SERIES,
+            'client_series_purpose' => 'bitcoin',
+        ]);
+
+        // A retry that names no series at all is the caller's to sort out.
+        $this->reserve(['issue_request_id' => 'doc-retry'])
+            ->assertOk()
+            ->assertJsonPath('data.series_ref', self::BITCOIN_SERIES);
+    }
+
+    #[Test]
     public function a_series_that_holds_no_number_may_become_ordinary_again(): void
     {
         $this->reserve($this->bitcoin('doc-only'))->assertOk();

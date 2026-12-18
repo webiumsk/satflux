@@ -1,6 +1,6 @@
 import type { EvoluDocumentRow } from "./documentMap";
 import type { EvoluNumberSeriesRow } from "./numberSeriesMap";
-import { counterDigitsInFormat, parseDocumentNumber } from "./numberSeriesFormat";
+import { counterDigitsInFormat, locateDocumentNumberCounter } from "./numberSeriesFormat";
 
 /**
  * Document-number gap report (GoBD): sequential numbering may contain gaps
@@ -76,17 +76,15 @@ function counterDigitsByType(
  */
 function parseCounterWithFormat(number: string, format: string): { prefix: string; counter: number } | null {
     const trimmed = number.trim();
-    const parsed = parseDocumentNumber(format, trimmed);
-    if (!parsed) return null;
-    const padded = String(parsed.counter).padStart(counterDigitsInFormat(format), "0");
-    if (trimmed.endsWith(padded)) {
-        return { prefix: trimmed.slice(0, -padded.length), counter: parsed.counter };
-    }
-    const at = trimmed.lastIndexOf(padded);
-    if (at < 0) return null;
+    const located = locateDocumentNumberCounter(format, trimmed);
+    if (!located) return null;
+    const before = trimmed.slice(0, located.start);
+    const after = trimmed.slice(located.end);
     return {
-        prefix: `${trimmed.slice(0, at)}${"N".repeat(padded.length)}${trimmed.slice(at + padded.length)}`,
-        counter: parsed.counter,
+        // The marker has the width of the format's token, not of this number's
+        // counter, so an overflowing counter stays in the group of the others.
+        prefix: after === "" ? before : `${before}${"N".repeat(located.digits)}${after}`,
+        counter: located.counter,
     };
 }
 
