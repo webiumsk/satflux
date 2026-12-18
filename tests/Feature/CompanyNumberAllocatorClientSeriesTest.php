@@ -160,6 +160,52 @@ class CompanyNumberAllocatorClientSeriesTest extends TestCase
     }
 
     #[Test]
+    public function a_reset_policy_change_does_not_hand_out_a_counter_again(): void
+    {
+        $never = ['series_format' => 'XBTNNNN', 'series_reset_period' => 'never'];
+        foreach ([1, 2, 3] as $counter) {
+            $this->reserve($this->bitcoin("doc-never-{$counter}", $never))
+                ->assertOk()
+                ->assertJsonPath('data.counter', $counter);
+        }
+
+        // A device that does not have those documents yet (local high
+        // counter 0) sends the series with a yearly reset: another period
+        // key, but the format does not show the period - XBT0001 again
+        // would be a duplicate number.
+        $this->reserve($this->bitcoin('doc-yearly-1', [
+            'series_format' => 'XBTNNNN',
+            'series_reset_period' => 'yearly',
+            'local_high_counter' => 0,
+        ]))
+            ->assertOk()
+            ->assertJsonPath('data.period_key', now()->format('Y'))
+            ->assertJsonPath('data.counter', 4)
+            ->assertJsonPath('data.number', 'XBT0004');
+
+        // And back: the yearly number counts for "never" as well.
+        $this->reserve($this->bitcoin('doc-never-4', [...$never, 'local_high_counter' => 0]))
+            ->assertOk()
+            ->assertJsonPath('data.period_key', 'all')
+            ->assertJsonPath('data.counter', 5);
+    }
+
+    #[Test]
+    public function a_yearly_series_still_restarts_in_the_next_year_after_a_policy_change(): void
+    {
+        $this->reserve($this->bitcoin('doc-never-1', ['series_reset_period' => 'never']))->assertOk();
+        $this->reserve($this->bitcoin('doc-yearly-2', ['series_reset_period' => 'yearly']))
+            ->assertOk()
+            ->assertJsonPath('data.counter', 2);
+
+        $this->travelTo(now()->addYear()->startOfYear()->addMonths(2));
+
+        $this->reserve($this->bitcoin('doc-next-year', ['series_reset_period' => 'yearly']))
+            ->assertOk()
+            ->assertJsonPath('data.counter', 1);
+    }
+
+    #[Test]
     public function a_format_the_server_cannot_store_does_not_block_the_reservation(): void
     {
         $this->reserve($this->bitcoin('doc-odd-format', ['series_format' => 'XBT-YYYY/NNNN']))

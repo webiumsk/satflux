@@ -134,7 +134,7 @@ class DocumentSequenceService
                 }
 
                 $series = $clientSeriesRef !== null && $clientSeriesRef !== ''
-                    ? $this->resolveClientSeriesForIssue($company, $documentType, $clientSeriesRef, $clientSeriesFormat, $clientSeriesResetPeriod, $clientSeriesPurpose)
+                    ? $this->resolveClientSeriesForIssue($company, $documentType, $clientSeriesRef, $clientSeriesFormat, $clientSeriesResetPeriod, $clientSeriesPurpose, $date)
                     : $this->resolveSeriesForIssue($company, $documentType);
                 $series = CompanyDocumentSequence::query()
                     ->where('id', $series->id)
@@ -842,6 +842,7 @@ class DocumentSequenceService
         ?string $clientSeriesFormat,
         ?string $clientSeriesResetPeriod,
         ?string $clientSeriesPurpose = null,
+        ?CarbonInterface $date = null,
     ): CompanyDocumentSequence {
         Company::query()->whereKey($company->getKey())->lockForUpdate()->first();
 
@@ -861,6 +862,7 @@ class DocumentSequenceService
         if ($series) {
             $dirty = false;
             if ($resetPeriod !== null && $series->reset_period !== $resetPeriod) {
+                $this->carryCounterIntoResetPeriod($series, $resetPeriod, $date);
                 $series->reset_period = $resetPeriod;
                 $dirty = true;
             }
@@ -954,6 +956,45 @@ class DocumentSequenceService
             ->unique()
             ->values()
             ->all();
+    }
+
+    /**
+     * A change of the reset policy moves the sequence to a period of another
+     * kind ("all", a year, a month), whose reservation floor knows nothing of
+     * the numbers already handed out. A device that does not have those
+     * documents yet (its local high counter is too low) would then get a
+     * counter again - with a format that does not show the period, the same
+     * number. So the counters reserved since the start of the new policy's
+     * current period become the floor of that period; a later period still
+     * starts at 0.
+     */
+    protected function carryCounterIntoResetPeriod(
+        CompanyDocumentSequence $series,
+        string $resetPeriod,
+        ?CarbonInterface $date,
+    ): void {
+        $date ??= now();
+        $newKey = $this->currentPeriodKey($resetPeriod, $date);
+
+        // One day of margin: the client's period date may differ from the
+        // server's UTC date by a day (see resolvePeriodDate).
+        $since = match ($resetPeriod) {
+            'yearly' => $date->copy()->startOfYear()->subDay(),
+            'monthly' => $date->copy()->startOfMonth()->subDay(),
+            default => null,
+        };
+
+        $carried = (int) DocumentNumberReservation::query()
+            ->where('company_document_sequence_id', $series->id)
+            ->when($since !== null, fn ($query) => $query->where('created_at', '>=', $since))
+            ->max('counter');
+        if ($carried <= 0) {
+            return;
+        }
+
+        $floors = is_array($series->period_floors) ? $series->period_floors : [];
+        $floors[$newKey] = max((int) ($floors[$newKey] ?? 0), $carried);
+        $series->period_floors = $floors;
     }
 
     /** The client's format when the sequence table can hold it, otherwise null. */

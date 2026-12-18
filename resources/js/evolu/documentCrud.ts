@@ -591,6 +591,17 @@ async function finalizeIssueStock(
     }
 }
 
+/**
+ * What makes a series "the same series" for an issue in progress - not its
+ * counter, which another issue may move in the meantime.
+ */
+function issueSeriesRevision(series: EvoluNumberSeriesRow | null): string {
+    return JSON.stringify(series && [
+        series.id, series.companyId, series.documentType, series.isDefault,
+        series.purpose ?? null, series.format, series.resetPeriod,
+    ]);
+}
+
 export async function issueLocalDocumentAsync(
     evolu: Evolu<InvoicingLocalSchema>,
     documentId: DocumentId,
@@ -645,6 +656,7 @@ export async function issueLocalDocumentAsync(
         }
         : null;
     const draftRevision = JSON.stringify(draft);
+    const seriesRevision = issueSeriesRevision(issueSeries);
     const contactRevision = JSON.stringify(snapshotContext.contact);
     const lineRevision = JSON.stringify(snapshotContext.lines.filter(line => line.documentId === documentId));
 
@@ -687,8 +699,9 @@ export async function issueLocalDocumentAsync(
 
     // Allocation awaits the server. Recheck local context before even updating
     // the derived title, and require the same content that requested the number.
-    const [currentDocuments, currentLines, currentContacts] = await Promise.all([
+    const [currentDocuments, currentLines, currentContacts, currentSeries] = await Promise.all([
         evolu.loadQuery(allDocumentsQuery), evolu.loadQuery(allDocumentLinesQuery), evolu.loadQuery(allContactsQuery),
+        evolu.loadQuery(allNumberSeriesQuery),
     ]);
     const currentDraft = toAppRows<EvoluDocumentRow>(currentDocuments).find(row => row.id === documentId);
     if (!currentDraft || currentDraft.status !== "draft") return { ok: false as const, error: "not_draft" as const };
@@ -701,6 +714,15 @@ export async function issueLocalDocumentAsync(
     if (currentIssueError) return { ok: false as const, error: currentIssueError };
     if (JSON.stringify(currentDraft) !== draftRevision || JSON.stringify(currentContact) !== contactRevision
         || JSON.stringify(currentDocumentLines) !== lineRevision) return { ok: false as const, error: "not_draft" as const };
+    // The series the number was reserved for must still be the same row: a
+    // series deleted or turned into another kind in the meantime (another tab
+    // or device) would issue the document under a profile that no longer holds.
+    const currentSeriesProfile = resolveDocumentSeriesProfile(
+        currentDraft, toAppRows<EvoluNumberSeriesRow>(currentSeries), toAppRows<EvoluDocumentRow>(currentDocuments),
+    );
+    if (currentSeriesProfile.seriesMissing || issueSeriesRevision(currentSeriesProfile.series) !== seriesRevision) {
+        return { ok: false as const, error: "number_series_missing" as const };
+    }
 
     // The reserved COUNTER is authoritative; the visible number is formatted
     // with the LOCAL series format. The server bridge sequence may carry a

@@ -33,8 +33,10 @@ export type DocumentSeriesProfile<Row extends SeriesRow = EvoluNumberSeriesRow> 
     efakturaExcluded: boolean;
     /**
      * "series_unavailable": the document (or the invoice a credit note
-     * corrects) names a series this device does not have - not synced yet.
-     * It may be a Bitcoin series, so the document is kept out until known.
+     * corrects) names a series this device does not have - not synced yet -
+     * or the corrected invoice itself is not on this device while the company
+     * has a Bitcoin invoice series. It may be a Bitcoin document, so it is
+     * kept out until known.
      */
     efakturaExcludedBy: "series" | "source_document" | "series_unavailable" | null;
 };
@@ -116,6 +118,14 @@ export function resolveDocumentSeriesProfile<Row extends SeriesRow>(
                 };
             }
             if (source.numberSeriesId && !sourceSeries) return unavailable;
+        }
+        // The corrected invoice is not on this device (not synced yet): in a
+        // company that issues Bitcoin invoices it may be one of them, so the
+        // credit note is kept out until the invoice is known.
+        if (!source && allSeries.some(
+            (row) => row.companyId === doc.companyId && row.documentType === "invoice" && isBitcoinSeries(row),
+        )) {
+            return unavailable;
         }
     }
 

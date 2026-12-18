@@ -169,6 +169,32 @@ describe('Bitcoin invoice switch on the invoice form', () => {
     });
   });
 
+  it('ignores an older number preview that arrives after the switch was moved again', async () => {
+    const form = await openForm();
+    await toggle(form, true);
+
+    // Off and on again, while the preview of the ordinary series is still on its way.
+    let releaseOrdinary!: (number: string) => void;
+    calls.previewNumber.mockImplementation((_company: string, _type: string, seriesId?: string | null) =>
+      seriesId === 'series-bitcoin'
+        ? Promise.resolve('XBT20270001')
+        : new Promise<string>((resolve) => { releaseOrdinary = resolve; }));
+    const input = switchInput(form);
+    (input.element as HTMLInputElement).checked = false;
+    await input.trigger('change');
+    await flushPromises();
+    (input.element as HTMLInputElement).checked = true;
+    await input.trigger('change');
+    await flushPromises();
+    releaseOrdinary('INV20270008');
+    await flushPromises();
+
+    const payload = await savedPayload(form);
+    expect(payload).toMatchObject({ number_series_id: 'series-bitcoin' });
+    expect(String(payload?.title)).not.toContain('INV20270008');
+    expect(String(payload?.variable_symbol)).not.toBe('20270008');
+  });
+
   it('returns to the default series when switched off again', async () => {
     const form = await openForm();
     await toggle(form, true);

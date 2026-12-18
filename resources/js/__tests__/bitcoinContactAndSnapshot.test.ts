@@ -25,6 +25,13 @@ describe("contact that pays in Bitcoin", () => {
         expect(contactToForm(api).prefers_bitcoin).toBe(true);
     });
 
+    it("leaves the stored preference alone when a caller does not know the field", () => {
+        const { prefers_bitcoin: _unknown, ...legacyForm } = { ...emptyContactForm(), name: "Satoshi s.r.o." };
+
+        expect(contactPayloadFromForm(legacyForm as never, false).prefersBitcoin).toBeUndefined();
+        expect(contactPayloadFromForm({ ...legacyForm, prefers_bitcoin: false } as never, false).prefersBitcoin).toBe(0);
+    });
+
     it("reads a contact saved before the flag existed as not paying in Bitcoin", () => {
         const legacy = { ...contactPayloadFromForm({ ...emptyContactForm(), name: "Old" }, false) } as Record<string, unknown>;
         delete legacy.prefersBitcoin;

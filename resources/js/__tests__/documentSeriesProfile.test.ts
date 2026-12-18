@@ -94,6 +94,20 @@ describe("resolveDocumentSeriesProfile", () => {
             .toBe(false);
     });
 
+    it("keeps a credit note out while its invoice is not on this device, in a company with a Bitcoin invoice series", () => {
+        const creditNote = { id: "cn-1", companyId, documentType: "credit_note", sourceDocumentId: "inv-not-synced" };
+
+        expect(resolveDocumentSeriesProfile(creditNote, allSeries, [creditNote])).toMatchObject({
+            bitcoin: false,
+            efakturaExcluded: true,
+            efakturaExcludedBy: "series_unavailable",
+        });
+        // A company that issues no Bitcoin invoices has nothing to wait for.
+        expect(
+            resolveDocumentSeriesProfile(creditNote, [invoiceDefault, creditDefault] as never[], [creditNote]).efakturaExcluded,
+        ).toBe(false);
+    });
+
     it("recognises only the bitcoin purpose", () => {
         expect(isBitcoinSeries({ purpose: "bitcoin" })).toBe(true);
         expect(isBitcoinSeries({ purpose: null })).toBe(false);

@@ -72,7 +72,7 @@ When the company has a Bitcoin series, the invoice and credit-note lists get a *
 
 For a company with a Bitcoin series the VAT report has a **Number series** field. It opens with **Without the Bitcoin series** - Bitcoin invoices and their credit notes are not in it, and a line above the report says how many documents of the period were left out. **Bitcoin series only** shows a separate report for the Bitcoin documents, **All documents** the whole period. CSV and print contain what is currently shown.
 
-> The view in the report does not change your tax obligations. Your alert for the VAT registration turnover limit always counts all documents, Bitcoin invoices included.
+> The view in the report does not change your tax obligations. For the owner and members with the Member role, the alert for the VAT registration turnover limit always counts all documents, Bitcoin invoices included. For a member with the Accountant role it counts only the documents that member sees - that is, without Bitcoin invoices.
 
 ### Shared company
 

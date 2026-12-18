@@ -128,7 +128,11 @@ export function contactPayloadFromForm(
         notes: form.notes.trim() || null,
         contactPersonsJson: persons.length ? JSON.stringify(persons) : null,
         isActive: booleanToSqliteBoolean(form.is_active),
-        prefersBitcoin: booleanToSqliteBoolean(Boolean(form.prefers_bitcoin)),
+        // Undefined (a caller that predates the field) stays undefined, so an
+        // update leaves the stored preference alone (contactCrud).
+        prefersBitcoin: form.prefers_bitcoin === undefined
+            ? undefined
+            : booleanToSqliteBoolean(Boolean(form.prefers_bitcoin)),
     };
 }
 

@@ -724,11 +724,15 @@ export function useInvoiceDocument() {
     const editor = captureDocumentSubmission();
     const id = companyId.value;
     const type = documentType.value;
+    // The preview answers for THIS series: when the Bitcoin switch is moved
+    // again before it arrives, an older answer must not overwrite the newer.
+    const seriesAtRequest = form.number_series_id;
     let number: string;
     if (local) {
       await local.refreshAll();
       if (!editor.isCurrent()) return;
-      number = await local.previewNumberAsync(id as CompanyId, type, form.number_series_id || null);
+      number = await local.previewNumberAsync(id as CompanyId, type, seriesAtRequest || null);
+      if (form.number_series_id !== seriesAtRequest) return;
     } else {
       try {
         const preview = await invoicingApi.numberSeries.preview<{ next_number?: string }>(id, { type });
@@ -930,10 +934,12 @@ export function useInvoiceDocument() {
     }
 
     if (documentNumber.value) return;
+    const switchedSeries = form.number_series_id;
     await loadNextNumberPreview();
-    // The editor moved on to another document while the preview loaded -
-    // its title and variable symbol are not this switch's to rewrite.
-    if (!editor.isCurrent()) return;
+    // The editor moved on to another document while the preview loaded, or
+    // the switch was moved again - title and variable symbol are not this
+    // call's to rewrite.
+    if (!editor.isCurrent() || form.number_series_id !== switchedSeries) return;
     // Title and variable symbol were rendered from the other series' preview.
     const preview = nextNumberPreview.value;
     if (previousPreview && preview && previousPreview !== preview) {

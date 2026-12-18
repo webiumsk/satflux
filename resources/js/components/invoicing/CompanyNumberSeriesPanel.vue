@@ -396,7 +396,12 @@ async function load() {
   else await loadServer();
 }
 
+// One number per opened modal: a save that finishes after the modal was
+// closed or reopened for another series must not close or mark the new one.
+let modalSession = 0;
+
 function openCreate() {
+  modalSession++;
   editingId.value = null;
   modalError.value = '';
   Object.assign(form, emptySeriesForm());
@@ -404,6 +409,7 @@ function openCreate() {
 }
 
 function openEdit(row: NumberSeriesRow) {
+  modalSession++;
   editingId.value = row.id;
   modalError.value = '';
   Object.assign(form, seriesToForm(row));
@@ -435,6 +441,7 @@ async function enableBitcoin() {
 }
 
 function closeModal() {
+  modalSession++;
   modalOpen.value = false;
   editingId.value = null;
 }
@@ -447,13 +454,21 @@ async function saveModalLocal() {
   const payload = { ...form, format: form.format.toUpperCase() };
   // Fixed before the await: the modal could be reopened for another series.
   const targetId = editingId.value;
+  const session = modalSession;
+  // The save itself goes on for the series it was started for; only its
+  // result must not land in another modal - there it is shown on the panel.
+  const sameModal = () => session === modalSession;
+  const fail = (message: string) => {
+    if (sameModal()) modalError.value = message;
+    else saveError.value = message;
+  };
   try {
     await evolu.loadQuery(allDocumentsQuery);
     const rows = localSeriesRows();
     if (targetId) {
       const existing = rows.find((row) => row.id === targetId);
       if (!existing) {
-        modalError.value = t('common.error_generic');
+        fail(t('common.error_generic'));
         return;
       }
       const result = updateNumberSeries(
@@ -466,7 +481,7 @@ async function saveModalLocal() {
         guardContext(),
       );
       if (!result.ok) {
-        modalError.value = seriesErrorMessage(result.error);
+        fail(seriesErrorMessage(result.error));
         return;
       }
     } else {
@@ -478,11 +493,11 @@ async function saveModalLocal() {
         guardContext(),
       );
       if (!result.ok) {
-        modalError.value = seriesErrorMessage(result.error);
+        fail(seriesErrorMessage(result.error));
         return;
       }
     }
-    closeModal();
+    if (sameModal()) closeModal();
     await loadLocal();
     notifySaved('invoicing.series_saved');
   } finally {
