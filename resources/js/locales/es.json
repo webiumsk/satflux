@@ -4404,6 +4404,7 @@
     "accountant_export_preview_expenses": "Documentos recibidos (gastos)",
     "accountant_export_preview_attachments": "Adjuntos de documentos recibidos",
     "accountant_export_preview_skipped": "Se omitirán {count} adjunto(s) (tipo no compatible o más de 512 KB).",
+    "accountant_export_preview_series_excluded": "{count} documento(s) emitido(s) de este periodo no están en el paquete - pertenecen a la serie numérica Bitcoin (o a una serie que este dispositivo aún no ha sincronizado). El manifiesto del paquete indica esta cantidad.",
     "accountant_export_chunked": "La selección se divide en {count} archivos ZIP según el número de documentos y el tamaño de los adjuntos. Entregue todas las partes a su contable.",
     "accountant_export_howto_title": "Cómo lo usa su contable",
     "accountant_export_howto_pohoda": "Pohoda: importe pohoda/invoices.xml mediante Archivo › Comunicación de datos › Importación XML. Los gastos recibidos se exportan como totales sin desglose de IVA; sus adjuntos originales no cambian. Todos los documentos en moneda extranjera usan tipo de cambio 1 - revise el IVA y los tipos de cambio al importar.",

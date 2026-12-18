@@ -62,6 +62,7 @@ Otvorte kontakt, záložku **Predvolené hodnoty**, a zaškrtnite **Platí Bitco
 - Namiesto panela eFaktúry je na detaile informácia, že doklad sa cez eFaktúru neodosiela. Zaznamená sa to aj v histórii dokladu.
 - Faktúru doručte cez **Odoslať emailom**, alebo si stiahnite PDF a pošlite ho poštou.
 - Číselný rad a platbu Bitcoinom na vystavenej Bitcoin faktúre už nemožno zmeniť.
+- Do [exportu pre účtovníka](/documentation/export-for-your-accountant) sa Bitcoin faktúry a ich dobropisy nedostanú. Export uvádza, koľko dokladov zostalo mimo; účtovníkovi ich odovzdajte osobitne.
 
 **Dobropis** vytvorený z Bitcoin faktúry sa čísluje v Bitcoin rade dobropisov. Ak ste tento rad odstránili, dobropis použije predvolený rad dobropisov. V oboch prípadoch sa cez eFaktúru neodosiela.
 

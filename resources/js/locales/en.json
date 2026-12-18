@@ -1343,6 +1343,7 @@
     "accountant_export_preview_expenses": "Received documents (expenses)",
     "accountant_export_preview_attachments": "Received document attachments",
     "accountant_export_preview_skipped": "{count} attachment(s) will be skipped (unsupported type or over 512 KB).",
+    "accountant_export_preview_series_excluded": "{count} issued document(s) of this period are not in the package - they belong to the Bitcoin number series (or to a series this device has not synced yet). The package manifest states this count.",
     "accountant_export_chunked": "The selection is split into {count} ZIP files by document count and attachment size. Give your accountant all parts.",
     "accountant_export_howto_title": "How your accountant uses it",
     "accountant_export_howto_pohoda": "Pohoda: import pohoda/invoices.xml via File › Data communication › XML import. Received expenses are exported as totals without a VAT breakdown; their original attachments are unchanged. All foreign-currency documents use exchange rate 1 - check VAT and exchange rates when importing.",

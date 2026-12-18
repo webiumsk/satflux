@@ -917,12 +917,28 @@ class DocumentSequenceService
      */
     public function isIssuedInBitcoinClientSeries(string $issueRequestId, ?int $userId, ?Company $company = null): bool
     {
-        if ($issueRequestId === '' || ($userId === null && $company === null)) {
-            return false;
+        return $this->bitcoinClientSeriesIssueIds([$issueRequestId], $userId, $company) !== [];
+    }
+
+    /**
+     * Those of the given local-first document ids whose number was reserved
+     * in a Bitcoin client series - one query for a whole export batch.
+     *
+     * @param  list<string>  $issueRequestIds
+     * @return list<string>
+     */
+    public function bitcoinClientSeriesIssueIds(array $issueRequestIds, ?int $userId, ?Company $company = null): array
+    {
+        $issueRequestIds = array_values(array_unique(array_filter(
+            $issueRequestIds,
+            static fn (string $id): bool => $id !== '',
+        )));
+        if ($issueRequestIds === [] || ($userId === null && $company === null)) {
+            return [];
         }
 
         return DocumentNumberReservation::query()
-            ->where('issue_request_id', $issueRequestId)
+            ->whereIn('issue_request_id', $issueRequestIds)
             ->where('status', '!=', DocumentNumberReservation::STATUS_VOIDED)
             ->where(function ($query) use ($userId, $company) {
                 if ($userId !== null) {
@@ -933,7 +949,11 @@ class DocumentSequenceService
                 }
             })
             ->whereHas('sequence', fn ($query) => $query->where('client_series_purpose', self::CLIENT_SERIES_PURPOSE_BITCOIN))
-            ->exists();
+            ->pluck('issue_request_id')
+            ->map(static fn (mixed $id): string => (string) $id)
+            ->unique()
+            ->values()
+            ->all();
     }
 
     /** The client's format when the sequence table can hold it, otherwise null. */

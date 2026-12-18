@@ -176,6 +176,66 @@ class EphemeralAccountantExportTest extends TestCase
     }
 
     #[Test]
+    public function the_manifest_states_how_many_documents_were_left_out_by_their_series(): void
+    {
+        [$user] = $this->proUserWithCompany();
+
+        $payload = $this->payload();
+        $payload['options']['excluded_series_documents'] = 3;
+
+        $response = $this->actingAs($user)->postJson('/api/invoicing/ephemeral/accountant-export', $payload);
+
+        $response->assertOk();
+        $manifest = $this->zipEntries($response->getContent())['manifest.txt'];
+        $this->assertStringContainsString('Vystavene doklady: 1', $manifest);
+        $this->assertStringContainsString('nie je zaradenych 3 vystavenych dokladov', $manifest);
+
+        // Without left-out documents the manifest carries no such line.
+        $plain = $this->actingAs($user)->postJson('/api/invoicing/ephemeral/accountant-export', $this->payload());
+        $this->assertStringNotContainsString('nie je zaradenych', $this->zipEntries($plain->getContent())['manifest.txt']);
+    }
+
+    #[Test]
+    public function a_document_numbered_in_a_bitcoin_series_is_dropped_even_when_the_client_sends_it(): void
+    {
+        [$user, $company] = $this->proUserWithCompany();
+
+        // The number of this document was reserved in a Bitcoin series.
+        $this->actingAs($user)->postJson(
+            "/api/invoicing/companies/{$company->id}/number-allocator/reserve",
+            [
+                'document_type' => 'invoice',
+                'issue_request_id' => 'evolu-doc-bitcoin-reserved',
+                'series_ref' => 'bitcoinSeriesId00001',
+                'series_format' => 'XBTYYYYNNNN',
+                'series_reset_period' => 'yearly',
+                'series_purpose' => 'bitcoin',
+            ],
+        )->assertOk();
+
+        // A stale tab or an older client build still sends it, next to an ordinary one.
+        $payload = $this->payload();
+        $ordinary = $payload['documents'][0];
+        $bitcoin = $ordinary;
+        $bitcoin['evolu_document_id'] = 'evolu-doc-bitcoin-reserved';
+        $bitcoin['document']['number'] = 'XBT20260001';
+        $ordinary['evolu_document_id'] = 'evolu-doc-ordinary';
+        $payload['documents'] = [$ordinary, $bitcoin];
+
+        $response = $this->actingAs($user)->postJson('/api/invoicing/ephemeral/accountant-export', $payload);
+
+        $response->assertOk();
+        $entries = $this->zipEntries($response->getContent());
+        $this->assertArrayHasKey('issued/LOCAL-2026-001.pdf', $entries);
+        $this->assertArrayNotHasKey('issued/XBT20260001.pdf', $entries);
+        $this->assertArrayNotHasKey('issued/XBT20260001.isdoc', $entries);
+        $this->assertStringNotContainsString('XBT20260001', $entries['csv/issued.csv']);
+        $this->assertStringNotContainsString('XBT20260001', $entries['pohoda/invoices.xml']);
+        $this->assertStringContainsString('Vystavene doklady: 1', $entries['manifest.txt']);
+        $this->assertStringContainsString('nie je zaradenych 1 vystavenych dokladov', $entries['manifest.txt']);
+    }
+
+    #[Test]
     public function expenses_only_period_is_allowed(): void
     {
         [$user] = $this->proUserWithCompany();

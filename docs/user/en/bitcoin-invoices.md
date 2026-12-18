@@ -62,6 +62,7 @@ Open the contact, tab **Default values**, and tick **Pays in Bitcoin**. Once Bit
 - Instead of the e-invoice panel, the detail says the document is not sent through e-invoicing. The document history records it as well.
 - Deliver the invoice with **Send by email**, or download the PDF and send it by post.
 - The number series and the Bitcoin payment of an issued Bitcoin invoice can no longer be changed.
+- The [export for your accountant](/documentation/export-for-your-accountant) leaves Bitcoin invoices and their credit notes out. The export states how many documents were left out; hand them to your accountant separately.
 
 A **credit note** created from a Bitcoin invoice is numbered in the Bitcoin credit-note series. If you removed that series, the credit note uses your default credit-note series. In both cases it is not sent through e-invoicing.
 

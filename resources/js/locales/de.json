@@ -1343,6 +1343,7 @@
     "accountant_export_preview_expenses": "Empfangene Belege (Ausgaben)",
     "accountant_export_preview_attachments": "Anhänge empfangener Belege",
     "accountant_export_preview_skipped": "{count} Anhang/Anhänge werden übersprungen (nicht unterstützter Typ oder über 512 KB).",
+    "accountant_export_preview_series_excluded": "{count} ausgestellte Belege dieses Zeitraums sind nicht im Paket - sie gehören zum Bitcoin-Nummernkreis (oder zu einem Nummernkreis, den dieses Gerät noch nicht synchronisiert hat). Diese Anzahl steht auch im Manifest des Pakets.",
     "accountant_export_chunked": "Die Auswahl wird nach Beleganzahl und Anhanggröße auf {count} ZIP-Dateien verteilt. Geben Sie Ihrer Buchhaltung alle Teile.",
     "accountant_export_howto_title": "So nutzt es Ihr Buchhalter",
     "accountant_export_howto_pohoda": "Pohoda: pohoda/invoices.xml über Datei › Datenkommunikation › XML-Import einlesen. Empfangene Ausgaben werden als Gesamtbeträge ohne USt-Aufschlüsselung exportiert; ihre Originalanhänge bleiben unverändert. Für alle Fremdwährungsbelege wird Wechselkurs 1 verwendet - prüfen Sie USt und Wechselkurse beim Import.",

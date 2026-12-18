@@ -1343,6 +1343,7 @@
     "accountant_export_preview_expenses": "Prijaté doklady (náklady)",
     "accountant_export_preview_attachments": "Prílohy prijatých dokladov",
     "accountant_export_preview_skipped": "{count} príloh sa vynechá (nepodporovaný typ alebo nad 512 KB).",
+    "accountant_export_preview_series_excluded": "{count} vystavených dokladov z tohto obdobia nie je v balíku - patria do Bitcoin číselného radu (alebo do radu, ktorý toto zariadenie ešte nemá zosynchronizovaný). Tento počet je uvedený aj v manifeste balíka.",
     "accountant_export_chunked": "Výber sa rozdelí na {count} ZIP súborov podľa počtu dokladov a veľkosti príloh. Účtovníkovi odovzdajte všetky časti.",
     "accountant_export_howto_title": "Ako to použije účtovník",
     "accountant_export_howto_pohoda": "Pohoda: pohoda/invoices.xml importujte cez Súbor › Dátová komunikácia › XML import. Prijaté náklady sa exportujú ako celkové sumy bez rozpisu DPH; originálne prílohy sa nemenia. Pri všetkých dokladoch v cudzej mene sa používa kurz 1 - DPH a kurzy skontrolujte pri importe.",

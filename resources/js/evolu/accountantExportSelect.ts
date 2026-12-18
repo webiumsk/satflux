@@ -1,5 +1,7 @@
 import { isExpenseOriginalReference, parseExpenseOriginalReference } from "./expenseOriginalReference";
 import type { EvoluDocumentRow } from "./documentMap";
+import { resolveDocumentSeriesProfile } from "./documentSeriesProfile";
+import type { EvoluNumberSeriesRow } from "./numberSeriesMap";
 import type { EvoluExpenseAttachmentRow } from "./expenseAttachmentCrud";
 import type { EvoluExpenseRow } from "./expenseMap";
 
@@ -8,7 +10,14 @@ import type { EvoluExpenseRow } from "./expenseMap";
  * (local-first side). The server applies the same rules for server-mode
  * companies (AccountantExportController): issued documents = not draft and
  * numbered, received expenses = not cancelled, both by issue date.
+ *
+ * Local-first only: a document kept out of e-faktura by its number series
+ * (a Bitcoin document, see documentSeriesProfile) is kept out of the package
+ * as well. It is counted, never dropped silently - the page and the
+ * package manifest say how many documents were left out.
  */
+
+export type ExportSeriesRow = Pick<EvoluNumberSeriesRow, "id" | "companyId" | "documentType" | "isDefault" | "purpose">;
 
 export type ExportDateRange = { from: string; to: string };
 
@@ -55,12 +64,23 @@ function inRange(date: string | null, range: ExportDateRange): boolean {
     return day >= range.from && day <= range.to;
 }
 
-export function selectIssuedDocumentsForExport(
+/**
+ * Issued documents of the period, split by the same series profile that
+ * decides e-faktura: `included` goes to the accountant, `seriesExcluded`
+ * stays out (Bitcoin series, credit note of a Bitcoin invoice, or a series
+ * this device does not know yet - kept out until it is known).
+ * `rows` must be the company's full document list: a credit note is judged
+ * by the invoice it corrects, which may lie outside the period.
+ */
+export function partitionIssuedDocumentsForExport(
     rows: readonly EvoluDocumentRow[],
     companyId: string,
     range: ExportDateRange,
-): EvoluDocumentRow[] {
-    return rows
+    series: readonly ExportSeriesRow[],
+): { included: EvoluDocumentRow[]; seriesExcluded: EvoluDocumentRow[] } {
+    const included: EvoluDocumentRow[] = [];
+    const seriesExcluded: EvoluDocumentRow[] = [];
+    const issued = rows
         .filter(
             (row) =>
                 String(row.companyId) === companyId
@@ -69,6 +89,19 @@ export function selectIssuedDocumentsForExport(
                 && inRange(row.issueDate, range),
         )
         .sort((a, b) => (a.issueDate ?? "").localeCompare(b.issueDate ?? "") || (a.number ?? "").localeCompare(b.number ?? ""));
+    for (const row of issued) {
+        (resolveDocumentSeriesProfile(row, series, rows).efakturaExcluded ? seriesExcluded : included).push(row);
+    }
+    return { included, seriesExcluded };
+}
+
+export function selectIssuedDocumentsForExport(
+    rows: readonly EvoluDocumentRow[],
+    companyId: string,
+    range: ExportDateRange,
+    series: readonly ExportSeriesRow[],
+): EvoluDocumentRow[] {
+    return partitionIssuedDocumentsForExport(rows, companyId, range, series).included;
 }
 
 export function selectExpensesForExport(
@@ -215,6 +248,8 @@ export type AccountantExportPlan = {
     /** One entry per request; a single entry means no splitting was needed. */
     batches: AccountantExportBatch[];
     documents: number;
+    /** Issued documents of the period left out by their number series. */
+    seriesExcludedDocuments: number;
     expenses: number;
     attachments: number;
     attachmentBytes: number;
@@ -238,6 +273,8 @@ type PlannedRow = { kind: "document" | "expense"; id: string; date: string; byte
 export function planAccountantExport(input: {
     range: ExportDateRange;
     documents: readonly EvoluDocumentRow[];
+    /** All number series - decides which documents stay out of the package. */
+    series: readonly ExportSeriesRow[];
     expenses: readonly EvoluExpenseRow[];
     attachments: readonly EvoluExpenseAttachmentRow[];
     companyId: string;
@@ -253,7 +290,12 @@ export function planAccountantExport(input: {
     );
     const maxBytes = Math.max(1, input.maxAttachmentBytes ?? 12 * 1024 * 1024);
 
-    const documents = selectIssuedDocumentsForExport(input.documents, input.companyId, input.range);
+    const { included: documents, seriesExcluded } = partitionIssuedDocumentsForExport(
+        input.documents,
+        input.companyId,
+        input.range,
+        input.series,
+    );
     const expenses = selectExpensesForExport(input.expenses, input.companyId, input.range);
 
     let attachmentCount = 0;
@@ -313,6 +355,7 @@ export function planAccountantExport(input: {
     return {
         batches,
         documents: documents.length,
+        seriesExcludedDocuments: seriesExcluded.length,
         expenses: expenses.length,
         attachments: attachmentCount,
         attachmentBytes: rows.reduce((sum, row) => sum + row.bytes, 0),

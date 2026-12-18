@@ -25,6 +25,7 @@ vi.mock("@evolu/vue", () => ({
 
 vi.mock("@/evolu/client", () => ({
     allDocumentsQuery: "documents",
+    allNumberSeriesQuery: "series",
     allExpensesQuery: "expenses",
     allBankTransactionsQuery: "transactions",
     allBankTransactionMatchesQuery: "matches",
@@ -133,6 +134,34 @@ describe("useAccountantExport", () => {
         expect(mocks.fetchExport).toHaveBeenCalledTimes(2);
         expect(mocks.downloadBlob).not.toHaveBeenCalled();
         expect(state.error.value).toBe("batch 2 failed");
+    });
+
+    it("keeps Bitcoin-series documents out of the request and reports their count", async () => {
+        mocks.queryRows.set("series", { value: [
+            { id: "s-inv", companyId: COMPANY, documentType: "invoice", isDefault: 1, purpose: null },
+            { id: "s-btc", companyId: COMPANY, documentType: "invoice", isDefault: 0, purpose: "bitcoin" },
+        ] });
+        mocks.queryRows.set("documents", { value: [
+            { ...issuedDocument("INV20260001"), documentType: "invoice" },
+            { ...issuedDocument("XBT20260001"), documentType: "invoice", numberSeriesId: "s-btc" },
+            { ...issuedDocument("XBT20260002"), documentType: "invoice", numberSeriesId: "s-btc" },
+        ] });
+        mocks.fetchExport.mockResolvedValue(new Blob(["zip"]));
+
+        const state = useAccountantExport(ref(COMPANY), ref("Acme"));
+        state.period.value = { preset: "custom", customFrom: "2026-03-01", customTo: "2026-03-31" };
+
+        expect(state.plan.value).toMatchObject({ documents: 1, seriesExcludedDocuments: 2 });
+        expect(mocks.subscriptions).toContain("series");
+
+        await state.download();
+
+        expect(mocks.buildRequest).toHaveBeenCalledTimes(1);
+        expect(mocks.buildRequest.mock.calls[0][2]).toMatchObject({
+            documentIds: ["INV20260001"],
+            seriesExcludedDocuments: 2,
+        });
+        expect(mocks.downloadBlob).toHaveBeenCalledTimes(1);
     });
 
     it("loads raw bank evidence and exports reactive effective payments without persisting derived status or private claim cells", async () => {

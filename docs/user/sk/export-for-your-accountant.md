@@ -3,7 +3,7 @@ title: Export pre účtovníka
 category: accounting-exports
 order: 1
 meta_description: Odovzdajte účtovníkovi čistý balík faktúr a nákladov.
-updated: 2026-12-08
+updated: 2026-12-18
 ---
 
 # Export pre účtovníka
@@ -23,6 +23,12 @@ ISDOC a generované UBL súbory sa týkajú vystavených dokladov. Podporované 
 ## Kontrola výberu
 
 Nulový počet prijatých dokladov znamená, že aktuálnemu výberu exportu nezodpovedá žiadny vhodný náklad. Skontrolujte firmu, obdobie a cez odkaz na Náklady overte dátumy vystavenia; zrušené náklady sa nezahŕňajú. Ak je doklad ešte iba v schránke e-faktúr a nie v Nákladoch, najprv ho importujte.
+
+## Bitcoin faktúry sa do balíka nedostanú
+
+Doklady číslované v [Bitcoin číselnom rade](/documentation/bitcoin-invoices) firmy - Bitcoin faktúry a ich dobropisy - nie sú súčasťou balíka. Náhľad ukáže, koľko vystavených dokladov z obdobia zostalo mimo, a rovnaký počet uvádza `manifest.txt` v ZIP-e, takže balík sa nikdy netvári ako úplný.
+
+Zostávajú vystavenými dokladmi vašej firmy: účtovníkovi ich odovzdajte osobitne. Zoznam dokladov a jeho exporty, DPH report a firma zdieľaná s účtovníkom ich zobrazujú naďalej.
 
 ## Obmedzenia Pohody
 

@@ -56,6 +56,8 @@ the bound of eight client series per document type is a lifetime bound, and a
 draft whose interrupted reservation belongs to a series removed by a company
 merge is reissued from a copy.
 
+Accountant export, 2026-12-18 (owner: "these documents should not get into the accountant export either"). The local-first accountant package uses the same series profile as e-faktura: a document that is `efakturaExcluded` (Bitcoin series, credit note of a Bitcoin invoice, series not yet on the device) is not sent to the server at all. The omission is stated, not silent: the page preview shows the count, the client sends only that count (`options.excluded_series_documents`) and `manifest.txt` prints it, in every ZIP part for the whole export. The server also drops a document whose number reservation lies in a Bitcoin client series, for clients that do not know the rule yet, and adds it to the count; the audit row records the count. Not changed: the document list and its exports, the VAT report, the legacy server-mode export and a company shared with the accountant - all of them still show these documents. Open for the owner: whether the manifest line is wanted; it was added so that a package handed to a third party does not present itself as the complete set of issued documents.
+
 ## Payment QR codes on expense text PDFs - 2026-12-10
 
 The owner asks to continue with payment QR codes after PR #472. The spike shows

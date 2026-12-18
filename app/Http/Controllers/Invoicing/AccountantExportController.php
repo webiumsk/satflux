@@ -15,6 +15,7 @@ use App\Models\Company;
 use App\Models\User;
 use App\Services\Invoicing\Accounting\AccountantPackageBuilder;
 use App\Services\Invoicing\Accounting\AccountantPackageOptions;
+use App\Services\Invoicing\DocumentSequenceService;
 use App\Services\Invoicing\EphemeralDocumentFactory;
 use App\Support\Invoicing\Accounting\ReceivedExpenseAttachment;
 use App\Support\Invoicing\Accounting\ReceivedExpenseItem;
@@ -35,6 +36,7 @@ class AccountantExportController extends Controller
     public function __construct(
         protected AccountantPackageBuilder $builder,
         protected EphemeralDocumentFactory $factory,
+        protected DocumentSequenceService $sequenceService,
     ) {}
 
     public function download(AccountantExportRequest $request, Company $company): Response
@@ -114,6 +116,31 @@ class AccountantExportController extends Controller
         $expensePayloads = array_values((array) ($validated['expenses'] ?? []));
         $this->assertAttachmentBudget($expensePayloads);
 
+        // The client leaves Bitcoin-series documents out and sends only their
+        // count. A client that does not know the rule yet (stale tab, older
+        // build) may still send them: drop those by the server's own record
+        // of the number reservation and add them to the count.
+        $items = array_values((array) ($validated['documents'] ?? []));
+        $bitcoinIds = $this->sequenceService->bitcoinClientSeriesIssueIds(
+            array_values(array_filter(array_map(
+                static fn (mixed $item): mixed => is_array($item) ? ($item['evolu_document_id'] ?? null) : null,
+                $items,
+            ), 'is_string')),
+            $request->user()?->id,
+            $auditCompany,
+        );
+        if ($bitcoinIds !== []) {
+            $kept = array_values(array_filter(
+                $items,
+                static fn (mixed $item): bool => ! is_array($item)
+                    || ! in_array($item['evolu_document_id'] ?? null, $bitcoinIds, true),
+            ));
+            $options = $options->withExcludedSeriesDocuments(
+                $options->excludedSeriesDocuments + count($items) - count($kept),
+            );
+            $validated['documents'] = $kept;
+        }
+
         $documents = $this->factory->documentsFromBulk($snapshotCompany, $validated)
             ->filter(fn (BusinessDocument $document) => $document->status !== BusinessDocumentStatus::Draft)
             ->values();
@@ -132,6 +159,7 @@ class AccountantExportController extends Controller
             'from' => $options->from?->format('Y-m-d'),
             'to' => $options->to?->format('Y-m-d'),
             'documents' => $documents->count(),
+            'excluded_series_documents' => $options->excludedSeriesDocuments,
             'expenses' => count($expenses),
             'formats' => $options->formats,
             'company_less' => $auditCompany === null,
