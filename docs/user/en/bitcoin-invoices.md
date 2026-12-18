@@ -3,7 +3,7 @@ title: Bitcoin invoices in a separate number series
 category: invoicing
 order: 6
 meta_description: Issue invoices paid in Bitcoin in their own number series, with a Bitcoin payment QR code and without e-invoicing (Peppol).
-updated: 2026-12-14
+updated: 2026-12-18
 ---
 
 # Bitcoin invoices in a separate number series
@@ -62,7 +62,17 @@ Open the contact, tab **Default values**, and tick **Pays in Bitcoin**. Once Bit
 - Instead of the e-invoice panel, the detail says the document is not sent through e-invoicing. The document history records it as well.
 - Deliver the invoice with **Send by email**, or download the PDF and send it by post.
 - The number series and the Bitcoin payment of an issued Bitcoin invoice can no longer be changed.
-- The [export for your accountant](/documentation/export-for-your-accountant) leaves Bitcoin invoices and their credit notes out. The export states how many documents were left out; hand them to your accountant separately.
+- Bitcoin invoices and their credit notes are not part of the [export for your accountant](/documentation/export-for-your-accountant). The export preview shows how many documents were left out; hand them to your accountant separately.
+
+### Filter in the document list
+
+When the company has a Bitcoin series, the invoice and credit-note lists get a **Bitcoin** button among the filters. One click shows only documents of the Bitcoin series, a second click clears the filter. Under **+ More** there is a **Number series** field with three choices: **All**, **Bitcoin series only** and **Without the Bitcoin series**. The filter combines with status, period and the other filters, and also applies to bulk actions and the list export.
+
+### VAT report
+
+For a company with a Bitcoin series the VAT report has a **Number series** field. It opens with **Without the Bitcoin series** - Bitcoin invoices and their credit notes are not in it, and a line above the report says how many documents of the period were left out. **Bitcoin series only** shows a separate report for the Bitcoin documents, **All documents** the whole period. CSV and print contain what is currently shown.
+
+> The view in the report does not change your tax obligations. The alert for the VAT registration turnover limit always counts all documents, Bitcoin invoices included.
 
 A **credit note** created from a Bitcoin invoice is numbered in the Bitcoin credit-note series. If you removed that series, the credit note uses your default credit-note series. In both cases it is not sent through e-invoicing.
 

@@ -400,6 +400,7 @@ export function localBulkFilterOptions(
     issuePeriod: IssuePeriodState,
     advanced: DocumentAdvancedFilters,
     contactNameById?: Map<string, string>,
+    series?: LocalDocumentFilterOptions["series"],
 ): LocalDocumentFilterOptions {
     return {
         apiType: nav.kind === "drafts" ? undefined : nav.apiType,
@@ -407,5 +408,6 @@ export function localBulkFilterOptions(
         issuePeriod,
         advanced,
         contactNameById,
+        series,
     };
 }

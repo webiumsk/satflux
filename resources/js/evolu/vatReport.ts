@@ -72,11 +72,19 @@ export interface VatSummary {
     from: string;
     to: string;
     byCurrency: VatSummaryByCurrency[];
+    /** Documents of the period left out by the caller's `include` choice. */
+    leftOutDocuments: number;
 }
 
 export interface BuildVatSummaryOptions {
     statuses?: readonly string[];
     types?: readonly string[];
+    /**
+     * Narrows the report to a part of the documents (the VAT report page
+     * offers a view by number series). Documents it rejects are counted in
+     * `leftOutDocuments`, so a narrowed report can always say so.
+     */
+    include?: (doc: EvoluDocumentRow) => boolean;
 }
 
 interface CurrencyAccumulator {
@@ -101,12 +109,14 @@ export function buildVatSummary(
     const types = new Set<string>(options.types ?? VAT_REPORT_DEFAULT_TYPES);
     const { from, to } = range;
 
-    const matching = documents.filter(
+    const inPeriod = documents.filter(
         (doc) =>
             statuses.has(doc.status)
             && types.has(doc.documentType)
             && issueDateInRange(doc.issueDate, from, to),
     );
+    const matching = options.include ? inPeriod.filter(options.include) : inPeriod;
+    const leftOutDocuments = inPeriod.length - matching.length;
 
     const linesByDocument = new Map<string, EvoluDocumentLineRow[]>();
     for (const line of lines) {
@@ -166,7 +176,7 @@ export function buildVatSummary(
         }))
         .sort((a, b) => a.currency.localeCompare(b.currency));
 
-    return { from, to, byCurrency: result };
+    return { from, to, byCurrency: result, leftOutDocuments };
 }
 
 export type VatLimitLevel = 'ok' | 'approaching' | 'critical' | 'exceeded';

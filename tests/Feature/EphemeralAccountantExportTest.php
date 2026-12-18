@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\CompanyJurisdiction;
+use App\Models\AuditLog;
 use App\Models\Company;
 use App\Models\Subscription;
 use App\Models\SubscriptionPlan;
@@ -176,7 +177,7 @@ class EphemeralAccountantExportTest extends TestCase
     }
 
     #[Test]
-    public function the_manifest_states_how_many_documents_were_left_out_by_their_series(): void
+    public function the_count_of_documents_left_out_by_their_series_goes_to_the_audit_log_only(): void
     {
         [$user] = $this->proUserWithCompany();
 
@@ -188,11 +189,15 @@ class EphemeralAccountantExportTest extends TestCase
         $response->assertOk();
         $manifest = $this->zipEntries($response->getContent())['manifest.txt'];
         $this->assertStringContainsString('Vystavene doklady: 1', $manifest);
-        $this->assertStringContainsString('nie je zaradenych 3 vystavenych dokladov', $manifest);
+        // The package does not mention the left-out documents.
+        $this->assertStringNotContainsString('Bitcoin', $manifest);
+        $this->assertStringNotContainsString('nie je zaradenych', $manifest);
 
-        // Without left-out documents the manifest carries no such line.
-        $plain = $this->actingAs($user)->postJson('/api/invoicing/ephemeral/accountant-export', $this->payload());
-        $this->assertStringNotContainsString('nie je zaradenych', $this->zipEntries($plain->getContent())['manifest.txt']);
+        $audit = AuditLog::query()
+            ->where('action', 'business_document.ephemeral_accountant_export')
+            ->latest('id')
+            ->firstOrFail();
+        $this->assertSame(3, $audit->metadata['excluded_series_documents'] ?? null);
     }
 
     #[Test]
@@ -232,7 +237,7 @@ class EphemeralAccountantExportTest extends TestCase
         $this->assertStringNotContainsString('XBT20260001', $entries['csv/issued.csv']);
         $this->assertStringNotContainsString('XBT20260001', $entries['pohoda/invoices.xml']);
         $this->assertStringContainsString('Vystavene doklady: 1', $entries['manifest.txt']);
-        $this->assertStringContainsString('nie je zaradenych 1 vystavenych dokladov', $entries['manifest.txt']);
+        $this->assertStringNotContainsString('XBT', $entries['manifest.txt']);
     }
 
     #[Test]

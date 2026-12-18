@@ -3,7 +3,7 @@ title: Bitcoin faktúry v samostatnom číselnom rade
 category: invoicing
 order: 6
 meta_description: Vystavujte faktúry platené Bitcoinom vo vlastnom číselnom rade, s QR kódom na platbu Bitcoinom a bez eFaktúry (Peppol).
-updated: 2026-12-14
+updated: 2026-12-18
 ---
 
 # Bitcoin faktúry v samostatnom číselnom rade
@@ -62,7 +62,17 @@ Otvorte kontakt, záložku **Predvolené hodnoty**, a zaškrtnite **Platí Bitco
 - Namiesto panela eFaktúry je na detaile informácia, že doklad sa cez eFaktúru neodosiela. Zaznamená sa to aj v histórii dokladu.
 - Faktúru doručte cez **Odoslať emailom**, alebo si stiahnite PDF a pošlite ho poštou.
 - Číselný rad a platbu Bitcoinom na vystavenej Bitcoin faktúre už nemožno zmeniť.
-- Do [exportu pre účtovníka](/documentation/export-for-your-accountant) sa Bitcoin faktúry a ich dobropisy nedostanú. Export uvádza, koľko dokladov zostalo mimo; účtovníkovi ich odovzdajte osobitne.
+- Do [exportu pre účtovníka](/documentation/export-for-your-accountant) sa Bitcoin faktúry a ich dobropisy nedostanú. Náhľad exportu ukáže, koľko dokladov zostalo mimo; účtovníkovi ich odovzdajte osobitne.
+
+### Filter v zozname dokladov
+
+Keď má firma Bitcoin rad, v zozname faktúr a dobropisov pribudne vo filtroch tlačidlo **Bitcoin**. Jedným kliknutím zobrazí iba doklady z Bitcoin radu, druhým kliknutím filter zruší. Pod **+ Viac** nájdete pole **Číselný rad** s tromi voľbami: **Všetko**, **Iba Bitcoin rad** a **Bez Bitcoin radu**. Filter sa kombinuje so stavom, obdobím aj ostatnými filtrami a platí aj pre hromadné akcie a export zoznamu.
+
+### DPH report
+
+DPH report má pre firmu s Bitcoin radom pole **Číselný rad**. Otvára sa s voľbou **Bez Bitcoin radu** - Bitcoin faktúry a ich dobropisy v ňom nie sú a nad reportom je uvedené, koľko dokladov z obdobia zostalo mimo. Voľba **Iba Bitcoin rad** zobrazí samostatný report za Bitcoin doklady, voľba **Všetky doklady** celé obdobie. CSV aj tlač obsahujú to, čo je práve zobrazené.
+
+> Zobrazenie v reporte nemení vaše daňové povinnosti. Upozornenie na limit obratu pre registráciu k DPH počíta vždy so všetkými dokladmi vrátane Bitcoin faktúr.
 
 **Dobropis** vytvorený z Bitcoin faktúry sa čísluje v Bitcoin rade dobropisov. Ak ste tento rad odstránili, dobropis použije predvolený rad dobropisov. V oboch prípadoch sa cez eFaktúru neodosiela.
 

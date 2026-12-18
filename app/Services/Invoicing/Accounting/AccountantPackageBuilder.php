@@ -77,12 +77,6 @@ class AccountantPackageBuilder
             $notes = [];
             $skipped = [];
 
-            // The package must not pass for complete: say how many issued
-            // documents were left out by their number series.
-            if ($options->excludedSeriesDocuments > 0) {
-                $notes[] = "Do exportu nie je zaradenych {$options->excludedSeriesDocuments} vystavenych dokladov zo samostatneho (Bitcoin) ciselneho radu.";
-            }
-
             if ($options->wantsPohoda()) {
                 $xml = $this->pohodaWriter->write($company, $issued, $expenses, 'satflux-'.$this->periodSlug($options));
                 $this->add($zip, 'pohoda/invoices.xml', $xml);

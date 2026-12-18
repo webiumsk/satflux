@@ -289,8 +289,7 @@ export function useAccountantExport(companyId: Ref<string>, companyName: Ref<str
             const prepared: { blob: Blob; filename: string }[] = [];
             progress.value = { done: 0, total: batches.length };
             for (const batch of batches) {
-                // Every part states the count for the whole export, so the
-                // package never passes for complete whichever part is read.
+                // The count of left-out documents goes to the server's audit row only.
                 const file = await prepareLocalBatch(batch, selection, attachmentSnapshot, planned.seriesExcludedDocuments, controller.signal);
                 if (file) {
                     prepared.push(file);

@@ -17,6 +17,14 @@
           </option>
         </select>
       </label>
+      <label v-if="hasBitcoinSeries" class="flex flex-col gap-1 text-xs invoicing-muted">
+        <span>{{ t("invoicing.vat_report_series") }}</span>
+        <select v-model="seriesScope" class="invoicing-sf-input min-w-[180px]" data-testid="vat-report-series">
+          <option value="ordinary">{{ t("invoicing.vat_report_series_ordinary") }}</option>
+          <option value="bitcoin">{{ t("invoicing.vat_report_series_bitcoin") }}</option>
+          <option value="all">{{ t("invoicing.vat_report_series_all") }}</option>
+        </select>
+      </label>
       <button
         type="button"
         class="invoicing-btn-secondary self-end"
@@ -34,6 +42,15 @@
         {{ t("invoicing.vat_report_print") }}
       </button>
     </template>
+
+    <!-- A narrowed report says so, on screen, in the CSV name and in print. -->
+    <p
+      v-if="!loading && !loadError && seriesScope === 'ordinary' && summary.leftOutDocuments > 0"
+      class="mb-4 text-xs text-amber-700"
+      data-testid="vat-report-left-out"
+    >
+      {{ t("invoicing.vat_report_series_left_out", { count: summary.leftOutDocuments }) }}
+    </p>
 
     <div v-if="loading" class="py-16 text-center invoicing-muted">
       {{ t("common.loading") }}
@@ -117,12 +134,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
 import InvoicingPageShell from "../../components/invoicing/InvoicingPageShell.vue";
 import InvoicingAppHeader from "../../components/invoicing/InvoicingAppHeader.vue";
-import { useVatReport } from "../../composables/useVatReport";
+import { useVatReport, type VatReportSeriesScope } from "../../composables/useVatReport";
 import { vatSummaryCsvBlob } from "../../evolu/vatReport";
 import { downloadCsvBlob } from "../../evolu/documentBulkLocal";
 import type { IssuePeriodPreset } from "../../composables/useInvoicingIssuePeriod";
@@ -131,7 +148,10 @@ const { t, locale } = useI18n();
 const route = useRoute();
 const companyId = computed(() => route.params.companyId as string);
 
-const { loading, loadError, period, summary, retry } = useVatReport(companyId);
+// Owner decision: the report starts without the Bitcoin series. Only this
+// page narrows - the VAT-registration limit keeps measuring all turnover.
+const seriesScope = ref<VatReportSeriesScope>("ordinary");
+const { loading, loadError, period, summary, hasBitcoinSeries, retry } = useVatReport(companyId, { seriesScope });
 
 const periodOptions: { value: IssuePeriodPreset; labelKey: string }[] = [
   { value: "this_month", labelKey: "invoicing.period_this_month" },
@@ -159,7 +179,8 @@ function money(value: number): string {
 }
 
 function exportCsv(): void {
-  const filename = `vat-report-${summary.value.from}_${summary.value.to}.csv`;
+  const scope = seriesScope.value === "bitcoin" ? "-bitcoin" : "";
+  const filename = `vat-report${scope}-${summary.value.from}_${summary.value.to}.csv`;
   downloadCsvBlob(vatSummaryCsvBlob(summary.value), filename);
 }
 
@@ -173,7 +194,8 @@ function printReport(): void {
     String(value).replace(/[&<>"]/g, (ch) =>
       ch === "&" ? "&amp;" : ch === "<" ? "&lt;" : ch === ">" ? "&gt;" : "&quot;",
     );
-  const title = `${t("invoicing.vat_report_title")} ${summary.value.from} - ${summary.value.to}`;
+  const scopeTitle = seriesScope.value === "bitcoin" ? ` - ${t("invoicing.vat_report_series_bitcoin")}` : "";
+  const title = `${t("invoicing.vat_report_title")} ${summary.value.from} - ${summary.value.to}${scopeTitle}`;
   const sections = summary.value.byCurrency
     .map((currency) => {
       const rows = currency.byRate

@@ -951,7 +951,7 @@ export type EphemeralAccountantExportBody = {
         include_isdoc: boolean;
         include_ubl: boolean;
         include_expense_attachments: boolean;
-        /** Issued documents left out by their number series - printed in the manifest. */
+        /** Issued documents left out by their number series - recorded in the audit log. */
         excluded_series_documents?: number;
     };
 };

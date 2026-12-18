@@ -26,9 +26,9 @@ Nulový počet prijatých dokladov znamená, že aktuálnemu výberu exportu nez
 
 ## Bitcoin faktúry sa do balíka nedostanú
 
-Doklady číslované v [Bitcoin číselnom rade](/documentation/bitcoin-invoices) firmy - Bitcoin faktúry a ich dobropisy - nie sú súčasťou balíka. Náhľad ukáže, koľko vystavených dokladov z obdobia zostalo mimo, a rovnaký počet uvádza `manifest.txt` v ZIP-e, takže balík sa nikdy netvári ako úplný.
+Doklady číslované v [Bitcoin číselnom rade](/documentation/bitcoin-invoices) firmy - Bitcoin faktúry a ich dobropisy - nie sú súčasťou balíka. Náhľad ukáže, koľko vystavených dokladov z obdobia zostalo mimo; samotný balík ich nespomína.
 
-Zostávajú vystavenými dokladmi vašej firmy: účtovníkovi ich odovzdajte osobitne. Zoznam dokladov a jeho exporty, DPH report a firma zdieľaná s účtovníkom ich zobrazujú naďalej.
+Zostávajú vystavenými dokladmi vašej firmy: účtovníkovi ich odovzdajte osobitne. Nájdete ich v zozname dokladov cez filter **Bitcoin** a [DPH report](/documentation/bitcoin-invoices) má pre ne samostatný pohľad. Firma zdieľaná s účtovníkom ich zobrazuje naďalej.
 
 ## Obmedzenia Pohody
 

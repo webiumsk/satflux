@@ -60,7 +60,7 @@ class EphemeralAccountantExportRequest extends EphemeralBusinessDocumentBulkRequ
             'expenses.*.attachments.*.mime' => ['required', 'string', 'in:application/pdf,image/png,image/jpeg,image/webp,application/xml,text/xml'],
             'expenses.*.attachments.*.content_base64' => ['required', 'string', 'max:'.self::MAX_ATTACHMENT_BASE64_LENGTH],
             'options' => ['required', 'array'],
-            // Count only - the documents themselves are not sent.
+            // Count only, for the audit row - the documents themselves are not sent.
             'options.excluded_series_documents' => ['sometimes', 'integer', 'min:0', 'max:100000'],
         ] + AccountantExportRequest::optionRules('options.'));
     }

@@ -8,6 +8,8 @@ import {
 export type DocumentAdvancedStatus = 'all' | 'draft' | 'issued' | 'paid' | 'cancelled';
 export type DocumentAdvancedPaid = 'all' | 'yes' | 'no';
 export type DocumentAdvancedDue = 'all' | 'overdue' | 'custom';
+/** Number series of the document: only Bitcoin series, or everything else. Local-first only. */
+export type DocumentAdvancedSeries = 'all' | 'bitcoin' | 'ordinary';
 
 export interface DocumentAdvancedFilters {
   status: DocumentAdvancedStatus;
@@ -18,6 +20,7 @@ export interface DocumentAdvancedFilters {
   amountMin: string;
   amountMax: string;
   search: string;
+  series: DocumentAdvancedSeries;
 }
 
 export function defaultAdvancedFilters(): DocumentAdvancedFilters {
@@ -30,6 +33,7 @@ export function defaultAdvancedFilters(): DocumentAdvancedFilters {
     amountMin: '',
     amountMax: '',
     search: '',
+    series: 'all',
   };
 }
 
@@ -60,6 +64,7 @@ export function useInvoicingDocumentListFilters() {
       || d.amountMin !== ''
       || d.amountMax !== ''
       || d.search.trim() !== ''
+      || d.series !== 'all'
     );
   }
 

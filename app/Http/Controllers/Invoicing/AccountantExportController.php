@@ -117,9 +117,10 @@ class AccountantExportController extends Controller
         $this->assertAttachmentBudget($expensePayloads);
 
         // The client leaves Bitcoin-series documents out and sends only their
-        // count. A client that does not know the rule yet (stale tab, older
-        // build) may still send them: drop those by the server's own record
-        // of the number reservation and add them to the count.
+        // count, which goes to the audit row (the package itself does not
+        // mention them - owner decision). A client that does not know the
+        // rule yet (stale tab, older build) may still send them: drop those
+        // by the server's own record of the number reservation.
         $items = array_values((array) ($validated['documents'] ?? []));
         $bitcoinIds = $this->sequenceService->bitcoinClientSeriesIssueIds(
             array_values(array_filter(array_map(

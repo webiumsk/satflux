@@ -1,0 +1,129 @@
+import { mount } from '@vue/test-utils';
+import { describe, expect, it, vi } from 'vitest';
+import { reactive, ref } from 'vue';
+
+const mocks = vi.hoisted(() => ({ rows: new Map<string, { value: unknown[] }>() }));
+
+vi.mock('@evolu/vue', () => ({
+    useQuery: (query: string) => mocks.rows.get(query) ?? { value: [] },
+}));
+vi.mock('@/evolu/client', () => ({
+    allDocumentsQuery: 'documents',
+    allDocumentLinesQuery: 'lines',
+    allNumberSeriesQuery: 'series',
+    useInvoicingEvolu: () => ({ loadQuery: () => Promise.resolve([]) }),
+}));
+vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
+
+import InvoicingDocumentFilterBar from '@/components/invoicing/InvoicingDocumentFilterBar.vue';
+import { defaultAdvancedFilters } from '@/composables/useInvoicingDocumentListFilters';
+import { defaultIssuePeriodState } from '@/composables/useInvoicingIssuePeriod';
+import { useVatReport, type VatReportSeriesScope } from '@/composables/useVatReport';
+import type { EvoluDocumentRow } from '@/evolu/documentMap';
+import { filterLocalDocumentRows } from '@/evolu/documentListFilters';
+
+const COMPANY = 'company-1';
+
+const series = [
+    { id: 's-inv', companyId: COMPANY, documentType: 'invoice', isDefault: 1, purpose: null },
+    { id: 's-btc', companyId: COMPANY, documentType: 'invoice', isDefault: 0, purpose: 'bitcoin' },
+    { id: 's-cn', companyId: COMPANY, documentType: 'credit_note', isDefault: 1, purpose: null },
+];
+
+function doc(id: string, extra: Record<string, unknown> = {}): EvoluDocumentRow {
+    return {
+        id, companyId: COMPANY, documentType: 'invoice', status: 'issued', number: id, issueDate: '2026-03-10',
+        currency: 'EUR', subtotal: '100', taxTotal: '23', total: '123', contactId: null, ...extra,
+    } as unknown as EvoluDocumentRow;
+}
+
+const documents = [
+    doc('INV1'),
+    doc('XBT1', { numberSeriesId: 's-btc', subtotal: '200', taxTotal: '46', total: '246' }),
+    // Credit note of the Bitcoin invoice, numbered in the ordinary credit-note series.
+    doc('CN1', { documentType: 'credit_note', sourceDocumentId: 'XBT1', subtotal: '10', taxTotal: '2.30', total: '12.30' }),
+];
+
+describe('document list filter by number series', () => {
+    const filter = (value: 'all' | 'bitcoin' | 'ordinary') =>
+        filterLocalDocumentRows([...documents], { advanced: { ...defaultAdvancedFilters(), series: value }, series: series as never })
+            .map((row) => row.id)
+            .sort();
+
+    it('shows only documents numbered in a Bitcoin series, or everything else', () => {
+        expect(filter('all')).toEqual(['CN1', 'INV1', 'XBT1']);
+        expect(filter('bitcoin')).toEqual(['XBT1']);
+        expect(filter('ordinary')).toEqual(['CN1', 'INV1']);
+    });
+
+    it('combines with the other filters', () => {
+        const rows = filterLocalDocumentRows([...documents, doc('XBT2', { numberSeriesId: 's-btc', status: 'paid' })], {
+            statusFilter: 'paid',
+            advanced: { ...defaultAdvancedFilters(), series: 'bitcoin' },
+            series: series as never,
+        });
+        expect(rows.map((row) => row.id)).toEqual(['XBT2']);
+    });
+});
+
+describe('Bitcoin chip in the document filter bar', () => {
+    function mountBar(seriesFilter: 'all' | 'bitcoin', showSeriesFilter = true) {
+        const advancedDraft = reactive({ ...defaultAdvancedFilters(), search: 'unsaved draft' });
+        const wrapper = mount(InvoicingDocumentFilterBar, {
+            props: {
+                containerClass: '', statusFilters: [{ id: 'all', label: 'All' }], activeFilter: 'all',
+                issuePeriod: reactive(defaultIssuePeriodState()), advancedDraft, hasActiveAdvanced: false,
+                showSeriesFilter, seriesFilter,
+            },
+        });
+        return { wrapper, advancedDraft };
+    }
+
+    it('is offered only when the company has a Bitcoin series', () => {
+        expect(mountBar('all', false).wrapper.find('[data-testid="filter-bitcoin"]').exists()).toBe(false);
+        expect(mountBar('all').wrapper.find('[data-testid="filter-bitcoin"]').exists()).toBe(true);
+    });
+
+    it('switches the Bitcoin filter on and off from the applied state', async () => {
+        const off = mountBar('all');
+        await off.wrapper.get('[data-testid="filter-bitcoin"]').trigger('click');
+        expect(off.advancedDraft.series).toBe('bitcoin');
+        // The draft is reset from the applied filters first, then applied.
+        expect(Object.keys(off.wrapper.emitted())).toEqual(expect.arrayContaining(['advanced-open', 'advanced-apply']));
+
+        const on = mountBar('bitcoin');
+        expect(on.wrapper.get('[data-testid="filter-bitcoin"]').classes()).toContain('invoicing-filter--active');
+        await on.wrapper.get('[data-testid="filter-bitcoin"]').trigger('click');
+        expect(on.advancedDraft.series).toBe('all');
+    });
+});
+
+describe('VAT report by number series', () => {
+    function report(scope?: VatReportSeriesScope) {
+        mocks.rows.set('documents', { value: documents });
+        mocks.rows.set('lines', { value: [] });
+        mocks.rows.set('series', { value: series });
+        const state = useVatReport(ref(COMPANY), scope ? { seriesScope: ref(scope) } : {});
+        state.period.value = { preset: 'custom', customFrom: '2026-01-01', customTo: '2026-12-31' };
+        return state;
+    }
+
+    it('counts every document by default - the VAT registration limit measures all turnover', () => {
+        const { summary } = report();
+        // 123 + 246 - 12.30
+        expect(summary.value.byCurrency[0]).toMatchObject({ documentCount: 3, turnover: 356.7 });
+        expect(summary.value.leftOutDocuments).toBe(0);
+    });
+
+    it('leaves the Bitcoin invoice and its credit note out and says how many', () => {
+        const { summary, hasBitcoinSeries } = report('ordinary');
+        expect(hasBitcoinSeries.value).toBe(true);
+        expect(summary.value.byCurrency[0]).toMatchObject({ documentCount: 1, turnover: 123, vat: 23 });
+        expect(summary.value.leftOutDocuments).toBe(2);
+    });
+
+    it('shows only the Bitcoin series on request', () => {
+        const { summary } = report('bitcoin');
+        expect(summary.value.byCurrency[0]).toMatchObject({ documentCount: 2, turnover: 233.7, vat: 43.7 });
+    });
+});

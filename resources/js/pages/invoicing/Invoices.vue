@@ -19,6 +19,8 @@
             :advanced-draft="advancedDraft"
             :has-active-advanced="hasActiveAdvanced()"
             :is-quote-list="isQuoteList"
+            :show-series-filter="showSeriesFilter"
+            :series-filter="advancedApplied.series"
             @filter-change="setFilter"
             @period-change="onPeriodChange"
             @advanced-open="resetAdvancedDraft"
@@ -124,6 +126,8 @@
         :advanced-draft="advancedDraft"
         :has-active-advanced="hasActiveAdvanced()"
         :is-quote-list="isQuoteList"
+        :show-series-filter="showSeriesFilter"
+        :series-filter="advancedApplied.series"
         @filter-change="setFilter"
         @period-change="onPeriodChange"
         @advanced-open="resetAdvancedDraft"
@@ -1258,6 +1262,7 @@ import type { CompanyId, DocumentId } from "../../evolu/schema";
 import type { EvoluCompanyRow } from "../../evolu/companyMap";
 import type { EvoluDocumentLineRow, EvoluDocumentRow } from "../../evolu/documentMap";
 import type { EvoluNumberSeriesRow } from "../../evolu/numberSeriesMap";
+import { BITCOIN_SERIES_PURPOSE } from "../../evolu/documentSeriesProfile";
 import CreditNotePickInvoiceModal from "../../components/invoicing/CreditNotePickInvoiceModal.vue";
 import CreditNoteStartModal from "../../components/invoicing/CreditNoteStartModal.vue";
 import SendDocumentEmailModal from "../../components/invoicing/SendDocumentEmailModal.vue";
@@ -1484,6 +1489,21 @@ const {
 } = useInvoicingDocumentListFilters();
 
 const isQuoteList = computed(() => activeDocumentNav.value.kind === "quote");
+/**
+ * Offered where a Bitcoin series can exist and the company has one. Stays
+ * while a series filter is applied, so it can always be switched off.
+ */
+const showSeriesFilter = computed(() => {
+  if (!localFirst || !localDocuments) return false;
+  if (advancedApplied.series !== "all") return true;
+  const apiType = activeDocumentNav.value.apiType;
+  return localDocuments.seriesRows.value.some(
+    (row) =>
+      row.companyId === companyId.value
+      && row.purpose === BITCOIN_SERIES_PURPOSE
+      && (!apiType || row.documentType === apiType),
+  );
+});
 const isCreditNoteList = computed(
   () => activeDocumentNav.value.kind === "credit_note",
 );
@@ -2058,6 +2078,7 @@ async function runBulkLocal(action: string) {
     issuePeriod,
     advancedApplied,
     contactNameById,
+    toAppRows<EvoluNumberSeriesRow>(localDocuments.seriesRows.value),
   );
 
   const targets = resolveBulkTargets({

@@ -26,9 +26,9 @@ Una cifra de cero documentos recibidos significa que ningún gasto cumple los cr
 
 ## Las facturas Bitcoin quedan fuera
 
-Los documentos numerados en la serie numérica Bitcoin de la empresa - las facturas Bitcoin y sus notas de crédito - no forman parte del paquete. La vista previa muestra cuántos documentos emitidos del periodo se han dejado fuera, y `manifest.txt` dentro del ZIP indica la misma cantidad, de modo que el paquete nunca pasa por completo.
+Los documentos numerados en la serie numérica Bitcoin de la empresa - las facturas Bitcoin y sus notas de crédito - no forman parte del paquete. La vista previa muestra cuántos documentos emitidos del periodo se han dejado fuera; el paquete en sí no los menciona.
 
-Siguen siendo documentos emitidos de su empresa: entréguelos a su contable por separado. La lista de documentos y sus exportaciones, el informe de IVA y una empresa compartida con el contable los siguen mostrando.
+Siguen siendo documentos emitidos de su empresa: entréguelos a su contable por separado. Los encontrará en la lista de documentos con el filtro **Bitcoin**, y el informe de IVA tiene una vista propia para ellos. Una empresa compartida con el contable los sigue mostrando.
 
 ## Limitaciones de Pohoda
 

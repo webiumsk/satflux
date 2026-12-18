@@ -26,9 +26,9 @@ A zero received count means no expenses are eligible for the current export sele
 
 ## Bitcoin invoices are left out
 
-Documents numbered in the company's [Bitcoin number series](/documentation/bitcoin-invoices) - Bitcoin invoices and their credit notes - are not part of the package. The preview shows how many issued documents of the period were left out, and `manifest.txt` inside the ZIP states the same count, so the package never passes for complete.
+Documents numbered in the company's [Bitcoin number series](/documentation/bitcoin-invoices) - Bitcoin invoices and their credit notes - are not part of the package. The preview shows how many issued documents of the period were left out; the package itself does not mention them.
 
-They remain issued documents of your company: hand them to your accountant separately. The document list and its exports, the VAT report and a company shared with the accountant still show them.
+They remain issued documents of your company: hand them to your accountant separately. You find them in the document list with the **Bitcoin** filter, and the [VAT report](/documentation/bitcoin-invoices) has a separate view for them. A company shared with the accountant still shows them.
 
 ## Pohoda limitations
 

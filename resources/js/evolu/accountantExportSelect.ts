@@ -13,8 +13,8 @@ import type { EvoluExpenseRow } from "./expenseMap";
  *
  * Local-first only: a document kept out of e-faktura by its number series
  * (a Bitcoin document, see documentSeriesProfile) is kept out of the package
- * as well. It is counted, never dropped silently - the page and the
- * package manifest say how many documents were left out.
+ * as well. The page preview tells the merchant how many documents were left
+ * out; the package itself does not mention them (owner decision).
  */
 
 export type ExportSeriesRow = Pick<EvoluNumberSeriesRow, "id" | "companyId" | "documentType" | "isDefault" | "purpose">;

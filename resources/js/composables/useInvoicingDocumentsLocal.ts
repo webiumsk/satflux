@@ -84,6 +84,7 @@ export function useInvoicingDocumentsLocal(companyId: Ref<string>) {
             advanced: filterOptions.value.advanced,
             contactNameById: contactNameById.value,
             contactId: filterOptions.value.contactId,
+            series: toAppRows<EvoluNumberSeriesRow>(seriesRows.value),
         });
     });
 
@@ -120,6 +121,7 @@ export function useInvoicingDocumentsLocal(companyId: Ref<string>) {
         documentRows,
         contactRows,
         companyRows,
+        seriesRows,
         refresh,
         evolu,
     };

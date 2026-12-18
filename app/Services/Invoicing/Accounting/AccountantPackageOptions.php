@@ -23,7 +23,7 @@ final class AccountantPackageOptions
         public readonly bool $includeExpenseAttachments = true,
         public readonly ?DateTimeImmutable $from = null,
         public readonly ?DateTimeImmutable $to = null,
-        /** Issued documents of the whole export left out by their number series. */
+        /** Issued documents of the whole export left out by their number series - audit trail only, not printed in the package. */
         public readonly int $excludedSeriesDocuments = 0,
     ) {
         foreach ($this->formats as $format) {

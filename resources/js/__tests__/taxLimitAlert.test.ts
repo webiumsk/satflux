@@ -17,6 +17,7 @@ vi.mock('../composables/useVatReport', () => ({
         const summary: VatSummary = {
             from: '2026-01-01',
             to: '2026-12-31',
+            leftOutDocuments: 0,
             byCurrency: [
                 {
                     currency: 'EUR',
