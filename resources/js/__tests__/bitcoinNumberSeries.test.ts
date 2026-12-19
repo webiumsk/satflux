@@ -265,6 +265,12 @@ describe("Bitcoin series rules", () => {
             evolu as never, former.id as NumberSeriesId, companyId, [defaults, former], form({ name: "Old invoices" }), former,
             { hasLinkedStore: true, documents: [makeDocument(`FV${year}0007`)] },
         )).toEqual({ ok: false, error: "purpose_locked" });
+        // Moved to another document type in the same step: that type's numbers count too.
+        expect(updateNumberSeries(
+            evolu as never, former.id as NumberSeriesId, companyId, [defaults, former],
+            form({ name: "Old invoices", format: "FVYYYYNNNN", document_type: "credit_note" }), former,
+            { hasLinkedStore: true, documents: [makeDocument(`FV${year}0007`, { documentType: "credit_note" })] },
+        )).toEqual({ ok: false, error: "purpose_locked" });
         expect(evolu.update).not.toHaveBeenCalled();
 
         // A series nothing was ever numbered in may become the Bitcoin series.

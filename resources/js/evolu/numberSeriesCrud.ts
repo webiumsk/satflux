@@ -146,9 +146,10 @@ function hasImplicitDefaultDocuments(
     );
 }
 
-/** A numbered document of the series' company and type reads in one of the formats. */
+/** A numbered document of the series' company and one of the types reads in one of the formats. */
 function hasNumbersInFormat(
     series: EvoluNumberSeriesRow,
+    documentTypes: readonly string[],
     formats: readonly (string | null | undefined)[],
     documents: readonly EvoluDocumentRow[],
 ): boolean {
@@ -156,7 +157,7 @@ function hasNumbersInFormat(
     return documents.some(
         (doc) =>
             doc.companyId === series.companyId
-            && doc.documentType === series.documentType
+            && documentTypes.includes(String(doc.documentType))
             && doc.status !== "draft"
             && Boolean(doc.number)
             && patterns.some((pattern) => parseDocumentNumber(pattern, String(doc.number)) !== null),
@@ -197,9 +198,10 @@ function purposeGuardError(
             // documents that name no series. As a Bitcoin series it gets a
             // counter of its own on the server, which starts from what the
             // issuing device knows - a device that has not received those
-            // documents yet would be handed one of their numbers again.
+            // documents yet would be handed one of their numbers again. Asked
+            // for the type the series had and the one it is moved to.
             if (wantsBitcoin && purposeChanges
-                && hasNumbersInFormat(existing, [existing.format, format], context.documents)) {
+                && hasNumbersInFormat(existing, [existing.documentType, documentType], [existing.format, format], context.documents)) {
                 return "purpose_locked";
             }
         } else if (purposeChanges || (typeChanges && isBitcoinSeries(existing))) {
