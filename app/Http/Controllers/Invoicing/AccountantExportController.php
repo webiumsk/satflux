@@ -113,17 +113,23 @@ class AccountantExportController extends Controller
 
     /**
      * The company a package sent without a company is built for, found by the
-     * rule the number allocator client uses to pick the company it reserves
-     * numbers in (matchCompanyByIdentity in duplicateCompanies.ts): the oldest
-     * company of the same legal name and registration number, or failing that
-     * the only company of that name where one of the two sides has no
-     * registration number (a company of that name with another registration
-     * number is a different company and does not count).
+     * identity in the payload the way the number allocator client finds the
+     * company it reserves numbers in (matchCompanyByIdentity in
+     * duplicateCompanies.ts): the company of the same legal name and
+     * registration number, or failing that the only company of that name
+     * where one of the two sides has no registration number (a company of
+     * that name with another registration number is a different company and
+     * does not count).
      *
      * The browser asks the route that names no company first, so without this
      * an item sent without its document id would never be checked by number.
-     * Null when the identity names no company or more than one: then nothing
-     * is matched by number, as a number says nothing across companies.
+     *
+     * Null when the identity names no company or more than one - also when
+     * several companies carry the very same name and registration number.
+     * The client takes the oldest of those, but not always: for a shared
+     * company it reserves in the company the share names, whichever that is.
+     * The payload does not say which one the package is for, and a number
+     * says nothing across companies, so then nothing is matched by number.
      *
      * @param  array<string, mixed>  $companyPayload
      */
@@ -137,16 +143,15 @@ class AccountantExportController extends Controller
         $registration = $normalize($companyPayload['registration_number'] ?? null);
 
         $sameName = Company::accessibleBy($user)
-            ->orderBy('id')
             ->get()
             ->filter(static fn (Company $company): bool => $normalize($company->legal_name) === $name)
             ->values();
 
-        $exact = $sameName->first(
+        $exact = $sameName->filter(
             static fn (Company $company): bool => $normalize($company->registration_number) === $registration,
         );
-        if ($exact !== null) {
-            return $exact;
+        if ($exact->isNotEmpty()) {
+            return $exact->count() === 1 ? $exact->first() : null;
         }
 
         $relaxed = $sameName->filter(

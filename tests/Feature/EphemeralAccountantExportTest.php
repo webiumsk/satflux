@@ -481,8 +481,15 @@ class EphemeralAccountantExportTest extends TestCase
         $ambiguous = $unknown;
         $ambiguous['company']['legal_name'] = 'Bridge s.r.o.';
 
+        // Without a registration number the payload matches both exactly.
+        // The client would reserve in the older one - unless the company is
+        // shared, where it uses the company the share names - so the payload
+        // alone does not say which of the two the package is for.
+        $duplicates = $ambiguous;
+        $duplicates['company']['registration_number'] = null;
+
         // $unknown names a company the user does not have ("Local Studio").
-        foreach ([$unknown, $ambiguous] as $payload) {
+        foreach ([$unknown, $ambiguous, $duplicates] as $payload) {
             $response = $this->actingAs($user)->postJson('/api/invoicing/ephemeral/accountant-export', $payload);
 
             $response->assertOk();
