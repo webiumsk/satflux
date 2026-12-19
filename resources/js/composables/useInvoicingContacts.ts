@@ -2,7 +2,9 @@ import type { Evolu } from "@evolu/common/local-first";
 import { computed, ref, watch, type ComputedRef, type Ref } from "vue";
 import { useQuery } from "@evolu/vue";
 import { invoicingApi } from "@/services/api";
-import { allContactsQuery, allDocumentsQuery, useInvoicingEvolu } from "@/evolu/client";
+import { allContactsQuery, allDocumentsQuery, allNumberSeriesQuery, useInvoicingEvolu } from "@/evolu/client";
+import type { EvoluNumberSeriesRow } from "@/evolu/numberSeriesMap";
+import { hidesSeriesExcludedDocuments, withoutHiddenSeriesDocuments } from "@/evolu/seriesDocumentVisibility";
 import {
     availableContactLetters,
     evoluContactToApi,
@@ -35,6 +37,8 @@ export interface UseInvoicingContactsResult {
     evolu: Evolu<InvoicingLocalSchema> | null;
     contactRows: Ref<EvoluContactRow[]> | ComputedRef<EvoluContactRow[]>;
     documentRows: Ref<unknown[]> | ComputedRef<unknown[]>;
+    /** Documents this member is shown - see seriesDocumentVisibility.ts. Not for delete guards. */
+    visibleDocuments: Ref<EvoluDocumentRow[]> | ComputedRef<EvoluDocumentRow[]>;
 }
 
 function useServerInvoicingContacts(companyId: Ref<string>): UseInvoicingContactsResult {
@@ -82,6 +86,7 @@ function useServerInvoicingContacts(companyId: Ref<string>): UseInvoicingContact
         evolu: null,
         contactRows: computed(() => toAppRows<EvoluContactRow>([])),
         documentRows: computed(() => []),
+        visibleDocuments: computed(() => []),
     };
 }
 
@@ -95,13 +100,25 @@ function useLocalInvoicingContacts(companyId: Ref<string>): UseInvoicingContacts
     const documentsPromise = evolu.loadQuery(allDocumentsQuery);
     const contactRows = useQuery(allContactsQuery, { promise: contactsPromise });
     const documentRows = useQuery(allDocumentsQuery, { promise: documentsPromise });
+    const seriesRows = useQuery(allNumberSeriesQuery);
+
+    /**
+     * Documents this member is shown (counts, statistics). Delete guards keep
+     * using `documentRows` - a hidden document still references its contact.
+     */
+    const visibleDocuments = computed(() =>
+        withoutHiddenSeriesDocuments(
+            toAppRows<EvoluDocumentRow>(documentRows.value),
+            toAppRows<EvoluNumberSeriesRow>(seriesRows.value),
+        ),
+    );
 
     void Promise.all([contactsPromise, documentsPromise]).finally(() => {
         loading.value = false;
     });
 
     const companyContacts = computed(() => {
-        const docs = toAppRows<EvoluDocumentRow>(documentRows.value);
+        const docs = visibleDocuments.value;
         return toAppRows<EvoluContactRow>(contactRows.value)
             .filter((row) => row.companyId === companyId.value)
             .map((row) => {
@@ -159,6 +176,7 @@ function useLocalInvoicingContacts(companyId: Ref<string>): UseInvoicingContacts
         evolu,
         contactRows: computed(() => toAppRows<EvoluContactRow>(contactRows.value)),
         documentRows,
+        visibleDocuments,
     };
 }
 
@@ -181,10 +199,15 @@ export function useInvoicingContact(
         const evolu = useInvoicingEvolu();
         const contactRows = useQuery(allContactsQuery);
         const documentRows = useQuery(allDocumentsQuery);
+        const seriesRows = useQuery(allNumberSeriesQuery);
+
+        /** The contact row `contact` was last built from. */
+        let syncedRow = "";
 
         function syncContact(): void {
             if (!contactId.value) {
                 contact.value = null;
+                syncedRow = "";
                 return;
             }
             const row = toAppRows<EvoluContactRow>(contactRows.value).find(
@@ -192,17 +215,39 @@ export function useInvoicingContact(
             );
             if (!row) {
                 contact.value = null;
+                syncedRow = "";
+                return;
+            }
+            const stats = computeContactStats(
+                row.id,
+                withoutHiddenSeriesDocuments(
+                    toAppRows<EvoluDocumentRow>(documentRows.value),
+                    toAppRows<EvoluNumberSeriesRow>(seriesRows.value),
+                ),
+            );
+            // Documents, number series or the share role changed, the contact
+            // itself did not: only the statistics move. Replacing the object
+            // would make the edit form start over from the stored contact.
+            const rowKey = JSON.stringify(row);
+            if (contact.value && rowKey === syncedRow) {
+                contact.value.stats = stats;
                 return;
             }
             const apiRow = evoluContactToApi(row);
-            apiRow.stats = computeContactStats(
-                row.id,
-                toAppRows<EvoluDocumentRow>(documentRows.value),
-            );
+            apiRow.stats = stats;
             contact.value = apiRow;
+            syncedRow = rowKey;
         }
 
-        watch([contactRows, documentRows, contactId, companyId], syncContact, { immediate: true });
+        watch(
+            [
+                contactRows, documentRows, seriesRows, contactId, companyId,
+                // The share role decides which documents count (read reactively).
+                () => hidesSeriesExcludedDocuments(companyId.value),
+            ],
+            syncContact,
+            { immediate: true },
+        );
 
         async function refresh(): Promise<void> {
             loading.value = true;
@@ -211,6 +256,8 @@ export function useInvoicingContact(
                     evolu.loadQuery(allContactsQuery),
                     evolu.loadQuery(allDocumentsQuery),
                 ]);
+                // An explicit refresh hands out the stored contact again.
+                syncedRow = "";
                 syncContact();
             } finally {
                 loading.value = false;

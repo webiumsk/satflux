@@ -3,7 +3,7 @@ title: Facturación electrónica eslovaca - conexión ePostman
 category: invoicing
 order: 6
 meta_description: Conecte la cuenta ePostman de su empresa, reciba facturas electrónicas e importe sus originales como gastos en Satflux.
-updated: 2026-11-15
+updated: 2026-12-14
 ---
 
 # Facturación electrónica eslovaca - conexión ePostman
@@ -66,6 +66,8 @@ Para este envío nacional, ambas partes deben estar en Eslovaquia y usar `0245:<
 Esta primera versión de envío rechaza documentos con descuentos por línea o factura, pérdida de precisión en los precios o importes distintos del documento emitido. Es necesario ampliar el formato de exportación antes de enviar esos documentos. Los pagos parciales se incluyen en el saldo del XML.
 
 Para una empresa eslovaca elegible con registro completo de IVA, abra una factura B2B nacional emitida o una nota de crédito y seleccione **Enviar factura electrónica**. Guarde primero la conexión correcta de la empresa. El emisor y las credenciales deben pertenecer a la misma empresa. El envío automático mediante ePostman permanece desactivado.
+
+Los documentos de una serie numérica Bitcoin no se ofrecen para el envío - mientras el documento está en estado **Emitida**, su detalle muestra un aviso en lugar de **Enviar factura electrónica**. Una vez pagado, el panel de factura electrónica no se muestra, igual que en los demás documentos. Consulte [Facturas Bitcoin](/documentation/bitcoin-invoices).
 
 Un envío correcto significa **aceptado para su procesamiento**. La entrega y la comunicación tributaria se muestran por separado cuando se configura una clave de la API Enterprise. El enlace al portal de ePostman sigue disponible en el entorno de producción o pruebas correspondiente.
 

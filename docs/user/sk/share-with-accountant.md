@@ -3,7 +3,7 @@ title: Zdieľanie firmy s účtovníkom
 category: invoicing
 order: 7
 meta_description: Pozvite účtovníka k firme cez end-to-end šifrované zdieľanie.
-updated: 2026-10-14
+updated: 2026-12-18
 ---
 
 # Zdieľanie firmy s účtovníkom
@@ -21,6 +21,14 @@ updated: 2026-10-14
 Pozvaný účtovník nepotrebuje vlastný platený plán, aby mohol pracovať vo firme, ktorú vlastníte.
 
 Vlastník firmy musí mať prístup k fakturácii. PRO prístup z akcie vás automaticky nepozýva do firmy ani nemení vašu rolu v zdieľanej firme.
+
+## Čo účtovník nevidí
+
+Člen s rolou **Účtovník** nevidí doklady z [Bitcoin číselného radu](/documentation/bitcoin-invoices) - Bitcoin faktúry a ich dobropisy. Nie sú v jeho zozname dokladov, nedajú sa mu otvoriť, nie sú v jeho DPH reporte, v štatistikách kontaktov ani vo výbere faktúry pri dobropise. Upozornenie na limit obratu pre DPH mu počíta len s dokladmi, ktoré vidí. Vy ako vlastník a členovia s rolou **Člen** vidia všetko.
+
+> Je to pravidlo zobrazenia, nie ochrana údajov. Zdieľaná firma sa celá synchronizuje do zariadenia každého člena, takže tieto doklady sú uložené aj u účtovníka - aplikácia mu ich iba neukazuje. Číselné rady vrátane Bitcoin radu a bankové platby spárované s takým dokladom vidí naďalej. Ak má niečo zostať naozaj dôverné, nezdieľajte firmu.
+
+Bitcoin faktúry zostávajú dokladmi vašej firmy. Ak ich účtovník potrebuje, odovzdajte mu ich inou cestou.
 
 ## Správa členov
 

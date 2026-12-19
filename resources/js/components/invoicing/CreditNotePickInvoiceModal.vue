@@ -151,6 +151,8 @@ import { isInvoicingLocalFirst } from "../../evolu/flags";
 import { useLocalInvoiceDocumentSupport } from "../../composables/useLocalInvoiceDocument";
 import { useCompanyVatPolicy } from "../../composables/useCompanyVatPolicy";
 import { createLocalCreditNoteFromInvoice } from "../../evolu/documentCrud";
+import type { EvoluNumberSeriesRow } from "../../evolu/numberSeriesMap";
+import { withoutHiddenSeriesDocuments } from "../../evolu/seriesDocumentVisibility";
 import type { DocumentId } from "../../evolu/schema";
 import type {
   EvoluDocumentRow,
@@ -225,7 +227,11 @@ function matchesStatusFilter(inv: { status: string; due_date?: string }) {
 async function loadLocalInvoices() {
   if (!localDoc) return;
   await localDoc.refreshAll();
-  const rows = localDoc.documentRows.value.filter(
+  // The accountant of a shared company is not offered series-excluded invoices.
+  const rows = withoutHiddenSeriesDocuments(
+    toAppRows<EvoluDocumentRow>(localDoc.documentRows.value),
+    toAppRows<EvoluNumberSeriesRow>(localDoc.seriesRows.value),
+  ).filter(
     (d) =>
       d.companyId === props.companyId &&
       d.documentType === "invoice" &&
@@ -313,6 +319,7 @@ const creditNoteErrors: Record<string, string> = {
   cancelled: "common.error",
   not_issued: "common.error",
   no_number: "common.error",
+  bitcoin_credit_note_requires_series: "invoicing.issue_error_bitcoin_credit_note_requires_series",
 };
 
 async function createLocalCreditNote(invoiceId: string) {
@@ -330,6 +337,7 @@ async function createLocalCreditNote(invoiceId: string) {
     invoiceRow?.number
       ? `${t("invoicing.linked_credited_invoice", { number: invoiceRow.number })}.`
       : undefined,
+    toAppRows<EvoluNumberSeriesRow>(localDoc.seriesRows.value),
   );
   if (!result.ok) {
     const key = (typeof result.error === "string" ? creditNoteErrors[result.error] : undefined) ?? "common.error";

@@ -256,6 +256,8 @@ export const InvoicingLocalSchema = {
         notes: OptionalString1000,
         contactPersonsJson: OptionalString4000,
         isActive: nullOr(SqliteBoolean),
+        /** Buyer known to pay in Bitcoin - new documents preselect the Bitcoin series. */
+        prefersBitcoin: nullOr(SqliteBoolean),
     },
     document: {
         id: DocumentId,
@@ -296,6 +298,11 @@ export const InvoicingLocalSchema = {
         paidPaymentMethod: OptionalString32,
         amountPaid: OptionalString32,
         emailSentAt: OptionalString32,
+        /**
+         * Explicit number series of this document. Null means the default
+         * series of the document type. Fixed once the document is issued.
+         */
+        numberSeriesId: nullOr(NumberSeriesId),
     },
     documentLine: {
         id: DocumentLineId,
@@ -322,6 +329,12 @@ export const InvoicingLocalSchema = {
         isDefault: nullOr(SqliteBoolean),
         periodKey: OptionalString32,
         lastNumber: OptionalString16,
+        /**
+         * Special purpose of the series. "bitcoin" = documents are paid in
+         * Bitcoin through the linked store and stay out of e-faktura. A plain
+         * string so that a later purpose needs no schema change.
+         */
+        purpose: OptionalString32,
     },
     documentEvent: {
         id: DocumentEventId,

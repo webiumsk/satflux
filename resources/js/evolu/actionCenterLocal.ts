@@ -3,6 +3,7 @@ import { createBankExpensePaymentIndex } from "./bankExpenseClaims";
 import type { EvoluDocumentRow } from "./documentMap";
 import type { EvoluExpenseRow } from "./expenseMap";
 import type { EvoluDocumentEventRow } from "./documentEventLog";
+import type { EvoluNumberSeriesRow } from "./numberSeriesMap";
 import { emptyActionCenterCategories, type ActionCenterCategory, type ActionCenterItem } from "@/services/companyActionCenter";
 
 type Owned<T> = T & { ownerId?: unknown; isDeleted?: unknown };
@@ -99,16 +100,24 @@ export async function loadLocalActionCenter(companyId: string, signal: AbortSign
     if (!current() || company.ownerId !== owner || (share && share.status !== "active" && share.status !== "migrating")) {
         throw new Error("action_center_company_unavailable");
     }
-    const [transactions, matches, documents, expenses, events] = await Promise.all([
+    const [transactions, matches, allDocuments, expenses, events, series, visibility] = await Promise.all([
         loadEvoluQueryWithTimeout(client.evolu, client.allBankTransactionsQuery),
         loadEvoluQueryWithTimeout(client.evolu, client.allBankTransactionMatchesQuery),
         loadEvoluQueryWithTimeout(client.evolu, client.allDocumentsQuery),
         loadEvoluQueryWithTimeout(client.evolu, client.allExpensesQuery),
         loadEvoluQueryWithTimeout(client.evolu, client.allDocumentEventsQuery),
+        loadEvoluQueryWithTimeout(client.evolu, client.allNumberSeriesQuery),
+        import("./seriesDocumentVisibility"),
     ]);
     if (!current()) throw new Error("action_center_context_changed");
+    // The accountant of a shared company is not reminded of documents hidden
+    // from them (failed sends); bank payments are not affected.
+    const documents = visibility.withoutHiddenSeriesDocuments(
+        toAppRows<Owned<EvoluDocumentRow>>(allDocuments),
+        toAppRows<EvoluNumberSeriesRow>(series),
+    );
     return buildLocalActionCenter(companyId, owner, {
-        transactions: toAppRows(transactions), matches: toAppRows(matches), documents: toAppRows(documents),
+        transactions: toAppRows(transactions), matches: toAppRows(matches), documents,
         expenses: toAppRows(expenses), events: toAppRows(events),
     });
 }

@@ -38,6 +38,8 @@ export type CompanyContactRow = {
   notes?: string | null;
   contact_persons?: ContactPerson[] | null;
   is_active?: boolean;
+  /** Local-first only: the buyer is known to pay in Bitcoin. */
+  prefers_bitcoin?: boolean;
   stats?: ContactStats;
 };
 
@@ -67,6 +69,7 @@ export type ContactFormState = {
   notes: string;
   contact_persons: ContactPerson[];
   is_active: boolean;
+  prefers_bitcoin?: boolean;
 };
 
 export function emptyContactForm(): ContactFormState {
@@ -96,6 +99,7 @@ export function emptyContactForm(): ContactFormState {
     notes: '',
     contact_persons: [{ name: '', phone: '', email: '' }],
     is_active: true,
+    prefers_bitcoin: false,
   };
 }
 
@@ -135,6 +139,7 @@ export function contactToForm(c: CompanyContactRow): ContactFormState {
     notes: c.notes ?? '',
     contact_persons: persons,
     is_active: c.is_active !== false,
+    prefers_bitcoin: c.prefers_bitcoin === true,
   };
 }
 

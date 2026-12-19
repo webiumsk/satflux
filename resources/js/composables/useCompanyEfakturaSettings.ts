@@ -208,7 +208,8 @@ export type EfakturaSendability =
   | 'not_configured'
   | 'no_contact'
   | 'foreign_buyer'
-  | 'missing_ids';
+  | 'missing_ids'
+  | 'series_excluded';
 
 /**
  * Whether a document for this buyer would go out as an e-faktura, and if
@@ -221,9 +222,16 @@ export function efakturaSendability(
   company: VatPolicyCompany | Record<string, unknown> | null,
   contact: Record<string, unknown> | null | undefined,
   globallyEnabled = true,
+  options: { seriesExcluded?: boolean } = {},
 ): EfakturaSendability | null {
   if (!isCompanyEfakturaEligible(company, globallyEnabled)) {
     return null;
+  }
+
+  // A Bitcoin series keeps its documents out of e-faktura whatever the
+  // setup or the buyer looks like - say so before any other reason.
+  if (options.seriesExcluded) {
+    return 'series_excluded';
   }
 
   if (!isEfakturaConfigured(company as Record<string, unknown>)) {

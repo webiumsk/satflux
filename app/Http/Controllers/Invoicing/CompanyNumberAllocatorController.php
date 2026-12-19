@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Invoicing;
 
 use App\Http\Controllers\Controller;
 use App\Models\Company;
+use App\Models\CompanyDocumentSequence;
 use App\Models\DocumentNumberReservation;
 use App\Services\Invoicing\DocumentSequenceService;
 use Illuminate\Http\JsonResponse;
@@ -56,6 +57,12 @@ class CompanyNumberAllocatorController extends Controller
             // The client's local calendar date: decides the period (year /
             // month) the number belongs to around midnight UTC.
             'period_date' => ['sometimes', 'date_format:Y-m-d'],
+            // A non-default series of the client's local database (a
+            // Bitcoin series): it gets its own sequence on this company.
+            'series_ref' => ['sometimes', 'nullable', 'string', 'min:8', 'max:64', 'regex:/^[A-Za-z0-9._-]+$/'],
+            'series_format' => ['sometimes', 'nullable', 'string', 'max:64'],
+            'series_reset_period' => ['sometimes', 'nullable', 'string', 'in:yearly,monthly,never'],
+            'series_purpose' => ['sometimes', 'nullable', 'string', 'in:bitcoin'],
         ]);
 
         $reservation = $this->sequenceService->reserveNumberForIssue(
@@ -65,6 +72,10 @@ class CompanyNumberAllocatorController extends Controller
             $validated['local_high_counter'] ?? null,
             $request->user()?->id,
             isset($validated['period_date']) ? Carbon::createFromFormat('Y-m-d', $validated['period_date']) : null,
+            $validated['series_ref'] ?? null,
+            $validated['series_format'] ?? null,
+            $validated['series_reset_period'] ?? null,
+            $validated['series_purpose'] ?? null,
         );
 
         return response()->json(['data' => $this->reservationPayload($reservation)]);
@@ -115,6 +126,7 @@ class CompanyNumberAllocatorController extends Controller
             'document_type' => ['required', 'string', Rule::in(self::DOCUMENT_TYPES)],
             'issue_request_id' => ['nullable', 'required_without:number', 'string', 'min:8', 'max:64', 'regex:/^[A-Za-z0-9._-]+$/'],
             'number' => ['nullable', 'required_without:issue_request_id', 'string', 'min:1', 'max:64'],
+            'series_ref' => ['sometimes', 'nullable', 'string', 'min:8', 'max:64', 'regex:/^[A-Za-z0-9._-]+$/'],
         ]);
 
         $result = $this->sequenceService->releaseReservation(
@@ -122,6 +134,7 @@ class CompanyNumberAllocatorController extends Controller
             $validated['document_type'],
             $validated['issue_request_id'] ?? null,
             $validated['number'] ?? null,
+            $validated['series_ref'] ?? null,
         );
 
         return response()->json(['data' => $result]);
@@ -148,6 +161,8 @@ class CompanyNumberAllocatorController extends Controller
      */
     protected function reservationPayload(DocumentNumberReservation $reservation): array
     {
+        $sequence = $reservation->sequence;
+
         return [
             'issue_request_id' => $reservation->issue_request_id,
             'document_type' => $reservation->document_type,
@@ -155,6 +170,10 @@ class CompanyNumberAllocatorController extends Controller
             'counter' => $reservation->counter,
             'status' => $reservation->status,
             'period_key' => $reservation->period_key,
+            // Which sequence the number came from (null = the default one).
+            // A retried request returns its FIRST reservation, so the client
+            // compares this with the series it is issuing in.
+            'series_ref' => $sequence instanceof CompanyDocumentSequence ? $sequence->client_series_ref : null,
         ];
     }
 }

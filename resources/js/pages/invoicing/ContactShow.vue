@@ -135,11 +135,11 @@ function contactDocumentsTo() {
 
 const { company: companyProfile } = useInvoicingCompany(companyId);
 const { localFirst, contact, loading, refresh, remove } = useInvoicingContact(companyId, contactId);
-const { documentRows } = useInvoicingContacts(companyId);
+const { documentRows, visibleDocuments } = useInvoicingContacts(companyId);
 
 const contactDocumentCount = computed(() => {
   if (!localFirst || !contactId.value) return 0;
-  return toAppRows<EvoluDocumentRow>(documentRows.value).filter(
+  return visibleDocuments.value.filter(
     (row) => row.contactId === contactId.value,
   ).length;
 });
@@ -156,10 +156,7 @@ const deleting = ref(false);
 const contactStats = computed(() => {
   if (localFirst) {
     if (!contactId.value) return null;
-    return computeContactStats(
-      contactId.value,
-      toAppRows<EvoluDocumentRow>(documentRows.value),
-    );
+    return computeContactStats(contactId.value, visibleDocuments.value);
   }
   return contact.value?.stats ?? null;
 });

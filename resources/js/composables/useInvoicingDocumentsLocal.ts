@@ -17,6 +17,7 @@ import type { CompanyId } from "@/evolu/schema";
 import { toAppRows } from "../evolu/queryLoad";
 import { buildLocalDeletionPolicy, type LocalDocumentDeletionPolicy } from "@/evolu/documentBulkLocal";
 import type { EvoluNumberSeriesRow } from "@/evolu/numberSeriesMap";
+import { hidesSeriesExcludedDocuments } from "@/evolu/seriesDocumentVisibility";
 
 export type LocalDocumentListRow = Record<string, unknown>;
 
@@ -70,6 +71,9 @@ export function useInvoicingDocumentsLocal(companyId: Ref<string>) {
         bankMatchRows.value,
     ));
 
+    /** Accountant of a shared company: series-excluded documents are not shown. */
+    const seriesExcludedHidden = computed(() => hidesSeriesExcludedDocuments(companyId.value));
+
     const filteredRows = computed(() => {
         const companyRows = toAppRows<EvoluDocumentRow>(
             documentRows.value.filter(
@@ -84,6 +88,8 @@ export function useInvoicingDocumentsLocal(companyId: Ref<string>) {
             advanced: filterOptions.value.advanced,
             contactNameById: contactNameById.value,
             contactId: filterOptions.value.contactId,
+            series: toAppRows<EvoluNumberSeriesRow>(seriesRows.value),
+            hideSeriesExcluded: seriesExcludedHidden.value,
         });
     });
 
@@ -120,6 +126,8 @@ export function useInvoicingDocumentsLocal(companyId: Ref<string>) {
         documentRows,
         contactRows,
         companyRows,
+        seriesRows,
+        seriesExcludedHidden,
         refresh,
         evolu,
     };

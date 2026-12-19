@@ -3,7 +3,7 @@ title: Exportación para el contable
 category: accounting-exports
 order: 1
 meta_description: Entregue a su contable un paquete claro de facturas y gastos.
-updated: 2026-12-08
+updated: 2026-12-18
 ---
 
 # Exportación para el contable
@@ -23,6 +23,12 @@ Los archivos ISDOC y UBL generados corresponden a los documentos emitidos. Los o
 ## Comprobar la selección
 
 Una cifra de cero documentos recibidos significa que ningún gasto cumple los criterios de la selección de exportación actual. Compruebe la empresa, el período y las fechas de emisión mediante el enlace a Gastos; los gastos cancelados se excluyen. Si un documento sigue únicamente en el buzón de facturas electrónicas y aún no figura en Gastos, impórtelo primero.
+
+## Las facturas Bitcoin quedan fuera
+
+Los documentos numerados en la serie numérica Bitcoin de la empresa - las facturas Bitcoin y sus notas de crédito - no forman parte del paquete. La vista previa muestra cuántos documentos emitidos del periodo se han dejado fuera; el paquete en sí no los menciona.
+
+Siguen siendo documentos emitidos de su empresa: entréguelos a su contable por separado. Los encontrará en la lista de documentos con el filtro **Bitcoin**, y el informe de IVA tiene una vista propia para ellos. En una empresa compartida, un miembro con el rol de contable tampoco los ve.
 
 ## Limitaciones de Pohoda
 

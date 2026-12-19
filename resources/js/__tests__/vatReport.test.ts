@@ -200,6 +200,24 @@ describe('buildVatSummary', () => {
         expect(summary.to).toBe(YEAR.to);
     });
 
+    it('narrows to the documents the caller includes and counts the rest', () => {
+        const documents = [
+            doc({ id: 'd1', total: '123', subtotal: '100', taxTotal: '23' }),
+            doc({ id: 'd2', total: '246', subtotal: '200', taxTotal: '46' }),
+            doc({ id: 'old', issueDate: '2024-06-01', total: '999', subtotal: '999', taxTotal: '0' }),
+        ];
+        const lines = [line('d1', '123', '23'), line('d2', '246', '23')];
+
+        const whole = buildVatSummary(documents, lines, YEAR);
+        expect(whole.leftOutDocuments).toBe(0);
+        expect(whole.byCurrency[0]).toMatchObject({ documentCount: 2, turnover: 369, vat: 69 });
+
+        const narrowed = buildVatSummary(documents, lines, YEAR, { include: (d) => d.id !== 'd2' });
+        expect(narrowed.byCurrency[0]).toMatchObject({ documentCount: 1, turnover: 123, base: 100, vat: 23 });
+        // Only documents of the period count as left out - not the 2024 one.
+        expect(narrowed.leftOutDocuments).toBe(1);
+    });
+
     it('honours custom status/type options', () => {
         const documents = [
             doc({ id: 'd1', status: 'issued', total: '100', subtotal: '100', taxTotal: '0' }),

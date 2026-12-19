@@ -3,7 +3,7 @@ title: Kontakty
 category: invoicing
 order: 3
 meta_description: Spravujte zákazníkov a dodávateľov, ktorých fakturujete.
-updated: 2026-11-09
+updated: 2026-12-14
 ---
 
 # Kontakty
@@ -18,6 +18,7 @@ Vo firme otvorte **Kontakty** a zvoľte **Nový kontakt**. Vyplňte potrebné ú
 - Daňové identifikátory (IČO, DIČ, IČ DPH)
 - E-mail (použije sa pri odoslaní dokladu e-mailom)
 - Predvolené platobné podmienky a bankové údaje, ak sú relevantné
+- **Platí Bitcoinom** (záložka **Predvolené hodnoty**) - keď má firma zapnuté [Bitcoin faktúry](/documentation/bitcoin-invoices), nové faktúry pre tento kontakt sa začnú ako Bitcoin faktúry
 
 ## Import kontaktov
 

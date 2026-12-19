@@ -86,13 +86,14 @@ export function useLocalInvoiceDocumentSupport() {
             .map((c) => evoluContactToApi(c));
     }
 
-    function previewNumber(companyId: CompanyId, documentType: string) {
+    function previewNumber(companyId: CompanyId, documentType: string, numberSeriesId?: string | null) {
         return previewNextLocalDocumentNumber(
             evolu,
             companyId,
             documentType as Parameters<typeof previewNextLocalDocumentNumber>[2],
             toAppRows<EvoluDocumentRow>(documentRows.value),
             toAppRows<EvoluNumberSeriesRow>(seriesRows.value),
+            numberSeriesId,
         );
     }
 
@@ -112,7 +113,7 @@ export function useLocalInvoiceDocumentSupport() {
         return issueLocalDocumentAsync(evoluInst, documentId, company);
     }
 
-    async function previewNumberAsync(companyId: CompanyId, documentType: string) {
+    async function previewNumberAsync(companyId: CompanyId, documentType: string, numberSeriesId?: string | null) {
         await Promise.all([
             evolu.loadQuery(allNumberSeriesQuery),
             evolu.loadQuery(allDocumentsQuery),
@@ -124,7 +125,9 @@ export function useLocalInvoiceDocumentSupport() {
             | EvoluCompanyRow
             | undefined;
         const linkedStoreId = companyRow?.linkedStoreId?.trim() ?? "";
-        if (linkedStoreId) {
+        // The store preview knows only the default sequence - an explicit
+        // series (Bitcoin) is previewed from its own local counter.
+        if (linkedStoreId && !numberSeriesId) {
             const localHigh = localHighCounterForStoreBridge(
                 companyId,
                 documentType as Parameters<typeof localHighCounterForStoreBridge>[1],
@@ -147,7 +150,7 @@ export function useLocalInvoiceDocumentSupport() {
                 return fromStore;
             }
         }
-        return previewNumber(companyId, documentType);
+        return previewNumber(companyId, documentType, numberSeriesId);
     }
 
     function documentApi(documentId: DocumentId) {

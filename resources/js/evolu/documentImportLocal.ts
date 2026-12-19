@@ -494,6 +494,8 @@ function contactFormFromRow(row: EvoluContactRow): ContactFormState {
     form.default_payment_terms_days = api.default_payment_terms_days ?? 14;
     form.notes = api.notes ?? "";
     form.is_active = api.is_active !== false;
+    // Not an import column: the update keeps what the contact already has.
+    form.prefers_bitcoin = api.prefers_bitcoin === true;
     form.contact_persons = api.contact_persons ?? [{ name: "", phone: "", email: "" }];
     return form;
 }

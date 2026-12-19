@@ -15,6 +15,7 @@ use App\Models\Company;
 use App\Models\User;
 use App\Services\Invoicing\Accounting\AccountantPackageBuilder;
 use App\Services\Invoicing\Accounting\AccountantPackageOptions;
+use App\Services\Invoicing\DocumentSequenceService;
 use App\Services\Invoicing\EphemeralDocumentFactory;
 use App\Support\Invoicing\Accounting\ReceivedExpenseAttachment;
 use App\Support\Invoicing\Accounting\ReceivedExpenseItem;
@@ -35,6 +36,7 @@ class AccountantExportController extends Controller
     public function __construct(
         protected AccountantPackageBuilder $builder,
         protected EphemeralDocumentFactory $factory,
+        protected DocumentSequenceService $sequenceService,
     ) {}
 
     public function download(AccountantExportRequest $request, Company $company): Response
@@ -114,6 +116,71 @@ class AccountantExportController extends Controller
         $expensePayloads = array_values((array) ($validated['expenses'] ?? []));
         $this->assertAttachmentBudget($expensePayloads);
 
+        // The client leaves Bitcoin-series documents out and sends only their
+        // count, which goes to the audit row (the package itself does not
+        // mention them - owner decision). A client that does not know the
+        // rule yet (stale tab, older build) may still send them: drop those
+        // by the server's own record of the number reservation.
+        // An item carries its document id only together with a Bitcoin payment
+        // link (PDFs on); without the id it is matched by its number.
+        $items = array_values((array) ($validated['documents'] ?? []));
+        $idOf = static fn (mixed $item): ?string => is_array($item) && is_string($item['evolu_document_id'] ?? null) && $item['evolu_document_id'] !== ''
+            ? $item['evolu_document_id']
+            : null;
+        $numberOf = static fn (mixed $item): ?string => is_array($item) && is_array($item['document'] ?? null)
+            && is_string($item['document']['number'] ?? null) && $item['document']['number'] !== ''
+            ? $item['document']['number']
+            : null;
+        // A reservation is kept per company, document type and document id,
+        // and a number is unique only within one company and one type - so
+        // both are matched within the type of the item. The number is
+        // matched on the company the package is built for, and not at all on
+        // the route that names no company.
+        $typeOf = static fn (mixed $item): ?string => is_array($item) && is_array($item['document'] ?? null)
+            && is_string($item['document']['type'] ?? null)
+            ? $item['document']['type']
+            : null;
+        $idsByType = [];
+        $numbersByType = [];
+        foreach ($items as $item) {
+            $type = $typeOf($item);
+            if ($type === null) {
+                continue;
+            }
+            if ($idOf($item) !== null) {
+                $idsByType[$type][] = $idOf($item);
+            } elseif ($auditCompany !== null && $numberOf($item) !== null) {
+                $numbersByType[$type][] = $numberOf($item);
+            }
+        }
+        $bitcoinIds = [];
+        foreach ($idsByType as $type => $ids) {
+            $bitcoinIds[$type] = $this->sequenceService->bitcoinClientSeriesIssueIds(
+                $ids,
+                $request->user()?->id,
+                $auditCompany,
+                (string) $type,
+            );
+        }
+        $bitcoinIds = array_filter($bitcoinIds);
+        $bitcoinNumbers = [];
+        foreach ($numbersByType as $type => $numbers) {
+            $bitcoinNumbers[$type] = $this->sequenceService->bitcoinClientSeriesNumbers($numbers, $auditCompany, (string) $type);
+        }
+        $bitcoinNumbers = array_filter($bitcoinNumbers);
+        if ($bitcoinIds !== [] || $bitcoinNumbers !== []) {
+            $kept = array_values(array_filter(
+                $items,
+                static fn (mixed $item): bool => $idOf($item) !== null
+                    ? ! in_array($idOf($item), $bitcoinIds[$typeOf($item) ?? ''] ?? [], true)
+                    : ! in_array($numberOf($item), $bitcoinNumbers[$typeOf($item) ?? ''] ?? [], true),
+            ));
+            $options = $options->withExcludedSeriesDocuments(
+                $options->excludedSeriesDocuments + count($items) - count($kept),
+            );
+            $validated['documents'] = $kept;
+        }
+
         $documents = $this->factory->documentsFromBulk($snapshotCompany, $validated)
             ->filter(fn (BusinessDocument $document) => $document->status !== BusinessDocumentStatus::Draft)
             ->values();
@@ -132,6 +199,7 @@ class AccountantExportController extends Controller
             'from' => $options->from?->format('Y-m-d'),
             'to' => $options->to?->format('Y-m-d'),
             'documents' => $documents->count(),
+            'excluded_series_documents' => $options->excludedSeriesDocuments,
             'expenses' => count($expenses),
             'formats' => $options->formats,
             'company_less' => $auditCompany === null,

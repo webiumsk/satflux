@@ -109,8 +109,11 @@ class ServerToEvoluMigrationExportService
             $this->pushMappedRow($snapshot, 'contact', fn () => $this->mapContact($contact), $contact->id);
         }
 
+        // Client series sequences are only the server counters of series
+        // that already live in a local database - not series to migrate.
         $sequences = $this->loadCollection('numberSeries', fn () => CompanyDocumentSequence::query()
             ->whereIn('company_id', $companyIds)
+            ->whereNull('client_series_ref')
             ->orderBy('document_type')
             ->orderBy('name')
             ->get());

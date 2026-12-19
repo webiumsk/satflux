@@ -3,7 +3,7 @@ title: Export für Buchhalter
 category: accounting-exports
 order: 1
 meta_description: Übergeben Sie Ihrem Buchhalter ein übersichtliches Paket aus Rechnungen und Ausgaben.
-updated: 2026-12-08
+updated: 2026-12-18
 ---
 
 # Export für Buchhalter
@@ -23,6 +23,12 @@ ISDOC und erzeugte UBL-Dateien betreffen ausgestellte Belege. Unterstützte Orig
 ## Auswahl prüfen
 
 Eine Anzahl von null empfangenen Belegen bedeutet, dass keine Ausgabe für die aktuelle Exportauswahl geeignet ist. Prüfen Sie Unternehmen, Zeitraum und über den Link zu Ausgaben die Ausstellungsdaten; stornierte Ausgaben werden ausgeschlossen. Ist ein Beleg bisher nur im E-Rechnungsposteingang und noch nicht unter Ausgaben vorhanden, importieren Sie ihn zuerst.
+
+## Bitcoin-Rechnungen bleiben außen vor
+
+Belege im Bitcoin-Nummernkreis der Firma - Bitcoin-Rechnungen und ihre Gutschriften - sind nicht Teil des Pakets. Die Vorschau zeigt, wie viele ausgestellte Belege des Zeitraums ausgelassen wurden; das Paket selbst erwähnt sie nicht.
+
+Sie bleiben ausgestellte Belege Ihrer Firma: Übergeben Sie sie Ihrer Buchhaltung gesondert. Sie finden sie in der Belegliste über den Filter **Bitcoin**, und der USt-Bericht hat eine eigene Ansicht für sie. In einer geteilten Firma sieht ein Mitglied mit der Rolle Buchhaltung sie ebenfalls nicht.
 
 ## Einschränkungen von Pohoda
 

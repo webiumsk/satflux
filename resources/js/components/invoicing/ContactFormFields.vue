@@ -441,25 +441,42 @@
       </div>
     </template>
 
-    <div v-if="activeTab === 'defaults'" class="max-w-xs">
-      <label class="invoicing-sf-label">{{
-        t("invoicing.default_payment_terms")
-      }}</label>
-      <input
-        v-if="!readonly"
-        v-model.number="form.default_payment_terms_days"
-        type="number"
-        min="0"
-        max="365"
-        class="invoicing-sf-input"
-      />
-      <p v-else class="contact-readonly-value">
-        {{
-          form.default_payment_terms_days != null
-            ? form.default_payment_terms_days
-            : "-"
-        }}
-      </p>
+    <div v-if="activeTab === 'defaults'" class="space-y-4">
+      <div class="max-w-xs">
+        <label class="invoicing-sf-label">{{
+          t("invoicing.default_payment_terms")
+        }}</label>
+        <input
+          v-if="!readonly"
+          v-model.number="form.default_payment_terms_days"
+          type="number"
+          min="0"
+          max="365"
+          class="invoicing-sf-input"
+        />
+        <p v-else class="contact-readonly-value">
+          {{
+            form.default_payment_terms_days != null
+              ? form.default_payment_terms_days
+              : "-"
+          }}
+        </p>
+      </div>
+      <!-- Stored only in the local-first database - hidden in server mode. -->
+      <div v-if="localFirst" class="max-w-xl" data-testid="contact-prefers-bitcoin">
+        <label class="flex items-start gap-2 text-sm text-gray-700">
+          <input
+            v-model="form.prefers_bitcoin"
+            type="checkbox"
+            class="mt-0.5 rounded border-gray-300"
+            :disabled="readonly"
+          />
+          <span>{{ t("invoicing.contact_prefers_bitcoin") }}</span>
+        </label>
+        <p class="mt-1 text-xs text-gray-500">
+          {{ t("invoicing.contact_prefers_bitcoin_hint") }}
+        </p>
+      </div>
     </div>
   </div>
 </template>
@@ -477,8 +494,10 @@ import { isCompanyEfakturaEligible } from "../../composables/useCompanyEfakturaS
 import { useEfakturaFeature } from "../../composables/useEfakturaFeature";
 import type { VatPolicyCompany } from "../../composables/useCompanyVatPolicy";
 import { useViesValidation } from "../../composables/useViesValidation";
+import { isInvoicingLocalFirst } from "../../evolu/flags";
 
 const { t } = useI18n();
+const localFirst = isInvoicingLocalFirst();
 
 const form = defineModel<ContactFormState>({ required: true });
 

@@ -435,6 +435,9 @@ export function buildEphemeralSnapshot(
             payment_btc_enabled: document.payment_btc_enabled,
             discount_percent: document.discount_percent,
             ...(amountPaid !== undefined ? { amount_paid: amountPaid } : {}),
+            // Bitcoin series: the server refuses an e-faktura send of this
+            // document even when a stale tab still offers the button.
+            ...(document.efaktura_excluded === true ? { efaktura_excluded: true } : {}),
         },
         lines: lines.map((line) => ({
             name: line.name,
@@ -948,6 +951,8 @@ export type EphemeralAccountantExportBody = {
         include_isdoc: boolean;
         include_ubl: boolean;
         include_expense_attachments: boolean;
+        /** Issued documents left out by their number series - recorded in the audit log. */
+        excluded_series_documents?: number;
     };
 };
 
@@ -965,6 +970,7 @@ export async function buildAccountantExportEphemeralRequest(
         expenses: AccountantExportExpensePayload[];
         range: ExportDateRange;
         options: AccountantExportOptions;
+        seriesExcludedDocuments?: number;
     },
 ): Promise<{ body: EphemeralAccountantExportBody; bridgeCompanyId: string | null } | null> {
     const bulk = input.documentIds.length > 0
@@ -1000,6 +1006,9 @@ export async function buildAccountantExportEphemeralRequest(
                 include_isdoc: input.options.includeIsdoc,
                 include_ubl: input.options.includeUbl,
                 include_expense_attachments: input.options.includeExpenseAttachments,
+                ...((input.seriesExcludedDocuments ?? 0) > 0
+                    ? { excluded_series_documents: input.seriesExcludedDocuments }
+                    : {}),
             },
         },
     };

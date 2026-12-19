@@ -107,6 +107,20 @@
           </div>
         </div>
 
+        <!-- Bitcoin number series: one click for the most asked question,
+             the full choice (also "without Bitcoin") is under More. -->
+        <button
+          v-if="showSeriesFilter && layout === 'bar'"
+          type="button"
+          class="invoicing-filter"
+          :class="seriesFilter === 'bitcoin' ? 'invoicing-filter--active' : 'invoicing-filter--idle'"
+          :title="t('invoicing.filter_bitcoin_title')"
+          data-testid="filter-bitcoin"
+          @click="toggleBitcoinSeries"
+        >
+          {{ t('invoicing.filter_bitcoin') }}
+        </button>
+
         <button
           v-if="showAdvancedButton && layout === 'bar'"
           type="button"
@@ -156,6 +170,14 @@
             <input v-model="advancedDraft.dueFrom" type="date" class="invoicing-sf-input text-sm w-full" />
             <input v-model="advancedDraft.dueTo" type="date" class="invoicing-sf-input text-sm w-full" />
           </div>
+        </div>
+        <div v-if="showSeriesFilter">
+          <label class="invoicing-sf-label text-xs">{{ t('invoicing.adv_series') }}</label>
+          <select v-model="advancedDraft.series" class="invoicing-sf-input text-sm w-full" data-testid="filter-series-select">
+            <option value="all">{{ t('invoicing.adv_all') }}</option>
+            <option value="bitcoin">{{ t('invoicing.adv_series_bitcoin') }}</option>
+            <option value="ordinary">{{ t('invoicing.adv_series_ordinary') }}</option>
+          </select>
         </div>
         <div>
           <label class="invoicing-sf-label text-xs">{{ t('invoicing.adv_amount') }}</label>
@@ -245,6 +267,14 @@
               <input v-model="advancedDraft.dueTo" type="date" class="invoicing-sf-input text-sm flex-1 min-w-[8rem]" />
             </div>
           </div>
+          <div v-if="showSeriesFilter">
+            <label class="invoicing-sf-label text-xs">{{ t('invoicing.adv_series') }}</label>
+            <select v-model="advancedDraft.series" class="invoicing-sf-input text-sm w-full" data-testid="filter-series-select-bar">
+              <option value="all">{{ t('invoicing.adv_all') }}</option>
+              <option value="bitcoin">{{ t('invoicing.adv_series_bitcoin') }}</option>
+              <option value="ordinary">{{ t('invoicing.adv_series_ordinary') }}</option>
+            </select>
+          </div>
           <div>
             <label class="invoicing-sf-label text-xs">{{ t('invoicing.adv_amount') }}</label>
             <div class="flex gap-2">
@@ -310,8 +340,12 @@ const props = withDefaults(
     isQuoteList?: boolean;
     showAdvancedButton?: boolean;
     layout?: 'bar' | 'drawer';
+    /** The company has a Bitcoin number series for this kind of document. */
+    showSeriesFilter?: boolean;
+    /** The applied series filter - the chip shows what the list shows. */
+    seriesFilter?: DocumentAdvancedFilters['series'];
   }>(),
-  { isQuoteList: false, showAdvancedButton: true, layout: 'bar' }
+  { isQuoteList: false, showAdvancedButton: true, layout: 'bar', showSeriesFilter: false, seriesFilter: 'all' }
 );
 
 const emit = defineEmits<{
@@ -357,6 +391,13 @@ const periodLabel = computed(() => {
 function formatDisplayDate(iso: string) {
   const d = new Date(`${iso}T12:00:00`);
   return d.toLocaleDateString();
+}
+
+/** Starts from the applied filters, so an unsaved draft under More is not applied with it. */
+function toggleBitcoinSeries() {
+  emit('advanced-open');
+  props.advancedDraft.series = props.seriesFilter === 'bitcoin' ? 'all' : 'bitcoin';
+  emit('advanced-apply');
 }
 
 function togglePeriodMenu() {

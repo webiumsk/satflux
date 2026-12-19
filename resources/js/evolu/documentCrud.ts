@@ -5,17 +5,19 @@ import {
     sqliteTrue,
 } from "@evolu/common";
 import { insertable, type Evolu } from "@evolu/common/local-first";
-import { InvoicingLocalSchema, type CompanyId, type DocumentId, type DocumentLineId } from "./schema";
+import { InvoicingLocalSchema, type CompanyId, type DocumentId, type DocumentLineId, type NumberSeriesId } from "./schema";
 import {
     evoluDocumentToApi,
     type EvoluDocumentLineRow,
     type EvoluDocumentRow,
 } from "./documentMap";
 import {
-    resolveDefaultSeries,
+    isBitcoinSeries,
+    resolveBitcoinSeries,
     syncLocalSeriesCounterFromIssuedNumber,
     syncNumberSeriesCounterFromDocuments,
 } from "./numberSeriesCrud";
+import { BITCOIN_SERIES_PURPOSE, bitcoinDocumentError, resolveDocumentSeriesProfile } from "./documentSeriesProfile";
 import { dateForPeriodKey, localIsoDate, rederiveNumberDerivedFields } from "./numberSeriesFormat";
 import i18n from "@/i18n";
 import {
@@ -85,6 +87,11 @@ export type DocumentSavePayload = {
     pdf_show_payment_info: boolean;
     payment_bank_enabled: boolean;
     payment_btc_enabled: boolean;
+    /**
+     * Explicit number series (a Bitcoin series). Null = the default series
+     * of the type; undefined = leave the stored value alone.
+     */
+    number_series_id?: string | null;
     tags: string[];
     lines: DocumentLinePayload[];
 };
@@ -435,6 +442,29 @@ export function saveLocalDocument(
         fields.value.amountPaid = existing.amountPaid;
     }
 
+    // The series decides the number and - for a Bitcoin series - that the
+    // document stays out of e-faktura, so it is fixed once a number is taken.
+    const numbered = persisted && persisted.status !== "draft" ? persisted : null;
+    const numberSeriesId = (
+        numbered || payload.number_series_id === undefined
+            ? (persisted?.numberSeriesId ?? null)
+            : (payload.number_series_id || null)
+    ) as NumberSeriesId | null;
+    if (numbered && numbered.documentType === "invoice" && numbered.numberSeriesId) {
+        // An issued Bitcoin invoice keeps the payment that justifies its
+        // series. An unknown series row (not loaded, deleted elsewhere) is
+        // treated as Bitcoin - the stricter reading.
+        const series = toAppRows<EvoluNumberSeriesRow>(evolu.getQueryRows(allNumberSeriesQuery))
+            .find((row) => row.id === numbered.numberSeriesId);
+        if (
+            (!series || isBitcoinSeries(series))
+            && (fields.value.paymentBtcEnabled !== numbered.paymentBtcEnabled
+                || (fields.value.storeId ?? null) !== (numbered.storeId ?? null))
+        ) {
+            return { ok: false as const, error: "bitcoin_series_payment_locked" as const };
+        }
+    }
+
     const lines = prepareDocumentLines(payload, totals.lineTotals);
     if (!lines.ok) return lines;
 
@@ -449,12 +479,14 @@ export function saveLocalDocument(
             id: docId,
             companyId,
             ...fields.value,
+            numberSeriesId,
         }, completion);
         if (!result.ok) return result;
     } else {
         const result = evolu.insert("document", {
             companyId,
             ...fields.value,
+            numberSeriesId,
         }, completion);
         if (!result.ok) return result;
         docId = result.value.id;
@@ -559,6 +591,17 @@ async function finalizeIssueStock(
     }
 }
 
+/**
+ * What makes a series "the same series" for an issue in progress - not its
+ * counter, which another issue may move in the meantime.
+ */
+function issueSeriesRevision(series: EvoluNumberSeriesRow | null): string {
+    return JSON.stringify(series && [
+        series.id, series.companyId, series.documentType, series.isDefault,
+        series.purpose ?? null, series.format, series.resetPeriod,
+    ]);
+}
+
 export async function issueLocalDocumentAsync(
     evolu: Evolu<InvoicingLocalSchema>,
     documentId: DocumentId,
@@ -585,7 +628,48 @@ export async function issueLocalDocumentAsync(
     if (!reservedIssueContextMatches(documentId, company.id, draft, context)) return { ok: false as const, error: "not_found" as const };
     const issueError = ordinaryIssueError(documentId, draft, snapshotContext.lines, company, snapshotContext.contact);
     if (issueError) return { ok: false as const, error: issueError };
+
+    // The series is settled before a number is reserved: a draft that names
+    // a series this device does not have (deleted, not synced yet) must not
+    // fall back to the default series - it would become an ordinary invoice.
+    const seriesProfile = resolveDocumentSeriesProfile(draft, series, documents);
+    if (seriesProfile.seriesMissing) return { ok: false as const, error: "number_series_missing" as const };
+    // The credit note of a Bitcoin invoice is numbered in the Bitcoin series
+    // of credit notes, never in an ordinary one: there it would leave a hole
+    // in what the accountant sees, and its number reservation would not tell
+    // the server to keep it out of e-faktura. While the corrected invoice (or
+    // its series) is not on this device yet, that cannot be decided.
+    if (draft.documentType === "credit_note" && !seriesProfile.bitcoin) {
+        if (seriesProfile.efakturaExcludedBy === "source_document") {
+            return { ok: false as const, error: "bitcoin_credit_note_requires_series" as const };
+        }
+        if (seriesProfile.efakturaExcludedBy === "series_unavailable") {
+            return { ok: false as const, error: "credit_note_source_unavailable" as const };
+        }
+    }
+    const bitcoinError = bitcoinDocumentError(
+        {
+            documentType: draft.documentType,
+            paymentBtcEnabled: draft.paymentBtcEnabled === 1,
+            storeId: draft.storeId,
+        },
+        seriesProfile.bitcoin,
+        company.linkedStoreId,
+    );
+    if (bitcoinError) return { ok: false as const, error: bitcoinError };
+    const issueSeries = seriesProfile.series;
+    // Only an explicit non-default series has its own counter on the server;
+    // the default series keeps using the company's default sequence.
+    const allocatorSeries = issueSeries && draft.numberSeriesId && issueSeries.isDefault === 0
+        ? {
+            ref: issueSeries.id,
+            format: issueSeries.format,
+            resetPeriod: issueSeries.resetPeriod,
+            purpose: isBitcoinSeries(issueSeries) ? BITCOIN_SERIES_PURPOSE : null,
+        }
+        : null;
     const draftRevision = JSON.stringify(draft);
+    const seriesRevision = issueSeriesRevision(issueSeries);
     const contactRevision = JSON.stringify(snapshotContext.contact);
     const lineRevision = JSON.stringify(snapshotContext.lines.filter(line => line.documentId === documentId));
 
@@ -601,6 +685,7 @@ export async function issueLocalDocumentAsync(
         draft.documentType,
         documents,
         series,
+        draft.numberSeriesId,
     );
     const reserved = await reserveIssueNumber(
         {
@@ -615,6 +700,7 @@ export async function issueLocalDocumentAsync(
         documentId,
         localHigh,
         periodDate,
+        allocatorSeries,
     );
     if (!reserved.ok) {
         return { ok: false as const, error: reserved.error };
@@ -626,8 +712,9 @@ export async function issueLocalDocumentAsync(
 
     // Allocation awaits the server. Recheck local context before even updating
     // the derived title, and require the same content that requested the number.
-    const [currentDocuments, currentLines, currentContacts] = await Promise.all([
+    const [currentDocuments, currentLines, currentContacts, currentSeries] = await Promise.all([
         evolu.loadQuery(allDocumentsQuery), evolu.loadQuery(allDocumentLinesQuery), evolu.loadQuery(allContactsQuery),
+        evolu.loadQuery(allNumberSeriesQuery),
     ]);
     const currentDraft = toAppRows<EvoluDocumentRow>(currentDocuments).find(row => row.id === documentId);
     if (!currentDraft || currentDraft.status !== "draft") return { ok: false as const, error: "not_draft" as const };
@@ -640,6 +727,18 @@ export async function issueLocalDocumentAsync(
     if (currentIssueError) return { ok: false as const, error: currentIssueError };
     if (JSON.stringify(currentDraft) !== draftRevision || JSON.stringify(currentContact) !== contactRevision
         || JSON.stringify(currentDocumentLines) !== lineRevision) return { ok: false as const, error: "not_draft" as const };
+    // The series the number was reserved for must still be the same row: a
+    // series deleted or turned into another kind in the meantime (another tab
+    // or device) would issue the document under a profile that no longer holds.
+    const currentSeriesProfile = resolveDocumentSeriesProfile(
+        currentDraft, toAppRows<EvoluNumberSeriesRow>(currentSeries), toAppRows<EvoluDocumentRow>(currentDocuments),
+    );
+    // The same holds for what the profile says about e-faktura - for a credit
+    // note that depends on the corrected invoice and its series as well.
+    if (currentSeriesProfile.seriesMissing || issueSeriesRevision(currentSeriesProfile.series) !== seriesRevision
+        || currentSeriesProfile.efakturaExcludedBy !== seriesProfile.efakturaExcludedBy) {
+        return { ok: false as const, error: "number_series_missing" as const };
+    }
 
     // The reserved COUNTER is authoritative; the visible number is formatted
     // with the LOCAL series format. The server bridge sequence may carry a
@@ -653,12 +752,13 @@ export async function issueLocalDocumentAsync(
         reserved.value.counter,
         series,
         dateForPeriodKey(reserved.value.periodKey, periodDate),
+        draft.numberSeriesId,
     );
 
     // Title and VS were rendered from the preview (or inherited from a
     // duplicated / converted source) - align them with the real number. An
     // empty title (stored as the "Document" fallback) gets the type's title.
-    const seriesFormat = resolveDefaultSeries(series, company.id, draft.documentType)?.format ?? "YYYYNNNN";
+    const seriesFormat = issueSeries?.format ?? "YYYYNNNN";
     const derived = rederiveNumberDerivedFields(seriesFormat, number, reserved.value.counter, {
         title: isFallbackTitle(draft.title) ? defaultDocumentTitle(draft.documentType, number) : draft.title,
         variableSymbol: draft.variableSymbol,
@@ -690,6 +790,16 @@ export async function issueLocalDocumentAsync(
             ISSUED_SNAPSHOT_FORMAT_VERSION,
         );
         markFinalInvoicePaidFromProforma(evolu, draft, documents);
+        if (seriesProfile.efakturaExcludedBy === "series" || seriesProfile.efakturaExcludedBy === "source_document") {
+            // On record in the document history: this document was kept out
+            // of e-faktura on purpose, and why.
+            logDocumentEvent(evolu, documentId, "business_document.efaktura_skipped", {
+                reason: seriesProfile.efakturaExcludedBy === "source_document"
+                    ? "bitcoin_source_document"
+                    : "bitcoin_series",
+                ...(seriesProfile.bitcoin && issueSeries ? { series: issueSeries.name } : {}),
+            });
+        }
     }
     return result;
 }
@@ -842,7 +952,7 @@ export function applyReservedNumberToLocalDocument(
     }
     // Advance the local series counter only after the document is issued, so
     // a failed snapshot or update leaves the counter untouched.
-    syncLocalSeriesCounterFromIssuedNumber(evolu, companyId, documentType, number, allSeries);
+    syncLocalSeriesCounterFromIssuedNumber(evolu, companyId, documentType, number, allSeries, draft?.numberSeriesId);
     logDocumentEvent(evolu, documentId, "business_document.issued", { number });
     return { ok: true as const, value: result.value, snapshotPayloadJson };
 }
@@ -956,7 +1066,7 @@ export async function deleteLocalDocumentAsync(
     // The same guard as the list's can_delete and the bulk path - the UI
     // flag may be stale (a credit note synced in from another member, a
     // newer invoice issued on another device).
-    const { canDeleteLocalDocument, holdsSequenceNumber } = await import("./documentBulkLocal");
+    const { canDeleteLocalDocument, explicitSeriesRef, holdsSequenceNumber } = await import("./documentBulkLocal");
     if (doc && !canDeleteLocalDocument(doc, documents, { ...policy, allSeries: policy.allSeries ?? allSeries })) {
         return { ok: false as const, error: "not_deletable" };
     }
@@ -974,6 +1084,7 @@ export async function deleteLocalDocumentAsync(
             String(doc.documentType),
             String(doc.number),
             String(doc.id),
+            explicitSeriesRef(doc, policy.allSeries ?? allSeries),
         );
         if (!release.ok) {
             return { ok: false as const, error: release.error };
@@ -997,7 +1108,7 @@ export async function deleteLocalDocumentAsync(
         doc.documentType,
         remaining,
         allSeries,
-        { releasedNumbers: [String(doc.number)] },
+        { releasedNumbers: [String(doc.number)], numberSeriesId: doc.numberSeriesId ?? null },
     );
     return result;
 }
@@ -1190,6 +1301,9 @@ export function createLocalInvoiceFromQuote(
     payload.pdf_show_payment_info = true;
     payload.payment_bank_enabled = true;
     payload.payment_btc_enabled = false;
+    // Series belong to a document type - the invoice starts in the default
+    // series of invoices; the draft can still be switched to Bitcoin.
+    payload.number_series_id = null;
     const result = saveLocalDocument(evolu, doc.companyId, payload, {
         ...saveOptions,
         sourceDocumentId: quoteId,
@@ -1236,6 +1350,7 @@ export function createLocalFinalInvoiceFromProforma(
     payload.pdf_show_payment_info = false;
     payload.payment_bank_enabled = false;
     payload.payment_btc_enabled = false;
+    payload.number_series_id = null;
     if (options.variableSymbolFromProforma && doc.variableSymbol) {
         payload.variable_symbol = doc.variableSymbol;
     }
@@ -1259,6 +1374,7 @@ export function createLocalCreditNoteFromInvoice(
     lines: EvoluDocumentLineRow[],
     saveOptions: Parameters<typeof saveLocalDocument>[3],
     referenceNote?: string,
+    allSeries: readonly EvoluNumberSeriesRow[] = [],
 ) {
     const invoice = documents.find((d) => d.id === invoiceId);
     if (!invoice) return { ok: false as const, error: "not_found" };
@@ -1294,6 +1410,17 @@ export function createLocalCreditNoteFromInvoice(
     payload.pdf_show_payment_info = false;
     payload.payment_btc_enabled = false;
     payload.payment_bank_enabled = false;
+    // The credit note of a Bitcoin invoice goes to the Bitcoin series of
+    // credit notes - and only there (see issueLocalDocumentAsync). Without
+    // that series the user is told to create it first.
+    payload.number_series_id = null;
+    if (resolveDocumentSeriesProfile(invoice, allSeries).bitcoin) {
+        const bitcoinSeries = resolveBitcoinSeries(allSeries, invoice.companyId, "credit_note");
+        if (!bitcoinSeries) {
+            return { ok: false as const, error: "bitcoin_credit_note_requires_series" as const };
+        }
+        payload.number_series_id = bitcoinSeries.id;
+    }
 
     const result = saveLocalDocument(evolu, invoice.companyId, payload, {
         ...saveOptions,
@@ -1332,6 +1459,7 @@ export function payloadFromApiDocument(doc: Record<string, unknown>): DocumentSa
         pdf_show_payment_info: doc.pdf_show_payment_info !== false,
         payment_bank_enabled: doc.payment_bank_enabled !== false,
         payment_btc_enabled: Boolean(doc.payment_btc_enabled),
+        number_series_id: doc.number_series_id ? String(doc.number_series_id) : null,
         tags: Array.isArray(doc.tags) ? doc.tags.map(String) : [],
         lines: ((doc.lines as DocumentLinePayload[]) || []).map((l) => ({
             name: String(l.name || ""),

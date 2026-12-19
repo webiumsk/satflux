@@ -3,6 +3,7 @@ import {
     canDeleteLocalDocument,
     type LocalDocumentDeletionPolicy,
 } from "./documentBulkLocal";
+import { resolveDocumentSeriesProfile } from "./documentSeriesProfile";
 import type { DocumentType, CompanyId, DocumentId } from "./schema";
 
 export type EvoluDocumentLineRow = {
@@ -57,12 +58,32 @@ export type EvoluDocumentRow = {
     paidPaymentMethod?: string | null;
     amountPaid: string | null;
     emailSentAt: string | null;
+    /** Explicit number series; absent / null = the default series of the type. */
+    numberSeriesId?: string | null;
 };
 
 function sqliteBool(value: 0 | 1 | null | undefined, fallback = false): boolean {
     if (value === 1) return true;
     if (value === 0) return false;
     return fallback;
+}
+
+/**
+ * Series-derived flags for the API shape. Without the series rows (callers
+ * that pass no policy) the flags are omitted rather than reported as false.
+ */
+function seriesFlags(
+    doc: EvoluDocumentRow,
+    allDocuments: EvoluDocumentRow[],
+    policy: LocalDocumentDeletionPolicy,
+): Record<string, unknown> {
+    if (!policy.allSeries) return {};
+    const profile = resolveDocumentSeriesProfile(doc, policy.allSeries, allDocuments);
+    return {
+        bitcoin_series: profile.bitcoin,
+        efaktura_excluded: profile.efakturaExcluded,
+        efaktura_excluded_by: profile.efakturaExcludedBy,
+    };
 }
 
 function parseTags(json: string | null): string[] {
@@ -190,6 +211,8 @@ export function evoluDocumentToApi(
         paid_payment_method: doc.paidPaymentMethod ?? null,
         amount_paid: doc.amountPaid,
         email_sent_at: doc.emailSentAt,
+        number_series_id: doc.numberSeriesId ?? null,
+        ...seriesFlags(doc, allDocuments, policy),
         payment_token: null,
         bank_match: null,
         ...perms,
@@ -236,6 +259,8 @@ export function evoluDocumentToListRow(
         currency: doc.currency || "EUR",
         total: Number(doc.total ?? 0) || 0,
         email_sent_at: doc.emailSentAt,
+        number_series_id: doc.numberSeriesId ?? null,
+        ...seriesFlags(doc, allDocuments, policy),
         ...perms,
     };
 }

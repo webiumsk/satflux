@@ -26,6 +26,9 @@ import { documentVariableSymbol } from '../evolu/documentNumber';
 import { documentHistoryFromEvents, type DocumentHistoryEntry } from '../evolu/documentEventLog';
 import { resolveInvoicePreviewContact } from './invoicePreviewContact';
 import type { EvoluDocumentRow } from '../evolu/documentMap';
+import type { EvoluNumberSeriesRow } from '../evolu/numberSeriesMap';
+import { BITCOIN_SERIES_PURPOSE, resolveDocumentSeriesProfile } from '../evolu/documentSeriesProfile';
+import { hidesSeriesExcludedDocuments, isSeriesExcludedDocument } from '../evolu/seriesDocumentVisibility';
 import type { InvoicingCompanyRecord } from '../evolu/companyMap';
 import type { CompanyContactRow } from './useCompanyContact';
 import {
@@ -225,6 +228,8 @@ export function useInvoiceDocument() {
     pdf_show_payment_info: true,
     payment_bank_enabled: true,
     payment_btc_enabled: false,
+    // Explicit number series (a Bitcoin series); '' = default series of the type.
+    number_series_id: '',
     lines: [] as InvoiceLineForm[],
   });
 
@@ -470,6 +475,8 @@ export function useInvoiceDocument() {
   function payload() {
     return {
       ...form,
+      // Series exist only in the local-first database; '' = default series.
+      number_series_id: local ? (form.number_series_id || null) : undefined,
       type: documentType.value,
       variable_symbol: documentVariableSymbol(
         form.variable_symbol,
@@ -501,6 +508,14 @@ export function useInvoiceDocument() {
     'series_update_failed',
     'no_default_series',
     'number_collision',
+    'number_series_missing',
+    'series_changed_after_reservation',
+    'bitcoin_series_requires_store',
+    'bitcoin_series_requires_btc_payment',
+    'bitcoin_series_payment_locked',
+    'series_purpose_conflict',
+    'bitcoin_credit_note_requires_series',
+    'credit_note_source_unavailable',
   ]);
 
   // True when the last issue attempt was blocked by the server company limit
@@ -523,6 +538,18 @@ export function useInvoiceDocument() {
     const e = asApiError(rawError);
     if (e.message === 'issue_requires_online') {
       return t('invoicing.issue_requires_online');
+    }
+    if (e.message && [
+      'number_series_missing',
+      'series_changed_after_reservation',
+      'bitcoin_series_requires_store',
+      'bitcoin_series_requires_btc_payment',
+      'bitcoin_series_payment_locked',
+      'series_purpose_conflict',
+      'bitcoin_credit_note_requires_series',
+      'credit_note_source_unavailable',
+    ].includes(e.message)) {
+      return t(`invoicing.issue_error_${e.message}`);
     }
     if (
       e.message === 'company_limit'
@@ -551,6 +578,16 @@ export function useInvoiceDocument() {
         ? t('invoicing.issue_error')
         : null)
       || t('common.error')
+    );
+  }
+
+  /** Display rule for the accountant of a shared company - see seriesDocumentVisibility.ts. */
+  function isHiddenFromThisMember(row: import('../evolu/documentMap').EvoluDocumentRow): boolean {
+    if (!local || !hidesSeriesExcludedDocuments(String(row.companyId))) return false;
+    return isSeriesExcludedDocument(
+      row,
+      toAppRows<EvoluNumberSeriesRow>(local.seriesRows.value),
+      toAppRows<import('../evolu/documentMap').EvoluDocumentRow>(local.documentRows.value),
     );
   }
 
@@ -618,6 +655,8 @@ export function useInvoiceDocument() {
     canUnmarkPaid.value = Boolean(d.can_unmark_paid);
     documentNumber.value = d.number || '';
     nextNumberPreview.value = '';
+    bitcoinPrefill.value = null;
+    bitcoinManualChoice.value = false;
     paymentToken.value = d.payment_token ?? null;
     paidAt.value = d.paid_at;
     paidPaymentMethod.value = d.paid_payment_method ?? null;
@@ -648,6 +687,7 @@ export function useInvoiceDocument() {
       pdf_show_payment_info: d.pdf_show_payment_info ?? true,
       payment_bank_enabled: d.payment_bank_enabled,
       payment_btc_enabled: d.payment_btc_enabled,
+      number_series_id: d.number_series_id || '',
       lines: (d.lines || []).map((l: any) => ({
         name: l.name,
         description: l.description || '',
@@ -690,11 +730,15 @@ export function useInvoiceDocument() {
     const editor = captureDocumentSubmission();
     const id = companyId.value;
     const type = documentType.value;
+    // The preview answers for THIS series: when the Bitcoin switch is moved
+    // again before it arrives, an older answer must not overwrite the newer.
+    const seriesAtRequest = form.number_series_id;
     let number: string;
     if (local) {
       await local.refreshAll();
       if (!editor.isCurrent()) return;
-      number = await local.previewNumberAsync(id as CompanyId, type);
+      number = await local.previewNumberAsync(id as CompanyId, type, seriesAtRequest || null);
+      if (form.number_series_id !== seriesAtRequest) return;
     } else {
       try {
         const preview = await invoicingApi.numberSeries.preview<{ next_number?: string }>(id, { type });
@@ -766,8 +810,11 @@ export function useInvoiceDocument() {
       pdf_show_payment_info: true,
       payment_bank_enabled: true,
       payment_btc_enabled: false,
+      number_series_id: '',
       lines: [] as InvoiceLineForm[],
     });
+    bitcoinPrefill.value = null;
+    bitcoinManualChoice.value = false;
     documentType.value = resolveDocumentTypeFromRoute();
   }
 
@@ -801,6 +848,130 @@ export function useInvoiceDocument() {
       form.title = `${t(prefixKey)} ${numberForTitle}`;
     }
     editorReady.value = true;
+  }
+
+  // ---- Bitcoin invoice -------------------------------------------------
+  // The switch on the form stores nothing of its own: it selects the
+  // company's Bitcoin series (form.number_series_id). Everything else - the
+  // number, the e-faktura indicator, the forced BTC payment, the badge on
+  // the detail - is derived from that one field through seriesProfile.
+
+  const localSeries = computed<EvoluNumberSeriesRow[]>(() =>
+    local?.seriesRows ? toAppRows<EvoluNumberSeriesRow>(local.seriesRows.value) : [],
+  );
+
+  /** The company's Bitcoin series for the current document type, if any. */
+  const bitcoinSeries = computed(() =>
+    localSeries.value.find(
+      (row) =>
+        row.companyId === companyId.value
+        && row.documentType === documentType.value
+        && row.purpose === BITCOIN_SERIES_PURPOSE,
+    ) ?? null,
+  );
+
+  const seriesProfile = computed(() =>
+    resolveDocumentSeriesProfile(
+      {
+        ...(documentId.value ? { id: documentId.value } : {}),
+        companyId: companyId.value,
+        documentType: documentType.value,
+        numberSeriesId: form.number_series_id || null,
+        sourceDocumentId: sourceDocument.value?.id ?? null,
+      },
+      localSeries.value,
+      local ? toAppRows<EvoluDocumentRow>(local.documentRows.value) : [],
+    ),
+  );
+
+  const isBitcoinDocument = computed(() => seriesProfile.value.bitcoin);
+
+  /**
+   * The switch is offered when the company has a Bitcoin series for this
+   * document type and - for an invoice, which must be payable in Bitcoin -
+   * a linked BTCPay store. A document that already is a Bitcoin document
+   * always shows it (so it can be seen, and on a draft switched off).
+   */
+  const bitcoinDocumentAvailable = computed(() => {
+    if (!local) return false;
+    if (isBitcoinDocument.value) return true;
+    if (!bitcoinSeries.value) return false;
+    return documentType.value === 'credit_note' || linkedStores.value.length > 0;
+  });
+
+  /**
+   * What is still missing before the switch can be offered on an invoice.
+   * Shown as a link on the form, so the feature can be found from the place
+   * where it is needed and not only from the number series settings.
+   */
+  const bitcoinDocumentSetup = computed<'store' | 'series' | null>(() => {
+    if (!local || !company.value) return null;
+    if (documentType.value !== 'invoice' || bitcoinDocumentAvailable.value) return null;
+    return linkedStores.value.length === 0 ? 'store' : 'series';
+  });
+
+  /** Why the switch is on: null = the user's own choice. */
+  const bitcoinPrefill = ref<'contact' | null>(null);
+  /** The user touched the switch on this draft - on or off, it stays theirs. */
+  const bitcoinManualChoice = ref(false);
+
+  async function setBitcoinDocument(enabled: boolean, source: 'manual' | 'contact' = 'manual') {
+    if (!local || isLocked.value || documentStatus.value !== 'draft') return;
+    const series = bitcoinSeries.value;
+    if (enabled && (!series || !bitcoinDocumentAvailable.value)) return;
+
+    const editor = captureDocumentSubmission();
+    const previousPreview = nextNumberPreview.value;
+    form.number_series_id = enabled && series ? String(series.id) : '';
+    bitcoinPrefill.value = enabled && source === 'contact' ? 'contact' : null;
+    if (source === 'manual') bitcoinManualChoice.value = true;
+
+    if (documentType.value === 'invoice') {
+      if (enabled) {
+        form.payment_btc_enabled = true;
+        form.payment_bank_enabled = false;
+        form.pdf_show_payment_info = true;
+        const store = linkedStores.value[0];
+        if (store) form.store_id = store.id;
+      } else {
+        form.payment_bank_enabled = appSettingsFromCompany(company.value).show_pay_by_square;
+        form.payment_btc_enabled = linkedStores.value.length > 0;
+      }
+    }
+
+    if (documentNumber.value) return;
+    const switchedSeries = form.number_series_id;
+    await loadNextNumberPreview();
+    // The editor moved on to another document while the preview loaded, or
+    // the switch was moved again - title and variable symbol are not this
+    // call's to rewrite.
+    if (!editor.isCurrent() || form.number_series_id !== switchedSeries) return;
+    // Title and variable symbol were rendered from the other series' preview.
+    const preview = nextNumberPreview.value;
+    if (previousPreview && preview && previousPreview !== preview) {
+      if (form.title.includes(previousPreview)) {
+        form.title = form.title.replace(previousPreview, preview);
+      }
+      if (form.variable_symbol.trim() === (documentVariableSymbol(null, previousPreview) ?? '')) {
+        form.variable_symbol = documentVariableSymbol(null, preview) ?? '';
+      }
+    }
+  }
+
+  /**
+   * Contact preference: a buyer marked "pays in Bitcoin" switches a draft to
+   * the Bitcoin series. The user's own choice wins - once the switch was
+   * touched by hand, picking another buyer no longer moves it.
+   */
+  async function applyContactBitcoinPreference(contact: { prefers_bitcoin?: boolean } | null | undefined) {
+    if (!local || isLocked.value || documentStatus.value !== 'draft') return;
+    if (bitcoinManualChoice.value) return;
+    const prefers = contact?.prefers_bitcoin === true;
+    if (prefers && !isBitcoinDocument.value && bitcoinDocumentAvailable.value && bitcoinSeries.value) {
+      await setBitcoinDocument(true, 'contact');
+    } else if (!prefers && isBitcoinDocument.value && bitcoinPrefill.value === 'contact') {
+      await setBitcoinDocument(false, 'contact');
+    }
   }
 
   function applyPaymentDefaults() {
@@ -972,7 +1143,8 @@ export function useInvoiceDocument() {
     if (local) {
       await local.refreshAll();
       if (!editor.isCurrent()) return;
-      doc = existingLocalDocument(id)?.companyId === editor.companyId ? local.documentApi(id) : null;
+      const row = existingLocalDocument(id);
+      doc = row?.companyId === editor.companyId && !isHiddenFromThisMember(row) ? local.documentApi(id) : null;
       if (!doc) {
         resetDocumentStateForNewDraft();
         error.value = t('errors.not_found');
@@ -1051,6 +1223,7 @@ export function useInvoiceDocument() {
         pdf_show_payment_info: form.pdf_show_payment_info,
         payment_bank_enabled: p.payment_bank_enabled,
         payment_btc_enabled: p.payment_btc_enabled,
+        efaktura_excluded: seriesProfile.value.efakturaExcluded,
         discount_percent: p.discount_percent,
         amount_paid: amountPaid.value,
         subtotal: storedDocument?.subtotal ?? totals?.subtotal,
@@ -1289,11 +1462,13 @@ export function useInvoiceDocument() {
   async function loadNeighbors() {
     if (local) {
       await local.refreshAll();
-      neighborIds.value = local.documentRows.value
+      // Previous / next must not lead to a document this member is not shown.
+      neighborIds.value = toAppRows<import('../evolu/documentMap').EvoluDocumentRow>(local.documentRows.value)
         .filter(
           (d) =>
             d.companyId === companyId.value
-            && d.documentType === documentType.value,
+            && d.documentType === documentType.value
+            && !isHiddenFromThisMember(d),
         )
         .map((d) => d.id);
       return;
@@ -1510,6 +1685,14 @@ export function useInvoiceDocument() {
     route,
     localFirst,
     local,
+    seriesProfile,
+    isBitcoinDocument,
+    bitcoinSeries,
+    bitcoinDocumentAvailable,
+    bitcoinDocumentSetup,
+    bitcoinPrefill,
+    setBitcoinDocument,
+    applyContactBitcoinPreference,
     companyId,
     documentId,
     saving,

@@ -4,6 +4,10 @@ import {
     type IssuePeriodState,
 } from "@/composables/useInvoicingIssuePeriod";
 import type { EvoluDocumentRow } from "./documentMap";
+import { resolveDocumentSeriesProfile } from "./documentSeriesProfile";
+import type { EvoluNumberSeriesRow } from "./numberSeriesMap";
+
+type FilterSeriesRow = Pick<EvoluNumberSeriesRow, "id" | "companyId" | "documentType" | "isDefault" | "purpose">;
 
 export type LocalDocumentFilterOptions = {
     apiType?: string | undefined;
@@ -12,6 +16,13 @@ export type LocalDocumentFilterOptions = {
     advanced?: DocumentAdvancedFilters;
     contactNameById?: Map<string, string>;
     contactId?: string;
+    /** Number series of the company - needed by the Bitcoin series filter. */
+    series?: readonly FilterSeriesRow[];
+    /**
+     * Leave out documents kept out by their number series - the display rule
+     * for the accountant of a shared company (seriesDocumentVisibility.ts).
+     */
+    hideSeriesExcluded?: boolean;
 };
 
 function resolveQuoteStatus(doc: EvoluDocumentRow): string | null {
@@ -91,10 +102,20 @@ function applyAdvancedFilters(
     rows: EvoluDocumentRow[],
     advanced?: DocumentAdvancedFilters,
     contactNameById?: Map<string, string>,
+    series: readonly FilterSeriesRow[] = [],
+    allRows: readonly EvoluDocumentRow[] = rows,
 ): EvoluDocumentRow[] {
     if (!advanced) return rows;
 
     let filtered = rows;
+
+    // Same answer as the Bitcoin badge in the list: numbered in a Bitcoin series.
+    if (advanced.series === "bitcoin" || advanced.series === "ordinary") {
+        const wantBitcoin = advanced.series === "bitcoin";
+        filtered = filtered.filter(
+            (row) => resolveDocumentSeriesProfile(row, series, allRows).bitcoin === wantBitcoin,
+        );
+    }
 
     if (advanced.status !== "all") {
         filtered = filtered.filter((row) => row.status === advanced.status);
@@ -164,6 +185,11 @@ export function filterLocalDocumentRows(
 ): EvoluDocumentRow[] {
     let filtered = rows;
 
+    if (options.hideSeriesExcluded) {
+        const series = options.series ?? [];
+        filtered = filtered.filter((row) => !resolveDocumentSeriesProfile(row, series, rows).efakturaExcluded);
+    }
+
     if (options.apiType) {
         filtered = filtered.filter((row) => row.documentType === options.apiType);
     }
@@ -177,7 +203,7 @@ export function filterLocalDocumentRows(
     }
 
     filtered = applyIssuePeriod(filtered, options.issuePeriod);
-    filtered = applyAdvancedFilters(filtered, options.advanced, options.contactNameById);
+    filtered = applyAdvancedFilters(filtered, options.advanced, options.contactNameById, options.series, rows);
 
     if (options.contactId) {
         filtered = filtered.filter((row) => row.contactId === options.contactId);

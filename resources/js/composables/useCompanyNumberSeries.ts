@@ -6,10 +6,14 @@ export type NumberSeriesRow = {
   format: string;
   reset_period: 'yearly' | 'monthly' | 'never';
   is_default: boolean;
+  /** "bitcoin" = Bitcoin invoices (local-first only); absent on server rows. */
+  purpose?: NumberSeriesPurpose | null;
   period_key: string | null;
   last_number: number;
   next_number_preview: string;
 };
+
+export type NumberSeriesPurpose = 'bitcoin';
 
 export type NumberSeriesFormState = {
   name: string;
@@ -18,6 +22,7 @@ export type NumberSeriesFormState = {
   reset_period: 'yearly' | 'monthly' | 'never';
   is_default: boolean;
   last_number: number;
+  purpose?: NumberSeriesPurpose | null;
 };
 
 export const DOCUMENT_TYPE_OPTIONS = [
@@ -50,6 +55,7 @@ export function emptySeriesForm(): NumberSeriesFormState {
     reset_period: 'yearly',
     is_default: false,
     last_number: 0,
+    purpose: null,
   };
 }
 
@@ -61,5 +67,6 @@ export function seriesToForm(row: NumberSeriesRow): NumberSeriesFormState {
     reset_period: row.reset_period,
     is_default: row.is_default,
     last_number: row.last_number,
+    purpose: row.purpose ?? null,
   };
 }
