@@ -1154,7 +1154,9 @@ class DocumentSequenceService
      * reservation stores the number in the client's own format, except for a
      * format the server cannot store (see storableClientSeriesFormat) - such
      * a number is not recognised here and the client's own selection is the
-     * only thing that leaves the document out.
+     * only thing that leaves the document out. The stand-in the server keeps
+     * for it until the confirmation brings the issued number is no document's
+     * number and answers nothing (see holdsStandInNumber).
      *
      * @param  list<string>  $numbers
      * @return list<string>
@@ -1217,11 +1219,36 @@ class DocumentSequenceService
                 }
             })
             ->whereHas('sequence', fn ($query) => $query->where('client_series_purpose', self::CLIENT_SERIES_PURPOSE_BITCOIN))
+            ->get([$column, 'number', 'counter', 'status'])
+            ->reject(fn (DocumentNumberReservation $reservation): bool => $column === 'number'
+                && $this->holdsStandInNumber($reservation))
             ->pluck($column)
             ->map(static fn (mixed $value): string => (string) $value)
             ->unique()
             ->values()
             ->all();
+    }
+
+    /**
+     * True while the number of the reservation is the server's stand-in for a
+     * client format it cannot store (CLIENT_SERIES_FALLBACK_FORMAT) and no
+     * confirmation has brought the number the document was issued with.
+     *
+     * The document itself carries the number in the client's format, so the
+     * stand-in is the number of no Bitcoin document; matched by number it
+     * could only drop an ordinary document that happens to be numbered so.
+     * The document id of such a reservation answers as before. A series
+     * whose own format is the fallback format is not told apart: its
+     * unconfirmed numbers are not matched either, and the client's own
+     * selection leaves those documents out.
+     */
+    protected function holdsStandInNumber(DocumentNumberReservation $reservation): bool
+    {
+        return $reservation->status !== DocumentNumberReservation::STATUS_CONFIRMED
+            && $reservation->number === $this->formatter->format(
+                self::CLIENT_SERIES_FALLBACK_FORMAT,
+                (int) $reservation->counter,
+            );
     }
 
     /**

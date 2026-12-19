@@ -435,6 +435,45 @@ class CompanyNumberAllocatorClientSeriesTest extends TestCase
     }
 
     #[Test]
+    public function the_stand_in_number_of_a_format_the_server_cannot_store_answers_no_number_match(): void
+    {
+        $year = now()->format('Y');
+        $service = app(DocumentSequenceService::class);
+        $confirm = fn (array $payload) => $this->actingAs($this->user)->postJson(
+            "/api/invoicing/companies/{$this->company->id}/number-allocator/confirm",
+            ['document_type' => 'invoice', ...$payload],
+        )->assertOk();
+
+        // The document is issued as XBT-<year>-0001; the server cannot store
+        // that format and keeps a stand-in until the confirmation arrives.
+        $this->reserve($this->bitcoin('doc-stand-in', ['series_format' => 'XBT-YYYY-NNNN']))
+            ->assertOk()
+            ->assertJsonPath('data.number', 'X00000001');
+
+        // No document carries the stand-in: an ordinary one numbered so is
+        // not taken for a Bitcoin document. The document id answers as before.
+        $this->assertSame([], $service->bitcoinClientSeriesNumbers(['X00000001'], $this->company, 'invoice'));
+        $this->assertSame(
+            ['doc-stand-in'],
+            $service->bitcoinClientSeriesIssueIds(['doc-stand-in'], $this->user->id, $this->company, 'invoice'),
+        );
+
+        $confirm(['issue_request_id' => 'doc-stand-in', 'number' => "XBT-{$year}-0001"]);
+        $this->assertSame(
+            ["XBT-{$year}-0001"],
+            $service->bitcoinClientSeriesNumbers(['X00000001', "XBT-{$year}-0001"], $this->company, 'invoice'),
+        );
+
+        // A number of that shape which the client itself issued and confirmed
+        // is a real number.
+        $this->reserve($this->bitcoin('doc-real-x', ['series_format' => 'XNNNNNNNN']))
+            ->assertOk()
+            ->assertJsonPath('data.number', 'X00000002');
+        $confirm(['issue_request_id' => 'doc-real-x', 'number' => 'X00000002']);
+        $this->assertSame(['X00000002'], $service->bitcoinClientSeriesNumbers(['X00000002'], $this->company, 'invoice'));
+    }
+
+    #[Test]
     public function a_confirmation_that_replaces_the_number_brings_its_own_hash(): void
     {
         $year = now()->format('Y');
