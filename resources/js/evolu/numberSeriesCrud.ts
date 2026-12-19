@@ -146,6 +146,23 @@ function hasImplicitDefaultDocuments(
     );
 }
 
+/** A numbered document of the series' company and type reads in one of the formats. */
+function hasNumbersInFormat(
+    series: EvoluNumberSeriesRow,
+    formats: readonly (string | null | undefined)[],
+    documents: readonly EvoluDocumentRow[],
+): boolean {
+    const patterns = formats.map((value) => String(value ?? "").trim().toUpperCase()).filter(Boolean);
+    return documents.some(
+        (doc) =>
+            doc.companyId === series.companyId
+            && doc.documentType === series.documentType
+            && doc.status !== "draft"
+            && Boolean(doc.number)
+            && patterns.some((pattern) => parseDocumentNumber(pattern, String(doc.number)) !== null),
+    );
+}
+
 function purposeGuardError(
     allSeries: readonly EvoluNumberSeriesRow[],
     companyId: CompanyId,
@@ -174,6 +191,15 @@ function purposeGuardError(
             // The default series turned into a Bitcoin series (and so no
             // longer the default) would leave its ordinary documents behind.
             if (purposeChanges && hasImplicitDefaultDocuments(existing, context.documents)) {
+                return "purpose_locked";
+            }
+            // A series that was the default once has numbers in its format on
+            // documents that name no series. As a Bitcoin series it gets a
+            // counter of its own on the server, which starts from what the
+            // issuing device knows - a device that has not received those
+            // documents yet would be handed one of their numbers again.
+            if (wantsBitcoin && purposeChanges
+                && hasNumbersInFormat(existing, [existing.format, format], context.documents)) {
                 return "purpose_locked";
             }
         } else if (purposeChanges || (typeChanges && isBitcoinSeries(existing))) {

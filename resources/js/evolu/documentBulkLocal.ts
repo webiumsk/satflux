@@ -123,7 +123,8 @@ export function hasBlockingRelations(
  * the number parsed with the series format, not by the issue date and a
  * random id: same-day invoices made the real last one undeletable half of
  * the time, a draft dated today blocked it, and an edited issue date let an
- * older number pass.
+ * older number pass. False for a document whose series this device does not
+ * have - see below.
  */
 export function isLatestForCompanyType(
     doc: EvoluDocumentRow,
@@ -143,9 +144,14 @@ export function isLatestForCompanyType(
         return profile.seriesMissing ? `missing:${row.numberSeriesId}` : (profile.series?.id ?? null);
     };
     const docProfile = profileOf(doc);
-    // The format of a series that is gone is not known - its numbers are
-    // then ordered by their trailing counter.
-    const series = docProfile.seriesMissing ? null : docProfile.series;
+    // Without the series its format is not known, and the top number cannot
+    // be told from the numbers alone (the counter need not stand last). A
+    // series in use is not deleted, so the row is usually just not synced
+    // yet: the delete waits for it, like the issue and the e-faktura send do.
+    if (docProfile.seriesMissing) {
+        return false;
+    }
+    const series = docProfile.series;
     const seriesKey = seriesKeyOf(doc);
     const numbered = allDocuments.filter(
         (row) =>

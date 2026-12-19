@@ -249,6 +249,31 @@ describe("Bitcoin series rules", () => {
         ).ok).toBe(true);
     });
 
+    it("does not turn a former default series into a Bitcoin series over the numbers it handed out", () => {
+        const evolu = fakeEvolu();
+        // "Old invoices" was the default once; its numbers stand on documents that name no series.
+        const former = makeSeries({ id: "series-former", name: "Old invoices", format: "FVYYYYNNNN", isDefault: 0 });
+        const defaults = makeSeries();
+        const toBitcoin = form({ name: "Old invoices", format: "FVYYYYNNNN" });
+
+        expect(updateNumberSeries(
+            evolu as never, former.id as NumberSeriesId, companyId, [defaults, former], toBitcoin, former,
+            { hasLinkedStore: true, documents: [makeDocument(`FV${year}0007`), makeDocument(`INV${year}0008`)] },
+        )).toEqual({ ok: false, error: "purpose_locked" });
+        // A new format in the same step does not take the history away.
+        expect(updateNumberSeries(
+            evolu as never, former.id as NumberSeriesId, companyId, [defaults, former], form({ name: "Old invoices" }), former,
+            { hasLinkedStore: true, documents: [makeDocument(`FV${year}0007`)] },
+        )).toEqual({ ok: false, error: "purpose_locked" });
+        expect(evolu.update).not.toHaveBeenCalled();
+
+        // A series nothing was ever numbered in may become the Bitcoin series.
+        expect(updateNumberSeries(
+            evolu as never, former.id as NumberSeriesId, companyId, [defaults, former], toBitcoin, former,
+            { hasLinkedStore: true, documents: [makeDocument(`INV${year}0008`), makeDocument(null)] },
+        ).ok).toBe(true);
+    });
+
     it("does not switch the purpose when it cannot see the documents", () => {
         const evolu = fakeEvolu();
         const series = bitcoinSeries();
@@ -431,8 +456,8 @@ describe("numbering in two series of one document type", () => {
 
         // They neither block the top of the default series nor pass as it...
         expect(isLatestForCompanyType(ordinary, docs, series)).toBe(true);
-        // ...and are still ordered among themselves.
-        expect(isLatestForCompanyType(bitcoinLast, docs, series)).toBe(true);
+        // ...and without the format their own top cannot be told: the delete waits.
+        expect(isLatestForCompanyType(bitcoinLast, docs, series)).toBe(false);
         expect(isLatestForCompanyType(bitcoinFirst, docs, series)).toBe(false);
     });
 
