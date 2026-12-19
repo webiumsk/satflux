@@ -214,8 +214,9 @@ export async function reserveIssueNumber(
             return { ok: false, error: "reserve_failed" };
         }
         // The reservation is idempotent per document: a draft whose issue was
-        // interrupted and whose series was switched afterwards gets its FIRST
-        // reservation back - a counter of the other series. Formatting it
+        // interrupted and whose series was switched afterwards got its FIRST
+        // reservation back from a server that did not refuse the request
+        // itself yet - a counter of the other series. Formatting it
         // with this series would duplicate or skip a number there. A server
         // that does not know series_ref answers without the field: also a
         // counter of the default sequence, never to be used for this series.
@@ -249,6 +250,12 @@ export async function reserveIssueNumber(
         const response = (error as { response?: { status?: number; data?: { errors?: Record<string, unknown> } } })?.response;
         if (response?.status === 422 && response.data?.errors?.series_purpose) {
             return { ok: false, error: "series_purpose_conflict" };
+        }
+        // The draft already holds a number of another series (its issue was
+        // interrupted, the series switched afterwards). The server refuses
+        // it itself; the check of the answer above stays for an older one.
+        if (response?.status === 422 && response.data?.errors?.series_changed) {
+            return { ok: false, error: "series_changed_after_reservation" };
         }
         return { ok: false, error: isNetworkError(error) ? "issue_requires_online" : "reserve_failed" };
     }

@@ -130,7 +130,7 @@ class DocumentSequenceService
                     ->lockForUpdate()
                     ->first();
                 if ($existing) {
-                    $this->assertRetryKeepsClientSeriesPurpose($existing, $clientSeriesRef, $clientSeriesPurpose);
+                    $this->assertRetryKeepsClientSeries($existing, $clientSeriesRef, $clientSeriesPurpose);
 
                     return $existing;
                 }
@@ -172,6 +172,8 @@ class DocumentSequenceService
             // The loser returns the winner's reservation (idempotency).
             $existing = $this->findReservation($company, $documentType, $issueRequestId);
             if ($existing) {
+                $this->assertRetryKeepsClientSeries($existing, $clientSeriesRef, $clientSeriesPurpose);
+
                 return $existing;
             }
 
@@ -1021,26 +1023,43 @@ class DocumentSequenceService
 
     /**
      * A retried issue request gets its reservation back without touching the
-     * sequence, so the purpose rule of a fresh reservation has to be asked
-     * here too: the series may have been turned into the other kind locally
-     * between the two attempts (its only number is this unissued one, which
-     * the device does not count as a document). Returning the reservation
-     * then would issue the document as one kind while the server keeps it as
-     * the other. The reservation itself stays as it is.
+     * sequence, so what a fresh reservation would be asked is asked here.
+     *
+     * The series. A counter is only good for the series it was drawn from:
+     * formatted in another one it repeats or skips a number there. The
+     * current client refuses such an answer itself, but a build from before
+     * client series does not know the field that tells it, and would issue
+     * an ordinary document with the counter of a Bitcoin series - under a
+     * document id this server keeps as Bitcoin. So the request is refused
+     * here, whichever way the series differs.
+     *
+     * The purpose. The series may have been turned into the other kind
+     * locally between the two attempts (its only number is this unissued
+     * one, which the device does not count as a document). Returning the
+     * reservation then would issue the document as one kind while the server
+     * keeps it as the other.
+     *
+     * The reservation itself stays as it is in both cases: it may already be
+     * a document on another device.
      */
-    protected function assertRetryKeepsClientSeriesPurpose(
+    protected function assertRetryKeepsClientSeries(
         DocumentNumberReservation $reservation,
         ?string $clientSeriesRef,
         ?string $clientSeriesPurpose,
     ): void {
-        if ($clientSeriesRef === null || $clientSeriesRef === ''
-            || $reservation->status === DocumentNumberReservation::STATUS_VOIDED) {
-            return;
+        $requestedRef = $clientSeriesRef !== null && $clientSeriesRef !== '' ? $clientSeriesRef : null;
+        $series = CompanyDocumentSequence::query()->find($reservation->company_document_sequence_id);
+        $reservedRef = $series?->client_series_ref;
+        $reservedRef = $reservedRef !== null && $reservedRef !== '' ? $reservedRef : null;
+
+        if ($reservedRef !== $requestedRef) {
+            throw ValidationException::withMessages([
+                'series_changed' => ['A number was already reserved for this document in another number series.'],
+            ]);
         }
 
-        $series = CompanyDocumentSequence::query()->find($reservation->company_document_sequence_id);
-        // A reservation of another series is the caller's to refuse.
-        if (! $series || $series->client_series_ref !== $clientSeriesRef) {
+        if ($series === null || $requestedRef === null
+            || $reservation->status === DocumentNumberReservation::STATUS_VOIDED) {
             return;
         }
 

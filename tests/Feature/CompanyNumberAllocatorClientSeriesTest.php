@@ -121,7 +121,7 @@ class CompanyNumberAllocatorClientSeriesTest extends TestCase
     }
 
     #[Test]
-    public function a_retried_request_reports_the_series_of_its_first_reservation(): void
+    public function a_retried_request_in_another_series_is_refused(): void
     {
         // Issue interrupted after the reservation in the default sequence;
         // the draft is then switched to the Bitcoin series and issued again.
@@ -130,9 +130,8 @@ class CompanyNumberAllocatorClientSeriesTest extends TestCase
             ->assertJsonPath('data.counter', 1);
 
         $this->reserve($this->bitcoin('doc-switched'))
-            ->assertOk()
-            ->assertJsonPath('data.counter', 1)
-            ->assertJsonPath('data.series_ref', null);
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['series_changed']);
 
         // No sequence, and so no number, was taken in the Bitcoin series.
         $this->assertDatabaseMissing('company_document_sequences', [
@@ -140,11 +139,27 @@ class CompanyNumberAllocatorClientSeriesTest extends TestCase
             'client_series_ref' => self::BITCOIN_SERIES,
         ]);
 
-        // The other direction: reserved in the Bitcoin series first.
+        // The other direction: reserved in the Bitcoin series first. A build
+        // from before client series asks like this and does not look at the
+        // series of the answer - it must not get the Bitcoin counter.
         $this->reserve($this->bitcoin('doc-switched-back'))->assertOk();
         $this->reserve(['issue_request_id' => 'doc-switched-back'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['series_changed']);
+        $this->reserve($this->bitcoin('doc-switched-back', ['series_ref' => 'anotherSeriesId00001']))
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['series_changed']);
+
+        // Both reservations are kept, and each still answers its own series.
+        $this->reserve(['issue_request_id' => 'doc-switched'])
             ->assertOk()
+            ->assertJsonPath('data.counter', 1)
+            ->assertJsonPath('data.series_ref', null);
+        $this->reserve($this->bitcoin('doc-switched-back'))
+            ->assertOk()
+            ->assertJsonPath('data.counter', 1)
             ->assertJsonPath('data.series_ref', self::BITCOIN_SERIES);
+        $this->assertSame(2, DocumentNumberReservation::query()->where('company_id', $this->company->id)->count());
     }
 
     #[Test]
@@ -364,10 +379,10 @@ class CompanyNumberAllocatorClientSeriesTest extends TestCase
             'client_series_purpose' => 'bitcoin',
         ]);
 
-        // A retry that names no series at all is the caller's to sort out.
+        // A retry that names no series at all asks for another series.
         $this->reserve(['issue_request_id' => 'doc-retry'])
-            ->assertOk()
-            ->assertJsonPath('data.series_ref', self::BITCOIN_SERIES);
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['series_changed']);
     }
 
     #[Test]

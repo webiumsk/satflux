@@ -174,8 +174,9 @@ class CompanyNumberAllocatorController extends Controller
             'status' => $reservation->status,
             'period_key' => $reservation->period_key,
             // Which sequence the number came from (null = the default one).
-            // A retried request returns its FIRST reservation, so the client
-            // compares this with the series it is issuing in.
+            // A retried request returns its FIRST reservation and is refused
+            // when it asks for another series; the client compares this with
+            // the series it is issuing in as well (an older server answered).
             'series_ref' => $sequence instanceof CompanyDocumentSequence ? $sequence->client_series_ref : null,
         ];
     }

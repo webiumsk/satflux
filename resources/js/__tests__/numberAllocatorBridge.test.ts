@@ -176,6 +176,20 @@ describe("reserveIssueNumber", () => {
         })).toEqual({ ok: false, error: "series_purpose_conflict" });
     });
 
+    it("reports a draft the server refuses because its number is of another series", async () => {
+        const refused = Object.assign(new Error("422"), {
+            response: { status: 422, data: { errors: { series_changed: ["A number was already reserved in another series."] } } },
+        });
+        const { bridge, api } = await loadBridge({
+            list: vi.fn().mockResolvedValue([{ id: "co-1", legal_name: "ACME s.r.o.", registration_number: "12345678" }]),
+            reserve: vi.fn().mockRejectedValue(refused),
+        });
+
+        expect(await bridge.reserveIssueNumber(identity, "invoice", "doc-request-0205"))
+            .toEqual({ ok: false, error: "series_changed_after_reservation" });
+        expect(api.release).not.toHaveBeenCalled();
+    });
+
     it("creates a minimal identity-only bridge company when none matches", async () => {
         const { bridge, api } = await loadBridge({
             list: vi.fn().mockResolvedValue([]),
