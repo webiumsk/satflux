@@ -470,6 +470,51 @@ class CompanyNumberAllocatorClientSeriesTest extends TestCase
     }
 
     #[Test]
+    public function a_late_confirmation_of_a_released_reservation_leaves_its_successor_alone(): void
+    {
+        $year = now()->format('Y');
+        $base = "/api/invoicing/companies/{$this->company->id}/number-allocator";
+        $confirm = fn (array $payload) => $this->actingAs($this->user)->postJson(
+            "{$base}/confirm",
+            ['document_type' => 'invoice', 'issue_request_id' => 'doc-reissued', ...$payload],
+        )->assertOk();
+        $stored = fn () => DocumentNumberReservation::query()->where('issue_request_id', 'doc-reissued')->firstOrFail();
+
+        // Issued on one device; its confirmation is still on the way.
+        $firstKey = $this->reserve($this->bitcoin('doc-reissued'))->assertOk()->json('data.reservation_key');
+        $this->assertNotEmpty($firstKey);
+
+        // The number is released (the document is being deleted) and a device
+        // that still holds the draft issues it again, in another rendering.
+        $this->actingAs($this->user)->postJson("{$base}/release", [
+            'document_type' => 'invoice',
+            'issue_request_id' => 'doc-reissued',
+            'series_ref' => self::BITCOIN_SERIES,
+        ])->assertOk()->assertJsonPath('data.released', true);
+        $secondKey = $this->reserve($this->bitcoin('doc-reissued'))->assertOk()->json('data.reservation_key');
+        $this->assertNotSame($firstKey, $secondKey);
+        // A retry of the same reservation keeps its key.
+        $this->assertSame($secondKey, $this->reserve($this->bitcoin('doc-reissued'))->json('data.reservation_key'));
+
+        $second = str_repeat('b', 64);
+        $confirm(['number' => "BT{$year}00001", 'snapshot_hash' => $second, 'reservation_key' => $secondKey]);
+
+        // The first confirmation arrives now: nothing of it is stored.
+        $confirm(['number' => "XBT{$year}0001", 'snapshot_hash' => str_repeat('a', 64), 'reservation_key' => $firstKey]);
+        $this->assertSame("BT{$year}00001", $stored()->number);
+        $this->assertSame($second, $stored()->confirmed_hash);
+
+        // Nor does it confirm a successor that is still only reserved.
+        $this->reserve($this->bitcoin('doc-reissued-2'))->assertOk();
+        $this->actingAs($this->user)->postJson("{$base}/confirm", [
+            'document_type' => 'invoice',
+            'issue_request_id' => 'doc-reissued-2',
+            'number' => 'XBT-OTHER',
+            'reservation_key' => $firstKey,
+        ])->assertOk()->assertJsonPath('data.status', 'reserved');
+    }
+
+    #[Test]
     public function a_release_that_names_a_client_series_never_falls_back_to_a_default_series_number(): void
     {
         $default = $this->reserve(['issue_request_id' => 'doc-default-1'])->assertOk()->json('data.number');

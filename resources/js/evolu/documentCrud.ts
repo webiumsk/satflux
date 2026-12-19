@@ -790,6 +790,7 @@ export async function issueLocalDocumentAsync(
             ISSUED_SNAPSHOT_FORMAT_VERSION,
             // Only where the server keeps it: a series with a counter of its own.
             allocatorSeries ? number : null,
+            reserved.value.reservationKey ?? null,
         );
         markFinalInvoicePaidFromProforma(evolu, draft, documents);
         if (seriesProfile.efakturaExcludedBy === "series" || seriesProfile.efakturaExcludedBy === "source_document") {

@@ -89,6 +89,8 @@ class CompanyNumberAllocatorController extends Controller
             'snapshot_format_version' => ['sometimes', 'nullable', 'string', 'max:16'],
             // The number the client saved the document under (see confirmReservation).
             'number' => ['sometimes', 'nullable', 'string', 'max:64'],
+            // Which reservation the client issued with (reservation_key of the reserve answer).
+            'reservation_key' => ['sometimes', 'nullable', 'string', 'max:64'],
         ]);
 
         $reservation = $this->sequenceService->confirmReservation(
@@ -98,6 +100,7 @@ class CompanyNumberAllocatorController extends Controller
             $validated['snapshot_hash'] ?? null,
             $validated['snapshot_format_version'] ?? null,
             $validated['number'] ?? null,
+            $validated['reservation_key'] ?? null,
         );
 
         return response()->json(['data' => $this->reservationPayload($reservation)]);
@@ -178,6 +181,8 @@ class CompanyNumberAllocatorController extends Controller
             // when it asks for another series; the client compares this with
             // the series it is issuing in as well (an older server answered).
             'series_ref' => $sequence instanceof CompanyDocumentSequence ? $sequence->client_series_ref : null,
+            // Names this reservation row; the confirmation echoes it.
+            'reservation_key' => $this->sequenceService->reservationInstanceKey($reservation),
         ];
     }
 }

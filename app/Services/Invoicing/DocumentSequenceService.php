@@ -199,6 +199,14 @@ class DocumentSequenceService
      * format version are then taken from that confirmation as well: they
      * describe the snapshot saved under the number, and the pair must not
      * come from two different saves.
+     *
+     * $reservationKey (see reservationInstanceKey) names the reservation the
+     * client issued with. A reservation is addressed by the document id, and
+     * a released number can be reserved again under the same id; a
+     * confirmation of the earlier one that arrives late then finds its
+     * successor. With a key of another reservation nothing is stored - the
+     * successor keeps its own number and hash. A client that sends no key is
+     * taken at its word, as before.
      */
     public function confirmReservation(
         Company $company,
@@ -207,9 +215,15 @@ class DocumentSequenceService
         ?string $snapshotHash = null,
         ?string $snapshotFormatVersion = null,
         ?string $issuedNumber = null,
+        ?string $reservationKey = null,
     ): DocumentNumberReservation {
-        return DB::transaction(function () use ($company, $documentType, $issueRequestId, $snapshotHash, $snapshotFormatVersion, $issuedNumber) {
+        return DB::transaction(function () use ($company, $documentType, $issueRequestId, $snapshotHash, $snapshotFormatVersion, $issuedNumber, $reservationKey) {
             $reservation = $this->lockedReservation($company, $documentType, $issueRequestId);
+
+            if ($reservationKey !== null && $reservationKey !== ''
+                && ! hash_equals($this->reservationInstanceKey($reservation), $reservationKey)) {
+                return $reservation;
+            }
 
             if ($reservation->status === DocumentNumberReservation::STATUS_VOIDED) {
                 throw ValidationException::withMessages([
@@ -240,6 +254,17 @@ class DocumentSequenceService
 
             return $reservation;
         });
+    }
+
+    /**
+     * Opaque name of this very reservation row, handed to the client with
+     * the reservation and echoed in its confirmation. Derived from the row
+     * id, which is never given out again, and keyed so that it tells nothing
+     * about how many reservations the server holds.
+     */
+    public function reservationInstanceKey(DocumentNumberReservation $reservation): string
+    {
+        return substr(hash_hmac('sha256', 'document-number-reservation|'.$reservation->getKey(), (string) config('app.key')), 0, 32);
     }
 
     /**
@@ -949,10 +974,16 @@ class DocumentSequenceService
             : null;
         $format = $this->storableClientSeriesFormat($clientSeriesFormat);
 
+        // Locked before anything is read from its reservations: a change of
+        // the reset policy carries the highest reserved counter into the new
+        // period, and a release (which locks this row, not the company)
+        // that deletes that reservation in between would leave the carried
+        // floor above the number it has just freed.
         $series = CompanyDocumentSequence::query()
             ->where('company_id', $company->id)
             ->where('document_type', $documentType)
             ->where('client_series_ref', $clientSeriesRef)
+            ->lockForUpdate()
             ->first();
 
         if ($series) {

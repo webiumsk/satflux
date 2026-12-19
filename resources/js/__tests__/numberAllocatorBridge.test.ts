@@ -345,6 +345,23 @@ describe("confirmIssueNumber", () => {
         });
     });
 
+    it("hands the reservation key of the answer back with the confirmation", async () => {
+        const { bridge, api } = await loadBridge({
+            list: vi.fn().mockResolvedValue([{ id: "co-1", legal_name: "ACME s.r.o.", registration_number: "12345678" }]),
+            reserve: vi.fn().mockResolvedValue({ number: "20260001", counter: 1, reservation_key: "key-of-this-reservation" }),
+        });
+
+        const reserved = await bridge.reserveIssueNumber(identity, "invoice", "doc-request-0010");
+        expect(reserved.ok && reserved.value.reservationKey).toBe("key-of-this-reservation");
+
+        await bridge.confirmIssueNumber("co-1", "invoice", "doc-request-0010", null, null, null, "key-of-this-reservation");
+        expect(api.confirm).toHaveBeenCalledWith("co-1", {
+            document_type: "invoice",
+            issue_request_id: "doc-request-0010",
+            reservation_key: "key-of-this-reservation",
+        });
+    });
+
     it("swallows confirm failures (best-effort)", async () => {
         const { bridge } = await loadBridge({
             confirm: vi.fn().mockRejectedValue(new Error("boom")),

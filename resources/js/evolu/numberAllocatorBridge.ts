@@ -50,6 +50,12 @@ export type AllocatorReservation = {
     periodKey: string | null;
     /** Series the reservation was drawn from; null = the default sequence. */
     seriesRef: string | null;
+    /**
+     * The server's name of this very reservation; sent back with the
+     * confirmation, so that a late one cannot land on a later reservation of
+     * the same document id. Absent from an older server.
+     */
+    reservationKey?: string;
 };
 
 /**
@@ -208,6 +214,7 @@ export async function reserveIssueNumber(
             status?: string;
             period_key?: string | null;
             series_ref?: string | null;
+            reservation_key?: string | null;
         }>(bridgeCompanyId, body);
 
         if (!data?.number || data.counter == null) {
@@ -239,6 +246,7 @@ export async function reserveIssueNumber(
                 bridgeCompanyId,
                 periodKey: data.period_key ?? null,
                 seriesRef: reservedSeriesRef,
+                ...(data.reservation_key ? { reservationKey: data.reservation_key } : {}),
             },
         };
     } catch (error: unknown) {
@@ -282,6 +290,8 @@ export async function confirmIssueNumber(
      * server keeps it there and has no use for it elsewhere.
      */
     issuedNumber?: string | null,
+    /** The reservation the document was issued with (reserve answer). */
+    reservationKey?: string | null,
 ): Promise<void> {
     try {
         const hash = snapshotPayloadJson ? await sha256Hex(snapshotPayloadJson) : null;
@@ -291,6 +301,7 @@ export async function confirmIssueNumber(
             ...(hash ? { snapshot_hash: hash } : {}),
             ...(snapshotFormatVersion ? { snapshot_format_version: snapshotFormatVersion } : {}),
             ...(issuedNumber ? { number: issuedNumber } : {}),
+            ...(reservationKey ? { reservation_key: reservationKey } : {}),
         });
     } catch (error) {
         if (import.meta.env.DEV) {
