@@ -3,7 +3,7 @@ title: Bitcoin faktúry v samostatnom číselnom rade
 category: invoicing
 order: 6
 meta_description: Vystavujte faktúry platené Bitcoinom vo vlastnom číselnom rade, s QR kódom na platbu Bitcoinom a bez eFaktúry (Peppol).
-updated: 2026-12-18
+updated: 2026-12-19
 ---
 
 # Bitcoin faktúry v samostatnom číselnom rade
@@ -83,7 +83,7 @@ DPH report má pre firmu s Bitcoin radom pole **Číselný rad**. Otvára sa s v
 ## Dobré vedieť
 
 - Zmazať možno iba posledné číslo **každého radu** - Bitcoin faktúra neblokuje zmazanie poslednej bežnej faktúry a naopak.
-- Rad, v ktorom už sú doklady, nemožno zmazať ani prepnúť medzi Bitcoin a bežným radom. Platí to aj pre rad, ktorý bol kedysi predvolený a jeho čísla sú na starších dokladoch - pre Bitcoin faktúry vytvorte nový rad.
+- Rad, v ktorom už sú doklady, nemožno zmazať ani prepnúť medzi Bitcoin a bežným radom. Na Bitcoin rad nemožno prepnúť ani rad, ktorý bol kedysi predvolený a jeho čísla sú na starších dokladoch - pre Bitcoin faktúry vytvorte nový rad.
 - Bitcoin rady existujú pre **faktúry a dobropisy**. Zálohové faktúry, pravidelné faktúry a automaticky vystavované faktúry (napríklad z WooCommerce) používajú predvolený rad.
 
 ## Súvisiace

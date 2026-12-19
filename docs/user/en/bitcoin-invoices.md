@@ -3,7 +3,7 @@ title: Bitcoin invoices in a separate number series
 category: invoicing
 order: 6
 meta_description: Issue invoices paid in Bitcoin in their own number series, with a Bitcoin payment QR code and without e-invoicing (Peppol).
-updated: 2026-12-18
+updated: 2026-12-19
 ---
 
 # Bitcoin invoices in a separate number series
@@ -83,7 +83,7 @@ A **credit note** created from a Bitcoin invoice is numbered in the Bitcoin cred
 ## Good to know
 
 - Only the latest number of **each series** can be deleted - a Bitcoin invoice does not block deleting your latest ordinary invoice, and the other way round.
-- A series that already has documents cannot be deleted or switched between a Bitcoin and an ordinary series. This also holds for a series that used to be the default one and whose numbers stand on older documents - create a new series for Bitcoin invoices instead.
+- A series that already has documents cannot be deleted or switched between a Bitcoin and an ordinary series. A series that used to be the default one and whose numbers stand on older documents cannot be turned into a Bitcoin series either - create a new series for Bitcoin invoices instead.
 - Bitcoin series exist for **invoices and credit notes**. Proformas, recurring invoices and automatically issued invoices (for example from WooCommerce) use the default series.
 
 ## Related

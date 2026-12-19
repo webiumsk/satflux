@@ -370,6 +370,41 @@ class CompanyNumberAllocatorClientSeriesTest extends TestCase
     }
 
     #[Test]
+    public function a_retry_after_a_format_change_stores_the_number_the_document_is_issued_under(): void
+    {
+        $service = app(DocumentSequenceService::class);
+        $year = now()->format('Y');
+
+        // Issue interrupted after the reservation; the format of the series
+        // is edited, and the same draft is issued again in the same series.
+        $this->reserve($this->bitcoin('doc-reformatted'))
+            ->assertOk()
+            ->assertJsonPath('data.number', "XBT{$year}0001");
+        $this->reserve($this->bitcoin('doc-reformatted', ['series_format' => 'BTYYYYNNNNN']))
+            ->assertOk()
+            ->assertJsonPath('data.counter', 1)
+            ->assertJsonPath('data.number', "BT{$year}00001");
+
+        // The client renders the document in the new format: that is the
+        // number an item without a document id is recognized by.
+        $this->assertSame(
+            ["BT{$year}00001"],
+            $service->bitcoinClientSeriesNumbers(["BT{$year}00001", "XBT{$year}0001"], $this->company, 'invoice'),
+        );
+
+        // A format the server cannot store leaves the number as it is.
+        $this->reserve($this->bitcoin('doc-reformatted', ['series_format' => str_repeat('N', 40)]))
+            ->assertOk()
+            ->assertJsonPath('data.number', "BT{$year}00001");
+
+        // Once confirmed, the document exists under its number.
+        $service->confirmReservation($this->company, 'invoice', 'doc-reformatted');
+        $this->reserve($this->bitcoin('doc-reformatted'))
+            ->assertOk()
+            ->assertJsonPath('data.number', "BT{$year}00001");
+    }
+
+    #[Test]
     public function a_release_that_names_a_client_series_never_falls_back_to_a_default_series_number(): void
     {
         $default = $this->reserve(['issue_request_id' => 'doc-default-1'])->assertOk()->json('data.number');
