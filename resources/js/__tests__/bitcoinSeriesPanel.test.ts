@@ -97,6 +97,24 @@ describe('enabling Bitcoin invoices in the number series panel', () => {
     expect(tables.series.value).toHaveLength(1);
   });
 
+  it('offers the Bitcoin setting for a new series only', async () => {
+    const panel = await openPanel();
+    const checkbox = () => panel.get('[data-testid="series-bitcoin-field"] input[type="checkbox"]');
+
+    // An existing series keeps what it is: the field is shown, not editable.
+    const row = panel.findAll('tbody tr').find((tr) => tr.text().includes('Invoices'))!;
+    await row.findAll('button').at(0)!.trigger('click');
+    await flushPromises();
+    expect(checkbox().element.matches(':disabled')).toBe(true);
+    expect(panel.find('[data-testid="series-bitcoin-locked"]').exists()).toBe(true);
+
+    await panel.findAll('button').find((button) => button.text() === '×')!.trigger('click');
+    await panel.findAll('button').find((button) => button.text().includes('invoicing.series_add'))!.trigger('click');
+    await flushPromises();
+    expect(checkbox().element.matches(':disabled')).toBe(false);
+    expect(panel.find('[data-testid="series-bitcoin-locked"]').exists()).toBe(false);
+  });
+
   it('explains why a Bitcoin series with documents cannot be deleted', async () => {
     tables.series.value = [
       defaultSeries(),

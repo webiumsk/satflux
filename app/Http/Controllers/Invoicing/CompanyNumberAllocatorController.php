@@ -87,6 +87,8 @@ class CompanyNumberAllocatorController extends Controller
             ...$this->baseRules(),
             'snapshot_hash' => ['sometimes', 'nullable', 'string', 'max:128', 'regex:/^[A-Fa-f0-9]+$/'],
             'snapshot_format_version' => ['sometimes', 'nullable', 'string', 'max:16'],
+            // The number the client saved the document under (see confirmReservation).
+            'number' => ['sometimes', 'nullable', 'string', 'max:64'],
         ]);
 
         $reservation = $this->sequenceService->confirmReservation(
@@ -95,6 +97,7 @@ class CompanyNumberAllocatorController extends Controller
             $validated['issue_request_id'],
             $validated['snapshot_hash'] ?? null,
             $validated['snapshot_format_version'] ?? null,
+            $validated['number'] ?? null,
         );
 
         return response()->json(['data' => $this->reservationPayload($reservation)]);

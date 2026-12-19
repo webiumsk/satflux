@@ -370,38 +370,52 @@ class CompanyNumberAllocatorClientSeriesTest extends TestCase
     }
 
     #[Test]
-    public function a_retry_after_a_format_change_stores_the_number_the_document_is_issued_under(): void
+    public function the_confirmation_stores_the_number_the_document_was_saved_under(): void
     {
         $service = app(DocumentSequenceService::class);
         $year = now()->format('Y');
+        $confirm = fn (array $payload) => $this->actingAs($this->user)->postJson(
+            "/api/invoicing/companies/{$this->company->id}/number-allocator/confirm",
+            ['document_type' => 'invoice', ...$payload],
+        );
 
         // Issue interrupted after the reservation; the format of the series
         // is edited, and the same draft is issued again in the same series.
         $this->reserve($this->bitcoin('doc-reformatted'))
             ->assertOk()
             ->assertJsonPath('data.number', "XBT{$year}0001");
+        // The retry itself changes nothing: the attempt may still give up.
         $this->reserve($this->bitcoin('doc-reformatted', ['series_format' => 'BTYYYYNNNNN']))
             ->assertOk()
             ->assertJsonPath('data.counter', 1)
-            ->assertJsonPath('data.number', "BT{$year}00001");
+            ->assertJsonPath('data.number', "XBT{$year}0001");
 
-        // The client renders the document in the new format: that is the
-        // number an item without a document id is recognized by.
+        // The client saved the document in the new format and says so.
+        $confirm(['issue_request_id' => 'doc-reformatted', 'number' => "BT{$year}00001"])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'confirmed')
+            ->assertJsonPath('data.number', "BT{$year}00001");
         $this->assertSame(
             ["BT{$year}00001"],
             $service->bitcoinClientSeriesNumbers(["BT{$year}00001", "XBT{$year}0001"], $this->company, 'invoice'),
         );
 
-        // A format the server cannot store leaves the number as it is.
-        $this->reserve($this->bitcoin('doc-reformatted', ['series_format' => str_repeat('N', 40)]))
-            ->assertOk()
-            ->assertJsonPath('data.number', "BT{$year}00001");
+        // A format the server cannot store renders another number at the
+        // reservation; the confirmation brings the real one.
+        $long = 'XBT-INVOICE-PAID-IN-BITCOIN-YYYY-NNNN';
+        $this->reserve($this->bitcoin('doc-long-format', ['series_format' => $long]))->assertOk();
+        $confirm(['issue_request_id' => 'doc-long-format', 'number' => "XBT-INVOICE-PAID-IN-BITCOIN-{$year}-0002"])->assertOk();
+        $this->assertSame(
+            ["XBT-INVOICE-PAID-IN-BITCOIN-{$year}-0002"],
+            $service->bitcoinClientSeriesNumbers(["XBT-INVOICE-PAID-IN-BITCOIN-{$year}-0002"], $this->company, 'invoice'),
+        );
 
-        // Once confirmed, the document exists under its number.
-        $service->confirmReservation($this->company, 'invoice', 'doc-reformatted');
-        $this->reserve($this->bitcoin('doc-reformatted'))
-            ->assertOk()
-            ->assertJsonPath('data.number', "BT{$year}00001");
+        // A confirmation without the number (an older client) keeps the stored one,
+        // and a reservation of the default sequence keeps the server's rendering.
+        $stored = $this->reserve($this->bitcoin('doc-plain-confirm'))->assertOk()->json('data.number');
+        $confirm(['issue_request_id' => 'doc-plain-confirm'])->assertOk()->assertJsonPath('data.number', $stored);
+        $default = $this->reserve(['issue_request_id' => 'doc-default-seq'])->assertOk()->json('data.number');
+        $confirm(['issue_request_id' => 'doc-default-seq', 'number' => 'FV-1'])->assertOk()->assertJsonPath('data.number', $default);
     }
 
     #[Test]

@@ -8,8 +8,9 @@ import { localIsoDate } from "./numberSeriesFormat";
  *
  * Issuing a document reserves its number atomically on the server, scoped to
  * the bridge company (matched by legal identity, created on demand) - NOT to
- * a BTCPay store link. The server sees only counters, an idempotency key and
- * an opaque snapshot hash; invoice content never leaves the client.
+ * a BTCPay store link. The server sees only counters, an idempotency key, an
+ * opaque snapshot hash and - for a non-default series - the number the
+ * document was saved under; invoice content never leaves the client.
  *
  * Definitive issue requires being online: there is no local fallback number.
  */
@@ -267,6 +268,13 @@ export async function confirmIssueNumber(
     issueRequestId: string,
     snapshotPayloadJson?: string | null,
     snapshotFormatVersion?: string | null,
+    /**
+     * The number the document was saved under. It is formatted here, with the
+     * local series format, and can differ from the rendering the server
+     * stored at the reservation. Sent for a non-default series only - the
+     * server keeps it there and has no use for it elsewhere.
+     */
+    issuedNumber?: string | null,
 ): Promise<void> {
     try {
         const hash = snapshotPayloadJson ? await sha256Hex(snapshotPayloadJson) : null;
@@ -275,6 +283,7 @@ export async function confirmIssueNumber(
             issue_request_id: issueRequestId,
             ...(hash ? { snapshot_hash: hash } : {}),
             ...(snapshotFormatVersion ? { snapshot_format_version: snapshotFormatVersion } : {}),
+            ...(issuedNumber ? { number: issuedNumber } : {}),
         });
     } catch (error) {
         if (import.meta.env.DEV) {

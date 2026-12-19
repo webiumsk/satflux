@@ -319,6 +319,18 @@ describe("confirmIssueNumber", () => {
         });
     });
 
+    it("sends the number the document was saved under when given", async () => {
+        const { bridge, api } = await loadBridge();
+
+        await bridge.confirmIssueNumber("co-1", "invoice", "doc-request-0009", null, null, "XBT20260001");
+
+        expect(api.confirm).toHaveBeenCalledWith("co-1", {
+            document_type: "invoice",
+            issue_request_id: "doc-request-0009",
+            number: "XBT20260001",
+        });
+    });
+
     it("swallows confirm failures (best-effort)", async () => {
         const { bridge } = await loadBridge({
             confirm: vi.fn().mockRejectedValue(new Error("boom")),

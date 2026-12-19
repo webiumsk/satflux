@@ -131,7 +131,6 @@ class DocumentSequenceService
                     ->first();
                 if ($existing) {
                     $this->assertRetryKeepsClientSeriesPurpose($existing, $clientSeriesRef, $clientSeriesPurpose);
-                    $this->followClientSeriesFormatOnRetry($existing, $clientSeriesRef, $clientSeriesFormat, $date);
 
                     return $existing;
                 }
@@ -184,6 +183,17 @@ class DocumentSequenceService
      * Marks a reservation confirmed once the client has persisted the issued
      * snapshot. Stores only an opaque hash + format version - never content.
      * Idempotent for already confirmed reservations; refuses voided ones.
+     *
+     * $issuedNumber is the number the client saved the document under. The
+     * client formats it itself, from the counter and the format its series
+     * has at that moment, so it can differ from the rendering stored at the
+     * reservation: the format was edited before a retried issue, or it is
+     * one the server cannot store. For a client series it replaces the stored
+     * number - the lookup by number (accountant package items without a
+     * document id) then finds the document under the number it carries. Only
+     * a confirmation brings it, so an attempt that reserved and then gave up
+     * changes nothing; a later confirmation follows a later save of the same
+     * document, which is the write the document keeps.
      */
     public function confirmReservation(
         Company $company,
@@ -191,8 +201,9 @@ class DocumentSequenceService
         string $issueRequestId,
         ?string $snapshotHash = null,
         ?string $snapshotFormatVersion = null,
+        ?string $issuedNumber = null,
     ): DocumentNumberReservation {
-        return DB::transaction(function () use ($company, $documentType, $issueRequestId, $snapshotHash, $snapshotFormatVersion) {
+        return DB::transaction(function () use ($company, $documentType, $issueRequestId, $snapshotHash, $snapshotFormatVersion, $issuedNumber) {
             $reservation = $this->lockedReservation($company, $documentType, $issueRequestId);
 
             if ($reservation->status === DocumentNumberReservation::STATUS_VOIDED) {
@@ -205,6 +216,18 @@ class DocumentSequenceService
                 $reservation->status = DocumentNumberReservation::STATUS_CONFIRMED;
                 $reservation->confirmed_hash = $snapshotHash;
                 $reservation->confirmed_format_version = $snapshotFormatVersion;
+            }
+
+            $issuedNumber = trim((string) $issuedNumber);
+            if ($issuedNumber !== '' && $issuedNumber !== $reservation->number
+                && CompanyDocumentSequence::query()
+                    ->whereKey($reservation->company_document_sequence_id)
+                    ->whereNotNull('client_series_ref')
+                    ->exists()) {
+                $reservation->number = $issuedNumber;
+            }
+
+            if ($reservation->isDirty()) {
                 $reservation->save();
             }
 
@@ -1020,70 +1043,6 @@ class DocumentSequenceService
         if ($series->client_series_purpose !== $purpose) {
             throw $this->clientSeriesPurposeConflict();
         }
-    }
-
-    /**
-     * The client formats the document number itself, from the counter and
-     * the format its series has at that moment. When the format was edited
-     * between an interrupted issue and its retry, the document is issued
-     * under another rendering than the one stored at the first attempt, and
-     * the lookup by number (accountant package items without a document id)
-     * would miss it. Until the reservation is confirmed, its stored number
-     * follows the format of the latest attempt in the same series.
-     *
-     * "Reserved" does not prove that no document exists (confirmation is
-     * best-effort). A second device that holds the same document as a draft
-     * and the series in another format moves the number too: when it issues,
-     * its number is the later write and the one the document ends up with;
-     * when it gives up after the reservation, the stored number is its
-     * rendering and not the document's. Two first attempts that race (the
-     * unique-constraint path) keep the winner's rendering - neither is the
-     * later one.
-     */
-    protected function followClientSeriesFormatOnRetry(
-        DocumentNumberReservation $reservation,
-        ?string $clientSeriesRef,
-        ?string $clientSeriesFormat,
-        CarbonInterface $date,
-    ): void {
-        if ($clientSeriesRef === null || $clientSeriesRef === ''
-            || $reservation->status !== DocumentNumberReservation::STATUS_RESERVED) {
-            return;
-        }
-
-        $format = $this->storableClientSeriesFormat($clientSeriesFormat);
-        $series = CompanyDocumentSequence::query()->find($reservation->company_document_sequence_id);
-        if ($format === null || ! $series || $series->client_series_ref !== $clientSeriesRef) {
-            return;
-        }
-
-        $number = $this->formatter->format(
-            $format,
-            (int) $reservation->counter,
-            $this->dateInPeriod($reservation->period_key, $date),
-        );
-        if ($number !== $reservation->number) {
-            $reservation->number = $number;
-            $reservation->save();
-        }
-    }
-
-    /**
-     * $date when it lies in the period, otherwise the last day of the period
-     * - the date the client formats a retried number with (a retry in the
-     * new year of a reservation of the old one keeps the old year).
-     */
-    protected function dateInPeriod(?string $periodKey, CarbonInterface $date): CarbonInterface
-    {
-        return match ($this->periodKind($periodKey)) {
-            'all' => $date,
-            'month' => $date->format('Y-m') === $periodKey
-                ? $date
-                : Carbon::createFromFormat('!Y-m', (string) $periodKey)->endOfMonth()->setTime(12, 0),
-            default => $date->format('Y') === $periodKey
-                ? $date
-                : Carbon::create((int) $periodKey, 12, 31, 12),
-        };
     }
 
     protected function clientSeriesPurposeConflict(): ValidationException

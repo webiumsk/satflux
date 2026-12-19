@@ -38,7 +38,7 @@ You can rename a series, change its format or enter the last used number, the sa
 
 **Why `XBT` and not `BTC`?** In a number format the letter `C` stands for a counter digit, so `BTC` cannot be used as fixed text. `XBT` is a currency code commonly used for Bitcoin.
 
-You can also create the series by hand: add a series for invoices or credit notes and tick **Series for invoices paid in Bitcoin**.
+You can also create the series by hand: add a series for invoices or credit notes and tick **Series for invoices paid in Bitcoin**. The box can be ticked only while the series is being created.
 
 ## Issue a Bitcoin invoice
 
@@ -83,7 +83,8 @@ A **credit note** created from a Bitcoin invoice is numbered in the Bitcoin cred
 ## Good to know
 
 - Only the latest number of **each series** can be deleted - a Bitcoin invoice does not block deleting your latest ordinary invoice, and the other way round.
-- A series that already has documents cannot be deleted or switched between a Bitcoin and an ordinary series. A series that used to be the default one and whose numbers stand on older documents cannot be turned into a Bitcoin series either - create a new series for Bitcoin invoices instead.
+- Whether a series is a Bitcoin series is set when the series is created and cannot be changed afterwards; a Bitcoin series also keeps its document type. If you created a series by mistake, delete it and create a new one.
+- A Bitcoin series that documents already use (drafts included) cannot be deleted.
 - Bitcoin series exist for **invoices and credit notes**. Proformas, recurring invoices and automatically issued invoices (for example from WooCommerce) use the default series.
 
 ## Related

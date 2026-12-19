@@ -195,20 +195,35 @@ describe("Bitcoin series rules", () => {
         expect(result.ok).toBe(true);
     });
 
-    it("locks the purpose once a document is numbered in the series", () => {
+    it("keeps what a series is from the moment it is created", () => {
         const evolu = fakeEvolu();
         const series = bitcoinSeries();
-        const documents = [makeDocument(`XBT${year}0001`, { numberSeriesId: series.id })];
+        const plain = makeSeries();
+        const spare = makeSeries({ id: "series-spare", name: "Spare", format: "FVYYYYNNNN", isDefault: 0 });
+        const context = { hasLinkedStore: true };
 
+        // A Bitcoin series never becomes ordinary - not even an unused one:
+        // no device can show that its documents have all reached it.
         expect(updateNumberSeries(
-            evolu as never,
-            series.id as NumberSeriesId,
-            companyId,
-            [makeSeries(), series],
-            form({ purpose: null }),
-            series,
-            { hasLinkedStore: true, documents },
+            evolu as never, series.id as NumberSeriesId, companyId, [plain, series],
+            form({ purpose: null }), series, context,
         )).toEqual({ ok: false, error: "purpose_locked" });
+        // An ordinary series never becomes the Bitcoin series - the default
+        // one, and one that was the default once and handed out numbers.
+        expect(updateNumberSeries(
+            evolu as never, plain.id as NumberSeriesId, companyId, [plain],
+            form({ name: "Invoices", format: "XBTYYYYNNNN" }), plain, context,
+        )).toEqual({ ok: false, error: "purpose_locked" });
+        expect(updateNumberSeries(
+            evolu as never, spare.id as NumberSeriesId, companyId, [plain, spare],
+            form({ name: "Spare" }), spare, context,
+        )).toEqual({ ok: false, error: "purpose_locked" });
+        // A Bitcoin series keeps its document type.
+        expect(updateNumberSeries(
+            evolu as never, series.id as NumberSeriesId, companyId, [plain, series],
+            form({ document_type: "credit_note" }), series, context,
+        )).toEqual({ ok: false, error: "purpose_locked" });
+        expect(evolu.update).not.toHaveBeenCalled();
 
         // Renaming and a new start value stay possible - also after the
         // store was unlinked.
@@ -216,10 +231,10 @@ describe("Bitcoin series rules", () => {
             evolu as never,
             series.id as NumberSeriesId,
             companyId,
-            [makeSeries(), series],
+            [plain, series],
             form({ name: "BTC", last_number: 5 }),
             series,
-            { hasLinkedStore: false, documents },
+            { hasLinkedStore: false },
         );
         expect(renamed.ok).toBe(true);
         expect(evolu.update).toHaveBeenCalledWith("numberSeries", expect.objectContaining({
@@ -228,82 +243,11 @@ describe("Bitcoin series rules", () => {
             lastNumber: "5",
             purpose: "bitcoin",
         }));
-    });
 
-    it("does not turn the default series into a Bitcoin series under its ordinary documents", () => {
-        const evolu = fakeEvolu();
-        const defaults = makeSeries();
-        // Numbered in the default series without naming it.
-        const documents = [makeDocument(`INV${year}0001`)];
-        const toBitcoin = form({ name: "Invoices", format: "INVYYYYNNNN" });
-
+        // An ordinary series is still edited freely, its type included.
         expect(updateNumberSeries(
-            evolu as never, defaults.id as NumberSeriesId, companyId, [defaults], toBitcoin, defaults,
-            { hasLinkedStore: true, documents },
-        )).toEqual({ ok: false, error: "purpose_locked" });
-
-        // A draft holds no number - it does not tie the series down.
-        expect(updateNumberSeries(
-            evolu as never, defaults.id as NumberSeriesId, companyId, [defaults], toBitcoin, defaults,
-            { hasLinkedStore: true, documents: [makeDocument(null)] },
-        ).ok).toBe(true);
-    });
-
-    it("does not turn a former default series into a Bitcoin series over the numbers it handed out", () => {
-        const evolu = fakeEvolu();
-        // "Old invoices" was the default once; its numbers stand on documents that name no series.
-        const former = makeSeries({ id: "series-former", name: "Old invoices", format: "FVYYYYNNNN", isDefault: 0 });
-        const defaults = makeSeries();
-        const toBitcoin = form({ name: "Old invoices", format: "FVYYYYNNNN" });
-
-        expect(updateNumberSeries(
-            evolu as never, former.id as NumberSeriesId, companyId, [defaults, former], toBitcoin, former,
-            { hasLinkedStore: true, documents: [makeDocument(`FV${year}0007`), makeDocument(`INV${year}0008`)] },
-        )).toEqual({ ok: false, error: "purpose_locked" });
-        // A new format in the same step does not take the history away.
-        expect(updateNumberSeries(
-            evolu as never, former.id as NumberSeriesId, companyId, [defaults, former], form({ name: "Old invoices" }), former,
-            { hasLinkedStore: true, documents: [makeDocument(`FV${year}0007`)] },
-        )).toEqual({ ok: false, error: "purpose_locked" });
-        // Moved to another document type in the same step: that type's numbers count too.
-        expect(updateNumberSeries(
-            evolu as never, former.id as NumberSeriesId, companyId, [defaults, former],
-            form({ name: "Old invoices", format: "FVYYYYNNNN", document_type: "credit_note" }), former,
-            { hasLinkedStore: true, documents: [makeDocument(`FV${year}0007`, { documentType: "credit_note" })] },
-        )).toEqual({ ok: false, error: "purpose_locked" });
-        expect(evolu.update).not.toHaveBeenCalled();
-
-        // A series nothing was ever numbered in may become the Bitcoin series.
-        expect(updateNumberSeries(
-            evolu as never, former.id as NumberSeriesId, companyId, [defaults, former], toBitcoin, former,
-            { hasLinkedStore: true, documents: [makeDocument(`INV${year}0008`), makeDocument(null)] },
-        ).ok).toBe(true);
-    });
-
-    it("does not switch the purpose when it cannot see the documents", () => {
-        const evolu = fakeEvolu();
-        const series = bitcoinSeries();
-        const plain = makeSeries();
-
-        // No documents in the context: unused cannot be shown, so no switch.
-        expect(updateNumberSeries(
-            evolu as never, series.id as NumberSeriesId, companyId, [plain, series],
-            form({ purpose: null }), series, { hasLinkedStore: true },
-        )).toEqual({ ok: false, error: "purpose_locked" });
-        expect(updateNumberSeries(
-            evolu as never, plain.id as NumberSeriesId, companyId, [plain],
-            form({ name: "Invoices", format: "XBTYYYYNNNN", is_default: false }), plain, { hasLinkedStore: true },
-        )).toEqual({ ok: false, error: "purpose_locked" });
-        expect(updateNumberSeries(
-            evolu as never, series.id as NumberSeriesId, companyId, [plain, series],
-            form({ document_type: "credit_note" }), series, { hasLinkedStore: true },
-        )).toEqual({ ok: false, error: "purpose_locked" });
-        expect(evolu.update).not.toHaveBeenCalled();
-
-        // With the documents, an unused series may be switched.
-        expect(updateNumberSeries(
-            evolu as never, series.id as NumberSeriesId, companyId, [plain, series],
-            form({ purpose: null }), series, { hasLinkedStore: true, documents: [] },
+            evolu as never, spare.id as NumberSeriesId, companyId, [plain, spare],
+            form({ name: "Spare", format: "FVYYYYNNNN", document_type: "proforma", purpose: null }), spare, context,
         ).ok).toBe(true);
     });
 

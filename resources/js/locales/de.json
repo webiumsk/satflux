@@ -2221,7 +2221,7 @@
     "series_error_bitcoin_series_default": "Ein Bitcoin-Nummernkreis kann nicht der Standard sein.",
     "series_error_bitcoin_series_exists": "Diese Belegart hat bereits einen Bitcoin-Nummernkreis.",
     "series_error_bitcoin_series_requires_store": "Verknüpfen Sie zuerst einen Store mit dieser Firma - der Bitcoin-Nummernkreis braucht ihn für den Zahlungs-QR-Code.",
-    "series_error_purpose_locked": "In diesem Nummernkreis wurden bereits Belege ausgestellt, daher kann er nicht mehr zwischen Bitcoin und normal umgestellt werden.",
+    "series_error_purpose_locked": "Ob ein Nummernkreis ein Bitcoin-Nummernkreis ist, wird beim Anlegen festgelegt und kann danach nicht mehr geändert werden. Legen Sie einen neuen Nummernkreis an.",
     "series_error_series_in_use": "Dieser Nummernkreis wird von vorhandenen Belegen verwendet und kann nicht gelöscht werden.",
     "series_error_only_series_for_type": "Dies ist der einzige Nummernkreis für diese Belegart und kann nicht gelöscht werden.",
     "contact_prefers_bitcoin": "Zahlt in Bitcoin",

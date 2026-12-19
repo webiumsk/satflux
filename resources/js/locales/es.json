@@ -5283,7 +5283,7 @@
     "series_error_bitcoin_series_default": "La serie Bitcoin no puede ser la predeterminada.",
     "series_error_bitcoin_series_exists": "Este tipo de documento ya tiene una serie Bitcoin.",
     "series_error_bitcoin_series_requires_store": "Vincule primero una tienda a esta empresa - la serie Bitcoin la necesita para el código QR de pago.",
-    "series_error_purpose_locked": "Ya se emitieron documentos en esta serie, por lo que ya no puede cambiarse entre serie Bitcoin y serie normal.",
+    "series_error_purpose_locked": "Si una serie es una serie Bitcoin se decide al crearla y no puede cambiarse después. Cree una serie nueva.",
     "series_error_series_in_use": "Esta serie la usan documentos existentes y no se puede eliminar.",
     "series_error_only_series_for_type": "Es la única serie para este tipo de documento y no se puede eliminar.",
     "contact_prefers_bitcoin": "Paga en Bitcoin",

@@ -121,7 +121,12 @@
 
         <div>
           <label class="invoicing-sf-label">{{ t('invoicing.series_field_type') }} *</label>
-          <select v-model="form.document_type" class="invoicing-sf-input" required>
+          <select
+            v-model="form.document_type"
+            class="invoicing-sf-input"
+            required
+            :disabled="Boolean(editingId) && form.purpose === 'bitcoin'"
+          >
             <option v-for="opt in documentTypeOptions" :key="opt.value" :value="opt.value">
               {{ t(opt.labelKey) }}
             </option>
@@ -176,6 +181,9 @@
             {{ t('invoicing.series_field_bitcoin') }}
           </label>
           <p class="text-xs text-gray-500">{{ t('invoicing.series_field_bitcoin_hint') }}</p>
+          <p v-if="bitcoinFieldLocked" class="text-xs text-gray-600" data-testid="series-bitcoin-locked">
+            {{ t('invoicing.series_error_purpose_locked') }}
+          </p>
           <p v-if="form.purpose === 'bitcoin'" class="text-xs text-gray-600">
             {{ t('invoicing.series_bitcoin_responsibility') }}
           </p>
@@ -276,8 +284,13 @@ const showBitcoinField = computed(() =>
   && (form.purpose === 'bitcoin' || BITCOIN_SERIES_DOCUMENT_TYPES.includes(form.document_type as DocumentType)),
 );
 
+/** Set when the series is created; an existing series keeps what it is. */
+const bitcoinFieldLocked = computed(() => localFirst && Boolean(editingId.value));
+
 /** Switching it ON needs a store; an existing Bitcoin series can always be read. */
-const bitcoinFieldDisabled = computed(() => form.purpose !== 'bitcoin' && !hasLinkedStore.value);
+const bitcoinFieldDisabled = computed(
+  () => bitcoinFieldLocked.value || (form.purpose !== 'bitcoin' && !hasLinkedStore.value),
+);
 
 function onBitcoinPurposeToggle(event: Event) {
   const checked = (event.target as HTMLInputElement).checked;
@@ -286,10 +299,7 @@ function onBitcoinPurposeToggle(event: Event) {
 }
 
 function guardContext(): NumberSeriesGuardContext {
-  return {
-    hasLinkedStore: hasLinkedStore.value,
-    documents: toAppRows<EvoluDocumentRow>(documentRows.value),
-  };
+  return { hasLinkedStore: hasLinkedStore.value };
 }
 
 const SERIES_ERROR_CODES = new Set([

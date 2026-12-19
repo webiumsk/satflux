@@ -87,11 +87,6 @@ export type NumberSeriesGuardError =
 export type NumberSeriesGuardContext = {
     /** The company has a linked BTCPay store (required for a Bitcoin series). */
     hasLinkedStore?: boolean;
-    /**
-     * Local documents - a series with numbered documents keeps its purpose.
-     * Required to switch a series between Bitcoin and ordinary at all.
-     */
-    documents?: readonly EvoluDocumentRow[];
 };
 
 /**
@@ -128,42 +123,6 @@ export function isSeriesReferencedByDocuments(
     return documents.some((doc) => doc.numberSeriesId === seriesId);
 }
 
-/**
- * Numbered documents that name no series are numbered in the default series
- * of their type - they belong to it as much as the explicit ones.
- */
-function hasImplicitDefaultDocuments(
-    series: EvoluNumberSeriesRow,
-    documents: readonly EvoluDocumentRow[],
-): boolean {
-    return series.isDefault !== 0 && documents.some(
-        (doc) =>
-            !doc.numberSeriesId
-            && doc.companyId === series.companyId
-            && doc.documentType === series.documentType
-            && doc.status !== "draft"
-            && Boolean(doc.number),
-    );
-}
-
-/** A numbered document of the series' company and one of the types reads in one of the formats. */
-function hasNumbersInFormat(
-    series: EvoluNumberSeriesRow,
-    documentTypes: readonly string[],
-    formats: readonly (string | null | undefined)[],
-    documents: readonly EvoluDocumentRow[],
-): boolean {
-    const patterns = formats.map((value) => String(value ?? "").trim().toUpperCase()).filter(Boolean);
-    return documents.some(
-        (doc) =>
-            doc.companyId === series.companyId
-            && documentTypes.includes(String(doc.documentType))
-            && doc.status !== "draft"
-            && Boolean(doc.number)
-            && patterns.some((pattern) => parseDocumentNumber(pattern, String(doc.number)) !== null),
-    );
-}
-
 function purposeGuardError(
     allSeries: readonly EvoluNumberSeriesRow[],
     companyId: CompanyId,
@@ -181,32 +140,16 @@ function purposeGuardError(
     );
 
     if (existing) {
-        // Issued documents derive "paid in Bitcoin, not sent to e-faktura"
-        // from their series - it must not change under them.
+        // Whether a series is a Bitcoin series is decided when it is created
+        // and never changes afterwards, and a Bitcoin series keeps its
+        // document type. Issued documents derive "paid in Bitcoin, not sent
+        // to e-faktura" from the row every device shares, and no device can
+        // show that a series is unused: the documents numbered in it (or, for
+        // a former default series, in its format) may not have reached it
+        // yet. A series created by mistake is deleted and created again.
         const purposeChanges = wantsBitcoin !== isBitcoinSeries(existing);
         const typeChanges = documentType !== existing.documentType;
-        if (context.documents) {
-            if ((purposeChanges || typeChanges) && isSeriesReferencedByDocuments(existing.id, context.documents)) {
-                return "purpose_locked";
-            }
-            // The default series turned into a Bitcoin series (and so no
-            // longer the default) would leave its ordinary documents behind.
-            if (purposeChanges && hasImplicitDefaultDocuments(existing, context.documents)) {
-                return "purpose_locked";
-            }
-            // A series that was the default once has numbers in its format on
-            // documents that name no series. As a Bitcoin series it gets a
-            // counter of its own on the server, which starts from what the
-            // issuing device knows - a device that has not received those
-            // documents yet would be handed one of their numbers again. Asked
-            // for the type the series had and the one it is moved to.
-            if (wantsBitcoin && purposeChanges
-                && hasNumbersInFormat(existing, [existing.documentType, documentType], [existing.format, format], context.documents)) {
-                return "purpose_locked";
-            }
-        } else if (purposeChanges || (typeChanges && isBitcoinSeries(existing))) {
-            // Without the documents it cannot be shown that the series is
-            // unused - the Bitcoin status of a series then stays as it is.
+        if (purposeChanges || (typeChanges && isBitcoinSeries(existing))) {
             return "purpose_locked";
         }
     }

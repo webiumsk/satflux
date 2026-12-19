@@ -2221,7 +2221,7 @@
     "series_error_bitcoin_series_default": "A Bitcoin series cannot be the default series.",
     "series_error_bitcoin_series_exists": "This document type already has a Bitcoin series.",
     "series_error_bitcoin_series_requires_store": "Link a store to this company first - a Bitcoin series needs it for the payment QR code.",
-    "series_error_purpose_locked": "Documents were already issued in this series, so it can no longer be switched between a Bitcoin and an ordinary series.",
+    "series_error_purpose_locked": "Whether a series is a Bitcoin series is set when it is created and cannot be changed afterwards. Create a new series instead.",
     "series_error_series_in_use": "This series is used by existing documents and cannot be deleted.",
     "series_error_only_series_for_type": "This is the only series for this document type and cannot be deleted.",
     "contact_prefers_bitcoin": "Pays in Bitcoin",

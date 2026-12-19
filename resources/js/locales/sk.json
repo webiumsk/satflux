@@ -2221,7 +2221,7 @@
     "series_error_bitcoin_series_default": "Bitcoin rad nemôže byť predvolený.",
     "series_error_bitcoin_series_exists": "Tento typ dokladu už Bitcoin rad má.",
     "series_error_bitcoin_series_requires_store": "Najprv k firme pripojte obchod - Bitcoin rad ho potrebuje pre platobný QR kód.",
-    "series_error_purpose_locked": "V tomto rade už boli vystavené doklady, preto ho už nemožno prepnúť medzi Bitcoin a bežným radom.",
+    "series_error_purpose_locked": "Či je rad Bitcoin radom, sa určuje pri jeho vytvorení a neskôr sa to už nedá zmeniť. Vytvorte nový rad.",
     "series_error_series_in_use": "Tento rad používajú existujúce doklady, preto ho nemožno zmazať.",
     "series_error_only_series_for_type": "Toto je jediný rad pre tento typ dokladu, preto ho nemožno zmazať.",
     "contact_prefers_bitcoin": "Platí Bitcoinom",

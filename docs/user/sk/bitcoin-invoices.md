@@ -38,7 +38,7 @@ Rad môžete premenovať, zmeniť mu formát alebo zadať posledné použité č
 
 **Prečo `XBT` a nie `BTC`?** Vo formáte čísla znamená písmeno `C` číslicu poradového čísla, preto sa `BTC` nedá použiť ako pevný text. `XBT` je bežne používaný kód meny Bitcoin.
 
-Rad môžete vytvoriť aj ručne: pridajte rad pre faktúry alebo dobropisy a zaškrtnite **Rad pre faktúry platené Bitcoinom**.
+Rad môžete vytvoriť aj ručne: pridajte rad pre faktúry alebo dobropisy a zaškrtnite **Rad pre faktúry platené Bitcoinom**. Pole sa dá zaškrtnúť iba pri vytváraní radu.
 
 ## Vystavenie Bitcoin faktúry
 
@@ -83,7 +83,8 @@ DPH report má pre firmu s Bitcoin radom pole **Číselný rad**. Otvára sa s v
 ## Dobré vedieť
 
 - Zmazať možno iba posledné číslo **každého radu** - Bitcoin faktúra neblokuje zmazanie poslednej bežnej faktúry a naopak.
-- Rad, v ktorom už sú doklady, nemožno zmazať ani prepnúť medzi Bitcoin a bežným radom. Na Bitcoin rad nemožno prepnúť ani rad, ktorý bol kedysi predvolený a jeho čísla sú na starších dokladoch - pre Bitcoin faktúry vytvorte nový rad.
+- Či je rad Bitcoin radom, sa určuje pri jeho vytvorení a neskôr sa to už nedá zmeniť; Bitcoin rad si ponecháva aj typ dokladu. Ak ste rad vytvorili omylom, zmažte ho a vytvorte nový.
+- Bitcoin rad, ktorý už používajú doklady (aj koncepty), nemožno zmazať.
 - Bitcoin rady existujú pre **faktúry a dobropisy**. Zálohové faktúry, pravidelné faktúry a automaticky vystavované faktúry (napríklad z WooCommerce) používajú predvolený rad.
 
 ## Súvisiace

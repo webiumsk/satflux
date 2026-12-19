@@ -2221,7 +2221,7 @@
     "series_error_bitcoin_series_default": "Bitcoin řada nemůže být výchozí.",
     "series_error_bitcoin_series_exists": "Tento typ dokladu už Bitcoin řadu má.",
     "series_error_bitcoin_series_requires_store": "Nejprve k firmě připojte obchod - Bitcoin řada ho potřebuje pro platební QR kód.",
-    "series_error_purpose_locked": "V této řadě už byly vystaveny doklady, proto ji již nelze přepnout mezi Bitcoin a běžnou řadou.",
+    "series_error_purpose_locked": "Zda je řada Bitcoin řadou, se určuje při jejím vytvoření a později to již nelze změnit. Vytvořte novou řadu.",
     "series_error_series_in_use": "Tuto řadu používají existující doklady, proto ji nelze smazat.",
     "series_error_only_series_for_type": "Toto je jediná řada pro tento typ dokladu, proto ji nelze smazat.",
     "contact_prefers_bitcoin": "Platí Bitcoinem",
