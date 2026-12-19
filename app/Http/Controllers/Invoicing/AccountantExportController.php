@@ -100,15 +100,71 @@ class AccountantExportController extends Controller
     {
         $user = $request->user();
         abort_unless($user instanceof User, 401);
-        $snapshotCompany = $this->factory->resolveCompany($user, (array) ($request->validated()['company'] ?? []));
+        $companyPayload = (array) ($request->validated()['company'] ?? []);
+        $snapshotCompany = $this->factory->resolveCompany($user, $companyPayload);
 
-        return $this->respondEphemeral($request, $snapshotCompany);
+        return $this->respondEphemeral(
+            $request,
+            $snapshotCompany,
+            null,
+            $this->companyOfPayloadIdentity($user, $companyPayload),
+        );
     }
 
+    /**
+     * The company a package sent without a company is built for, found by the
+     * rule the number allocator client uses to pick the company it reserves
+     * numbers in (matchCompanyByIdentity in duplicateCompanies.ts): the oldest
+     * company of the same legal name and registration number, or failing that
+     * the only company of that name where one of the two sides has no
+     * registration number (a company of that name with another registration
+     * number is a different company and does not count).
+     *
+     * The browser asks the route that names no company first, so without this
+     * an item sent without its document id would never be checked by number.
+     * Null when the identity names no company or more than one: then nothing
+     * is matched by number, as a number says nothing across companies.
+     *
+     * @param  array<string, mixed>  $companyPayload
+     */
+    protected function companyOfPayloadIdentity(User $user, array $companyPayload): ?Company
+    {
+        $normalize = static fn (mixed $value): string => mb_strtolower(trim(is_string($value) ? $value : ''));
+        $name = $normalize($companyPayload['legal_name'] ?? null);
+        if ($name === '') {
+            return null;
+        }
+        $registration = $normalize($companyPayload['registration_number'] ?? null);
+
+        $sameName = Company::accessibleBy($user)
+            ->orderBy('id')
+            ->get()
+            ->filter(static fn (Company $company): bool => $normalize($company->legal_name) === $name)
+            ->values();
+
+        $exact = $sameName->first(
+            static fn (Company $company): bool => $normalize($company->registration_number) === $registration,
+        );
+        if ($exact !== null) {
+            return $exact;
+        }
+
+        $relaxed = $sameName->filter(
+            static fn (Company $company): bool => $registration === '' || $normalize($company->registration_number) === '',
+        );
+
+        return $relaxed->count() === 1 ? $relaxed->first() : null;
+    }
+
+    /**
+     * @param  Company|null  $auditCompany  the company of the route, null on the route that names none
+     * @param  Company|null  $identityCompany  on that route, the company the payload identity names
+     */
     protected function respondEphemeral(
         EphemeralAccountantExportRequest $request,
         Company $snapshotCompany,
         ?Company $auditCompany = null,
+        ?Company $identityCompany = null,
     ): Response {
         $validated = $request->validated();
         $options = $request->options();
@@ -134,8 +190,11 @@ class AccountantExportController extends Controller
         // A reservation is kept per company, document type and document id,
         // and a number is unique only within one company and one type - so
         // both are matched within the type of the item. The number is
-        // matched on the company the package is built for, and not at all on
-        // the route that names no company.
+        // matched on the company the package is built for: the company of
+        // the route, or on the route that names none the company the payload
+        // identity names (see companyOfPayloadIdentity) - and not at all
+        // when that identity names no single company.
+        $numberCompany = $auditCompany ?? $identityCompany;
         $typeOf = static fn (mixed $item): ?string => is_array($item) && is_array($item['document'] ?? null)
             && is_string($item['document']['type'] ?? null)
             ? $item['document']['type']
@@ -149,7 +208,7 @@ class AccountantExportController extends Controller
             }
             if ($idOf($item) !== null) {
                 $idsByType[$type][] = $idOf($item);
-            } elseif ($auditCompany !== null && $numberOf($item) !== null) {
+            } elseif ($numberCompany !== null && $numberOf($item) !== null) {
                 $numbersByType[$type][] = $numberOf($item);
             }
         }
@@ -165,7 +224,7 @@ class AccountantExportController extends Controller
         $bitcoinIds = array_filter($bitcoinIds);
         $bitcoinNumbers = [];
         foreach ($numbersByType as $type => $numbers) {
-            $bitcoinNumbers[$type] = $this->sequenceService->bitcoinClientSeriesNumbers($numbers, $auditCompany, (string) $type);
+            $bitcoinNumbers[$type] = $this->sequenceService->bitcoinClientSeriesNumbers($numbers, $numberCompany, (string) $type);
         }
         $bitcoinNumbers = array_filter($bitcoinNumbers);
         if ($bitcoinIds !== [] || $bitcoinNumbers !== []) {

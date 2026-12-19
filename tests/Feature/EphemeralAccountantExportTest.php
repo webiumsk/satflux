@@ -340,8 +340,10 @@ class EphemeralAccountantExportTest extends TestCase
             'bitcoin',
         );
 
-        // Here it is an ordinary document, sent without its id.
+        // Here it is an ordinary document, sent without its id. The payload
+        // names this company, so the route without a company knows it too.
         $payload = $this->payload();
+        $payload['company']['legal_name'] = $company->legal_name;
         $payload['documents'][0]['document']['number'] = $number;
         unset($payload['documents'][0]['evolu_document_id']);
 
@@ -350,6 +352,138 @@ class EphemeralAccountantExportTest extends TestCase
             '/api/invoicing/ephemeral/accountant-export',
         ] as $route) {
             $response = $this->actingAs($user)->postJson($route, $payload);
+
+            $response->assertOk();
+            $this->assertStringContainsString($number, $this->zipEntries($response->getContent())['csv/issued.csv']);
+        }
+    }
+
+    #[Test]
+    public function the_company_less_route_drops_a_bitcoin_series_document_without_its_id_by_its_number(): void
+    {
+        [$user, $company] = $this->proUserWithCompany();
+        $number = 'XBT'.now()->year.'0001';
+
+        app(DocumentSequenceService::class)->reserveNumberForIssue(
+            $company,
+            'invoice',
+            'evolu-doc-bitcoin-reserved',
+            null,
+            $user->id,
+            null,
+            'bitcoinSeriesId00001',
+            'XBTYYYYNNNN',
+            'yearly',
+            'bitcoin',
+        );
+
+        // The browser asks this route first. A build that does not know the
+        // series rule sends the item, and a data-only export sends no id.
+        // The company is found by the identity in the payload (case and
+        // surrounding spaces do not matter), as the allocator client finds it.
+        $payload = $this->payload();
+        $payload['company']['legal_name'] = '  BRIDGE s.r.o. ';
+        $ordinary = $payload['documents'][0];
+        $bitcoin = $ordinary;
+        $bitcoin['document']['number'] = $number;
+        unset($ordinary['evolu_document_id'], $bitcoin['evolu_document_id']);
+        $payload['documents'] = [$ordinary, $bitcoin];
+
+        $response = $this->actingAs($user)->postJson('/api/invoicing/ephemeral/accountant-export', $payload);
+
+        $response->assertOk();
+        $entries = $this->zipEntries($response->getContent());
+        $this->assertStringContainsString('LOCAL-2026-001', $entries['csv/issued.csv']);
+        $this->assertStringNotContainsString($number, $entries['csv/issued.csv']);
+        $this->assertStringContainsString('Vystavene doklady: 1', $entries['manifest.txt']);
+    }
+
+    #[Test]
+    public function the_company_less_route_picks_the_company_the_allocator_client_would_pick(): void
+    {
+        [$user, $company] = $this->proUserWithCompany();
+        $number = 'XBT'.now()->year.'0001';
+
+        // Same name twice: this one without a registration number, the other
+        // with a number that is not the payload's. The client reserves in the
+        // first (the second is a different company), so its numbers answer.
+        $company->update(['registration_number' => null]);
+        Company::create([
+            'user_id' => $user->id,
+            'legal_name' => 'Bridge s.r.o.',
+            'jurisdiction' => CompanyJurisdiction::EuSk,
+            'default_currency' => 'EUR',
+            'registration_number' => '36421928',
+            'country' => 'SK',
+        ]);
+        app(DocumentSequenceService::class)->reserveNumberForIssue(
+            $company,
+            'invoice',
+            'evolu-doc-bitcoin-reserved',
+            null,
+            $user->id,
+            null,
+            'bitcoinSeriesId00001',
+            'XBTYYYYNNNN',
+            'yearly',
+            'bitcoin',
+        );
+
+        $payload = $this->payload();
+        $payload['company']['legal_name'] = 'Bridge s.r.o.';
+        $ordinary = $payload['documents'][0];
+        $bitcoin = $ordinary;
+        $bitcoin['document']['number'] = $number;
+        unset($ordinary['evolu_document_id'], $bitcoin['evolu_document_id']);
+        $payload['documents'] = [$ordinary, $bitcoin];
+
+        $response = $this->actingAs($user)->postJson('/api/invoicing/ephemeral/accountant-export', $payload);
+
+        $response->assertOk();
+        $entries = $this->zipEntries($response->getContent());
+        $this->assertStringContainsString('LOCAL-2026-001', $entries['csv/issued.csv']);
+        $this->assertStringNotContainsString($number, $entries['csv/issued.csv']);
+    }
+
+    #[Test]
+    public function the_company_less_route_matches_no_number_when_the_payload_names_no_single_company(): void
+    {
+        [$user, $company] = $this->proUserWithCompany();
+        $number = 'XBT'.now()->year.'0001';
+
+        app(DocumentSequenceService::class)->reserveNumberForIssue(
+            $company,
+            'invoice',
+            'evolu-doc-bitcoin-reserved',
+            null,
+            $user->id,
+            null,
+            'bitcoinSeriesId00001',
+            'XBTYYYYNNNN',
+            'yearly',
+            'bitcoin',
+        );
+
+        $unknown = $this->payload();
+        $unknown['documents'][0]['document']['number'] = $number;
+        unset($unknown['documents'][0]['evolu_document_id']);
+
+        // Two companies of the name, neither with the registration number of
+        // the payload: the name alone does not say which one is meant.
+        $company->update(['registration_number' => null]);
+        Company::create([
+            'user_id' => $user->id,
+            'legal_name' => 'Bridge s.r.o.',
+            'jurisdiction' => CompanyJurisdiction::EuSk,
+            'default_currency' => 'EUR',
+            'country' => 'SK',
+        ]);
+        $ambiguous = $unknown;
+        $ambiguous['company']['legal_name'] = 'Bridge s.r.o.';
+
+        // $unknown names a company the user does not have ("Local Studio").
+        foreach ([$unknown, $ambiguous] as $payload) {
+            $response = $this->actingAs($user)->postJson('/api/invoicing/ephemeral/accountant-export', $payload);
 
             $response->assertOk();
             $this->assertStringContainsString($number, $this->zipEntries($response->getContent())['csv/issued.csv']);
