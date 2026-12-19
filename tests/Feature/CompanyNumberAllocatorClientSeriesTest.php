@@ -6,6 +6,7 @@ use App\Enums\CompanyJurisdiction;
 use App\Models\BusinessDocument;
 use App\Models\Company;
 use App\Models\CompanyDocumentSequence;
+use App\Models\DocumentNumberReservation;
 use App\Models\Subscription;
 use App\Models\SubscriptionPlan;
 use App\Models\User;
@@ -416,6 +417,41 @@ class CompanyNumberAllocatorClientSeriesTest extends TestCase
         $confirm(['issue_request_id' => 'doc-plain-confirm'])->assertOk()->assertJsonPath('data.number', $stored);
         $default = $this->reserve(['issue_request_id' => 'doc-default-seq'])->assertOk()->json('data.number');
         $confirm(['issue_request_id' => 'doc-default-seq', 'number' => 'FV-1'])->assertOk()->assertJsonPath('data.number', $default);
+    }
+
+    #[Test]
+    public function a_confirmation_that_replaces_the_number_brings_its_own_hash(): void
+    {
+        $year = now()->format('Y');
+        $confirm = fn (array $payload) => $this->actingAs($this->user)->postJson(
+            "/api/invoicing/companies/{$this->company->id}/number-allocator/confirm",
+            ['document_type' => 'invoice', 'issue_request_id' => 'doc-two-saves', ...$payload],
+        )->assertOk();
+        $stored = fn () => DocumentNumberReservation::query()->where('issue_request_id', 'doc-two-saves')->firstOrFail();
+        $first = str_repeat('a', 64);
+        $second = str_repeat('b', 64);
+
+        $number = $this->reserve($this->bitcoin('doc-two-saves'))->assertOk()->json('data.number');
+        $confirm(['number' => $number, 'snapshot_hash' => $first, 'snapshot_format_version' => '1']);
+        $this->assertSame($first, $stored()->confirmed_hash);
+
+        // The same save confirmed again: nothing changes, whatever it carries.
+        $confirm(['number' => $number, 'snapshot_hash' => $second, 'snapshot_format_version' => '2']);
+        $this->assertSame($first, $stored()->confirmed_hash);
+        $this->assertSame('1', $stored()->confirmed_format_version);
+
+        // Another save of the document, under another rendering: number,
+        // hash and format version all come from that confirmation.
+        $confirm(['number' => "BT{$year}00001", 'snapshot_hash' => $second, 'snapshot_format_version' => '2']);
+        $this->assertSame("BT{$year}00001", $stored()->number);
+        $this->assertSame($second, $stored()->confirmed_hash);
+        $this->assertSame('2', $stored()->confirmed_format_version);
+
+        // Without a hash the old one is not left paired with the new number.
+        $confirm(['number' => "B{$year}000001"]);
+        $this->assertSame("B{$year}000001", $stored()->number);
+        $this->assertNull($stored()->confirmed_hash);
+        $this->assertNull($stored()->confirmed_format_version);
     }
 
     #[Test]

@@ -84,7 +84,7 @@ A **credit note** created from a Bitcoin invoice is numbered in the Bitcoin cred
 
 - Only the latest number of **each series** can be deleted - a Bitcoin invoice does not block deleting your latest ordinary invoice, and the other way round.
 - Whether a series is a Bitcoin series is set when the series is created and cannot be changed afterwards; a Bitcoin series also keeps its document type. If you created a series by mistake, delete it and create a new one.
-- A Bitcoin series that documents already use (drafts included) cannot be deleted.
+- A Bitcoin series cannot be deleted while documents on this device use it (drafts included). The check sees only the documents this device already has - if you work on more devices, let them synchronize before you delete a series.
 - Bitcoin series exist for **invoices and credit notes**. Proformas, recurring invoices and automatically issued invoices (for example from WooCommerce) use the default series.
 
 ## Related

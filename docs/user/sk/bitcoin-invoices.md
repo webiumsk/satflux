@@ -84,7 +84,7 @@ DPH report má pre firmu s Bitcoin radom pole **Číselný rad**. Otvára sa s v
 
 - Zmazať možno iba posledné číslo **každého radu** - Bitcoin faktúra neblokuje zmazanie poslednej bežnej faktúry a naopak.
 - Či je rad Bitcoin radom, sa určuje pri jeho vytvorení a neskôr sa to už nedá zmeniť; Bitcoin rad si ponecháva aj typ dokladu. Ak ste rad vytvorili omylom, zmažte ho a vytvorte nový.
-- Bitcoin rad, ktorý už používajú doklady (aj koncepty), nemožno zmazať.
+- Bitcoin rad nemožno zmazať, kým ho používajú doklady v tomto zariadení (aj koncepty). Kontrola vidí len doklady, ktoré toto zariadenie už má - ak pracujete na viacerých zariadeniach, pred zmazaním radu ich nechajte zosynchronizovať.
 - Bitcoin rady existujú pre **faktúry a dobropisy**. Zálohové faktúry, pravidelné faktúry a automaticky vystavované faktúry (napríklad z WooCommerce) používajú predvolený rad.
 
 ## Súvisiace

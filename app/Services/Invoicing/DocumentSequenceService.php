@@ -193,7 +193,10 @@ class DocumentSequenceService
      * document id) then finds the document under the number it carries. Only
      * a confirmation brings it, so an attempt that reserved and then gave up
      * changes nothing; a later confirmation follows a later save of the same
-     * document, which is the write the document keeps.
+     * document, which is the write the document keeps. The hash and its
+     * format version are then taken from that confirmation as well: they
+     * describe the snapshot saved under the number, and the pair must not
+     * come from two different saves.
      */
     public function confirmReservation(
         Company $company,
@@ -225,6 +228,8 @@ class DocumentSequenceService
                     ->whereNotNull('client_series_ref')
                     ->exists()) {
                 $reservation->number = $issuedNumber;
+                $reservation->confirmed_hash = $snapshotHash;
+                $reservation->confirmed_format_version = $snapshotFormatVersion;
             }
 
             if ($reservation->isDirty()) {
