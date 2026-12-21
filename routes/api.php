@@ -974,6 +974,30 @@ Route::middleware(['auth:sanctum', RequireVerifiedEmail::class, 'throttle:api-us
             ->middleware(AuditLog::class.':sepa.fio_token_set');
         Route::delete('/fio-token', [SepaController::class, 'clearFioToken'])
             ->middleware(AuditLog::class.':sepa.fio_token_cleared');
+        Route::post('/revolut/credentials', [SepaController::class, 'setRevolutCredentials'])
+            ->middleware(AuditLog::class.':sepa.revolut_credentials_set');
+        Route::delete('/revolut/credentials', [SepaController::class, 'clearRevolutCredentials'])
+            ->middleware([AuditLog::class.':sepa.revolut_credentials_cleared', 'throttle:10,1']);
+        Route::post('/revolut/signing-key/generate', [SepaController::class, 'generateRevolutSigningKey'])
+            ->middleware([AuditLog::class.':sepa.revolut_signing_key_generated', 'throttle:10,1']);
+        Route::post('/revolut/webhook/register', [SepaController::class, 'registerRevolutWebhook'])
+            ->middleware([AuditLog::class.':sepa.revolut_webhook_registered', 'throttle:10,1']);
+        Route::post('/revolut/webhook/secret', [SepaController::class, 'setRevolutWebhookSecret'])
+            ->middleware(AuditLog::class.':sepa.revolut_webhook_secret_set');
+        Route::delete('/revolut/webhook', [SepaController::class, 'deleteRevolutWebhook'])
+            ->middleware([AuditLog::class.':sepa.revolut_webhook_deleted', 'throttle:10,1']);
+        Route::post('/wise/credentials', [SepaController::class, 'setWiseCredentials'])
+            ->middleware([AuditLog::class.':sepa.wise_credentials_set', 'throttle:10,1']);
+        Route::delete('/wise/credentials', [SepaController::class, 'clearWiseCredentials'])
+            ->middleware([AuditLog::class.':sepa.wise_credentials_cleared', 'throttle:10,1']);
+        Route::post('/wise/sca-key/generate', [SepaController::class, 'generateWiseScaKey'])
+            ->middleware([AuditLog::class.':sepa.wise_sca_key_generated', 'throttle:10,1']);
+        Route::delete('/wise/sca-key', [SepaController::class, 'clearWiseScaKey'])
+            ->middleware([AuditLog::class.':sepa.wise_sca_key_cleared', 'throttle:10,1']);
+        Route::post('/wise/webhook/register', [SepaController::class, 'registerWiseWebhook'])
+            ->middleware([AuditLog::class.':sepa.wise_webhook_registered', 'throttle:10,1']);
+        Route::delete('/wise/webhook', [SepaController::class, 'deleteWiseWebhook'])
+            ->middleware([AuditLog::class.':sepa.wise_webhook_deleted', 'throttle:10,1']);
         Route::post('/test', [SepaController::class, 'testBackend'])
             ->middleware('throttle:10,1');
         Route::get('/payment-requests', [SepaController::class, 'paymentRequests']);

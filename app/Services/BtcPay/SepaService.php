@@ -92,6 +92,105 @@ class SepaService
     }
 
     /**
+     * @param  array{apiKey?: string, environment?: string, signingPrivateKeyPem?: string}  $data
+     */
+    public function setRevolutCredentials(string $storeId, array $data, ?string $userApiKey = null): array
+    {
+        return $this->client->withUserKey($userApiKey, function () use ($storeId, $data) {
+            return $this->client->post($this->base($storeId).'/revolut/credentials', $data);
+        });
+    }
+
+    public function clearRevolutCredentials(string $storeId, ?string $userApiKey = null): array
+    {
+        return $this->client->withUserKey($userApiKey, function () use ($storeId) {
+            return $this->client->delete($this->base($storeId).'/revolut/credentials');
+        });
+    }
+
+    public function generateRevolutSigningKey(string $storeId, ?string $userApiKey = null): array
+    {
+        return $this->client->withUserKey($userApiKey, function () use ($storeId) {
+            return $this->client->post($this->base($storeId).'/revolut/signing-key/generate', [], retry: false);
+        });
+    }
+
+    /**
+     * @param  array{publicBaseUrl: ?string}  $data
+     */
+    public function registerRevolutWebhook(string $storeId, array $data = ['publicBaseUrl' => null], ?string $userApiKey = null): array
+    {
+        return $this->client->withUserKey($userApiKey, function () use ($storeId, $data) {
+            return $this->client->post($this->base($storeId).'/revolut/webhook/register', $data, retry: false);
+        });
+    }
+
+    /**
+     * @param  array{signingSecret: string}  $data
+     */
+    public function setRevolutWebhookSecret(string $storeId, array $data, ?string $userApiKey = null): array
+    {
+        return $this->client->withUserKey($userApiKey, function () use ($storeId, $data) {
+            return $this->client->post($this->base($storeId).'/revolut/webhook/secret', $data);
+        });
+    }
+
+    public function deleteRevolutWebhook(string $storeId, ?string $userApiKey = null): array
+    {
+        return $this->client->withUserKey($userApiKey, function () use ($storeId) {
+            return $this->client->delete($this->base($storeId).'/revolut/webhook');
+        });
+    }
+
+    /**
+     * @param  array{apiToken?: string, environment?: string, profileId?: int, clearProfileId?: bool, scaPrivateKeyPem?: string}  $data
+     */
+    public function setWiseCredentials(string $storeId, array $data, ?string $userApiKey = null): array
+    {
+        return $this->client->withUserKey($userApiKey, function () use ($storeId, $data) {
+            return $this->client->post($this->base($storeId).'/wise/credentials', $data);
+        });
+    }
+
+    public function clearWiseCredentials(string $storeId, ?string $userApiKey = null): array
+    {
+        return $this->client->withUserKey($userApiKey, function () use ($storeId) {
+            return $this->client->delete($this->base($storeId).'/wise/credentials');
+        });
+    }
+
+    public function generateWiseScaKey(string $storeId, ?string $userApiKey = null): array
+    {
+        return $this->client->withUserKey($userApiKey, function () use ($storeId) {
+            return $this->client->post($this->base($storeId).'/wise/sca-key/generate', [], retry: false);
+        });
+    }
+
+    public function clearWiseScaKey(string $storeId, ?string $userApiKey = null): array
+    {
+        return $this->client->withUserKey($userApiKey, function () use ($storeId) {
+            return $this->client->delete($this->base($storeId).'/wise/sca-key');
+        });
+    }
+
+    /**
+     * @param  array{publicBaseUrl: ?string}  $data
+     */
+    public function registerWiseWebhook(string $storeId, array $data = ['publicBaseUrl' => null], ?string $userApiKey = null): array
+    {
+        return $this->client->withUserKey($userApiKey, function () use ($storeId, $data) {
+            return $this->client->post($this->base($storeId).'/wise/webhook/register', $data, retry: false);
+        });
+    }
+
+    public function deleteWiseWebhook(string $storeId, ?string $userApiKey = null): array
+    {
+        return $this->client->withUserKey($userApiKey, function () use ($storeId) {
+            return $this->client->delete($this->base($storeId).'/wise/webhook');
+        });
+    }
+
+    /**
      * @return array { ok, message }
      */
     public function testBackend(string $storeId, ?string $userApiKey = null): array

@@ -28,7 +28,15 @@ formats and older plugin versions require manual verification. Confirmation time
 depends on bank notification delivery and processing; it is not guaranteed to be
 instant. FIO confirmation uses a bank-limited polling interval.
 
-Supported classic plain-text Tatra banka messages can confirm payments automatically after the bank signature, receiving account, reference, amount and currency are verified. Other layouts, unsigned messages and SLSP e-mails require manual verification. Supported coverage is limited to the documented classic profile; check with the server operator when your bank changes its notification format. Fio and NOP automatic confirmation remain available.
+Supported classic plain-text Tatra banka messages can confirm payments automatically after the bank signature, receiving account, reference, amount and currency are verified. Other layouts, unsigned messages and SLSP e-mails require manual verification. Supported coverage is limited to the documented classic profile; check with the server operator when your bank changes its notification format. Fio, Revolut Business, Wise and NOP automatic confirmation remain available.
+
+## Revolut Business
+
+Stores running SEPA Instant QR plugin 0.9.0 or newer can confirm completed incoming transfers directly through the **Revolut Business API** (requires a Revolut Business plan with API access, Grow or higher). A read-only API key from the Revolut API Console works with 60-second catch-up polling or manual webhook setup; one-click webhook registration also requires webhook write permission. If your key enforces request signing, generate an Ed25519 signing key pair in SEPA settings and paste its public key into that API key in the Revolut API Console - generating the pair alone does not register it with Revolut. Automatic confirmation only settles completed credits whose live Revolut bank details match the original invoice IBAN.
+
+## Wise
+
+Stores running SEPA Instant QR plugin 0.9.0 or newer can also confirm incoming transfers directly through the **Wise API** (personal or business API token from Wise Settings -> API tokens). For EEA/UK profiles, generate an RSA-2048 SCA key pair in SEPA settings and upload the public key under Wise -> Settings -> API tokens -> Manage public keys so balance statements pass Strong Customer Authentication automatically. Optionally register a real-time `balances#credit` webhook (verified with Wise's official RSA-SHA256 public key) alongside 60-second catch-up polling. Automatic confirmation only settles verified credits whose structured `paymentReference` and live Wise IBAN match the original invoice. Wise's API documentation currently limits balance statement access with personal tokens to accounts based in the US, Canada, Australia, New Zealand, Singapore and Malaysia. After setup, run **Test confirmation backend** - it reads a statement from your account - and rely on automatic Wise confirmation only when that test passes.
 
 ## Where is my payment
 

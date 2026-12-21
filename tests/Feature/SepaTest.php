@@ -420,4 +420,256 @@ class SepaTest extends TestCase
         $response->assertForbidden();
         Http::assertNothingSent();
     }
+
+    public function test_revolut_credentials_set_and_clear_proxy(): void
+    {
+        Http::fake([
+            $this->pluginBase().'/revolut/credentials' => Http::sequence()
+                ->push($this->settingsBody([
+                    'revolutEnvironment' => 'SANDBOX',
+                    'revolutApiKeySet' => true,
+                ]))
+                ->push($this->settingsBody([
+                    'confirmationBackend' => 'manual',
+                    'revolutApiKeySet' => false,
+                ])),
+        ]);
+
+        $this->postJson("/api/stores/{$this->store->id}/sepa/revolut/credentials", [
+            'api_key' => '  rev_synthetic_key_12345  ',
+            'environment' => 'SANDBOX',
+        ])->assertOk()
+            ->assertJsonPath('data.revolutApiKeySet', true)
+            ->assertJsonPath('data.revolutEnvironment', 'SANDBOX');
+
+        Http::assertSent(function (Request $request) {
+            return $request->method() === 'POST'
+                && str_ends_with((string) $request->url(), '/plugins/sepa-instant-qr/revolut/credentials')
+                && $request->data()['apiKey'] === 'rev_synthetic_key_12345'
+                && $request->data()['environment'] === 'SANDBOX';
+        });
+
+        $this->deleteJson("/api/stores/{$this->store->id}/sepa/revolut/credentials")
+            ->assertOk()
+            ->assertJsonPath('data.revolutApiKeySet', false);
+    }
+
+    public function test_revolut_signing_key_generate_and_webhook_registration_use_public_url(): void
+    {
+        config(['services.btcpay.public_url' => 'https://satflux.org']);
+
+        Http::fake([
+            $this->pluginBase().'/revolut/signing-key/generate' => Http::response($this->settingsBody([
+                'revolutSigningKeySet' => true,
+                'revolutPublicKeyPem' => "-----BEGIN PUBLIC KEY-----\nTEST\n-----END PUBLIC KEY-----",
+            ])),
+            $this->pluginBase().'/revolut/webhook/register' => Http::response($this->settingsBody([
+                'revolutWebhookRegistered' => true,
+                'revolutWebhookPath' => '/plugins/sepa-instant-qr/webhooks/revolut/tok123',
+                'revolutWebhookUrl' => null,
+            ])),
+            $this->pluginBase().'/revolut/webhook/secret' => Http::response($this->settingsBody([
+                'revolutWebhookRegistered' => true,
+                'revolutWebhookPath' => '/plugins/sepa-instant-qr/webhooks/revolut/tok123',
+            ])),
+            $this->pluginBase().'/revolut/webhook' => Http::response($this->settingsBody([
+                'revolutWebhookRegistered' => false,
+                'revolutWebhookPath' => null,
+            ])),
+        ]);
+
+        $this->postJson("/api/stores/{$this->store->id}/sepa/revolut/signing-key/generate")
+            ->assertOk()
+            ->assertJsonPath('data.revolutSigningKeySet', true);
+
+        $this->postJson("/api/stores/{$this->store->id}/sepa/revolut/webhook/register")
+            ->assertOk()
+            ->assertJsonPath('data.revolutWebhookRegistered', true)
+            ->assertJsonPath('data.revolutWebhookUrl', 'https://satflux.org/plugins/sepa-instant-qr/webhooks/revolut/tok123');
+
+        Http::assertSent(function (Request $request) {
+            return $request->method() === 'POST'
+                && str_ends_with((string) $request->url(), '/plugins/sepa-instant-qr/revolut/webhook/register')
+                && ($request->data()['publicBaseUrl'] ?? null) === 'https://satflux.org';
+        });
+
+        $this->postJson("/api/stores/{$this->store->id}/sepa/revolut/webhook/secret", [
+            'signing_secret' => 'whsec_synthetic_123456',
+        ])->assertOk()
+            ->assertJsonPath('data.revolutWebhookUrl', 'https://satflux.org/plugins/sepa-instant-qr/webhooks/revolut/tok123');
+
+        $this->deleteJson("/api/stores/{$this->store->id}/sepa/revolut/webhook")
+            ->assertOk()
+            ->assertJsonPath('data.revolutWebhookRegistered', false);
+    }
+
+    public function test_revolut_backend_is_valid_and_foreign_store_revolut_routes_are_forbidden(): void
+    {
+        Http::fake([
+            $this->pluginBase().'/settings' => Http::response($this->settingsBody([
+                'confirmationBackend' => 'revolut',
+                'revolutEnvironment' => 'PROD',
+            ])),
+        ]);
+
+        $this->putJson("/api/stores/{$this->store->id}/sepa/settings", [
+            'enabled' => true,
+            'country_profile' => 'EU',
+            'iban' => 'LT601010012345678901',
+            'beneficiary' => 'My Company s.r.o.',
+            'confirmation_backend' => 'revolut',
+            'sk_qr_variant' => 'payme',
+            'amount_tolerance' => 0,
+            'revolut_environment' => 'PROD',
+        ])->assertOk()
+            ->assertJsonPath('data.confirmationBackend', 'revolut');
+
+        $other = User::factory()->create();
+        $foreignStore = Store::factory()->create(['user_id' => $other->id]);
+
+        $this->postJson("/api/stores/{$foreignStore->id}/sepa/revolut/credentials", [
+            'api_key' => 'rev_synthetic_key_12345',
+        ])->assertForbidden();
+        $this->deleteJson("/api/stores/{$foreignStore->id}/sepa/revolut/credentials")->assertForbidden();
+        $this->postJson("/api/stores/{$foreignStore->id}/sepa/revolut/signing-key/generate")->assertForbidden();
+        $this->postJson("/api/stores/{$foreignStore->id}/sepa/revolut/webhook/register")->assertForbidden();
+        $this->postJson("/api/stores/{$foreignStore->id}/sepa/revolut/webhook/secret", [
+            'signing_secret' => 'whsec_synthetic_123456',
+        ])->assertForbidden();
+        $this->deleteJson("/api/stores/{$foreignStore->id}/sepa/revolut/webhook")->assertForbidden();
+    }
+
+    public function test_revolut_endpoints_validate_inputs_and_send_object_when_public_url_empty(): void
+    {
+        config(['services.btcpay.public_url' => '']);
+        Http::fake([
+            $this->pluginBase().'/revolut/webhook/register' => Http::response($this->settingsBody([
+                'revolutWebhookRegistered' => true,
+            ])),
+        ]);
+
+        // Empty payload rejected locally with 422
+        $this->postJson("/api/stores/{$this->store->id}/sepa/revolut/credentials", [])->assertStatus(422);
+        // Short api_key rejected locally with 422
+        $this->postJson("/api/stores/{$this->store->id}/sepa/revolut/credentials", [
+            'api_key' => 'short',
+        ])->assertStatus(422)->assertJsonValidationErrors(['api_key']);
+        // Short webhook secret rejected locally with 422
+        $this->postJson("/api/stores/{$this->store->id}/sepa/revolut/webhook/secret", [
+            'signing_secret' => 'short',
+        ])->assertStatus(422)->assertJsonValidationErrors(['signing_secret']);
+
+        // Webhook registration sends JSON object { "publicBaseUrl": null } when public_url is empty
+        $this->postJson("/api/stores/{$this->store->id}/sepa/revolut/webhook/register")->assertOk();
+        Http::assertSent(function (Request $request) {
+            return $request->method() === 'POST'
+                && str_ends_with((string) $request->url(), '/plugins/sepa-instant-qr/revolut/webhook/register')
+                && array_key_exists('publicBaseUrl', $request->data())
+                && $request->data()['publicBaseUrl'] === null;
+        });
+    }
+
+    public function test_wise_credentials_sca_key_webhook_and_tenant_isolation(): void
+    {
+        config(['services.btcpay.public_url' => 'https://satflux.org']);
+        Http::fake([
+            $this->pluginBase().'/wise/credentials' => Http::response($this->settingsBody([
+                'wiseApiTokenSet' => true,
+                'wiseEnvironment' => 'SANDBOX',
+                'wiseProfileId' => 222,
+            ])),
+            $this->pluginBase().'/wise/sca-key/generate' => Http::response($this->settingsBody([
+                'wiseScaKeySet' => true,
+                'wiseScaPublicKeyPem' => "-----BEGIN PUBLIC KEY-----\nWISE\n-----END PUBLIC KEY-----",
+            ])),
+            $this->pluginBase().'/wise/sca-key' => Http::response($this->settingsBody([
+                'wiseScaKeySet' => false,
+                'wiseScaPublicKeyPem' => null,
+            ])),
+            $this->pluginBase().'/wise/webhook/register' => Http::response($this->settingsBody([
+                'wiseWebhookRegistered' => true,
+                'wiseWebhookPath' => '/plugins/sepa-instant-qr/webhooks/wise/wtok123',
+            ])),
+            $this->pluginBase().'/wise/webhook' => Http::response($this->settingsBody([
+                'wiseWebhookRegistered' => false,
+                'wiseWebhookPath' => null,
+            ])),
+            $this->pluginBase().'/settings' => Http::response($this->settingsBody([
+                'confirmationBackend' => 'wise',
+                'wiseEnvironment' => 'SANDBOX',
+            ])),
+        ]);
+
+        // Empty payload rejected with 422
+        $this->postJson("/api/stores/{$this->store->id}/sepa/wise/credentials", [])->assertStatus(422);
+        // Short api_token rejected with 422
+        $this->postJson("/api/stores/{$this->store->id}/sepa/wise/credentials", [
+            'api_token' => 'short',
+        ])->assertStatus(422)->assertJsonValidationErrors(['api_token']);
+
+        // Valid Wise credentials + settings update
+        $this->postJson("/api/stores/{$this->store->id}/sepa/wise/credentials", [
+            'api_token' => 'wise_synthetic_token_123456',
+            'environment' => 'SANDBOX',
+            'profile_id' => 222,
+        ])->assertOk()
+            ->assertJsonPath('data.wiseApiTokenSet', true)
+            ->assertJsonPath('data.wiseProfileId', 222);
+
+        // Clearing profile_id forwards clearProfileId: true
+        $this->postJson("/api/stores/{$this->store->id}/sepa/wise/credentials", [
+            'clear_profile_id' => true,
+        ])->assertOk();
+        Http::assertSent(function (Request $request) {
+            return $request->method() === 'POST'
+                && str_ends_with((string) $request->url(), '/plugins/sepa-instant-qr/wise/credentials')
+                && ($request->data()['clearProfileId'] ?? false) === true;
+        });
+
+        $this->putJson("/api/stores/{$this->store->id}/sepa/settings", [
+            'enabled' => true,
+            'country_profile' => 'EU',
+            'iban' => 'BE68539007547034',
+            'beneficiary' => 'My Company s.r.o.',
+            'confirmation_backend' => 'wise',
+            'sk_qr_variant' => 'payme',
+            'amount_tolerance' => 0,
+            'wise_environment' => 'SANDBOX',
+        ])->assertOk()
+            ->assertJsonPath('data.confirmationBackend', 'wise');
+
+        // SCA key generate + clear
+        $this->postJson("/api/stores/{$this->store->id}/sepa/wise/sca-key/generate")
+            ->assertOk()
+            ->assertJsonPath('data.wiseScaKeySet', true);
+        $this->deleteJson("/api/stores/{$this->store->id}/sepa/wise/sca-key")
+            ->assertOk()
+            ->assertJsonPath('data.wiseScaKeySet', false);
+
+        // Webhook register hydrates wiseWebhookUrl from public_url + wiseWebhookPath
+        $this->postJson("/api/stores/{$this->store->id}/sepa/wise/webhook/register")
+            ->assertOk()
+            ->assertJsonPath('data.wiseWebhookRegistered', true)
+            ->assertJsonPath('data.wiseWebhookUrl', 'https://satflux.org/plugins/sepa-instant-qr/webhooks/wise/wtok123');
+        $this->deleteJson("/api/stores/{$this->store->id}/sepa/wise/webhook")
+            ->assertOk()
+            ->assertJsonPath('data.wiseWebhookRegistered', false);
+        $this->deleteJson("/api/stores/{$this->store->id}/sepa/wise/credentials")
+            ->assertOk();
+    }
+
+    public function test_foreign_store_wise_routes_are_forbidden(): void
+    {
+        $other = User::factory()->create();
+        $foreignStore = Store::factory()->create(['user_id' => $other->id]);
+
+        $this->postJson("/api/stores/{$foreignStore->id}/sepa/wise/credentials", [
+            'api_token' => 'wise_synthetic_token_123456',
+        ])->assertForbidden();
+        $this->deleteJson("/api/stores/{$foreignStore->id}/sepa/wise/credentials")->assertForbidden();
+        $this->postJson("/api/stores/{$foreignStore->id}/sepa/wise/sca-key/generate")->assertForbidden();
+        $this->deleteJson("/api/stores/{$foreignStore->id}/sepa/wise/sca-key")->assertForbidden();
+        $this->postJson("/api/stores/{$foreignStore->id}/sepa/wise/webhook/register")->assertForbidden();
+        $this->deleteJson("/api/stores/{$foreignStore->id}/sepa/wise/webhook")->assertForbidden();
+    }
 }
