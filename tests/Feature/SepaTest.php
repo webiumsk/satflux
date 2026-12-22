@@ -672,4 +672,88 @@ class SepaTest extends TestCase
         $this->postJson("/api/stores/{$foreignStore->id}/sepa/wise/webhook/register")->assertForbidden();
         $this->deleteJson("/api/stores/{$foreignStore->id}/sepa/wise/webhook")->assertForbidden();
     }
+
+    public function test_a_webhook_registration_the_bank_refused_says_why(): void
+    {
+        Http::fake([
+            // Members at the top level, as the plugin's host writes them.
+            $this->pluginBase().'/wise/webhook/register' => Http::response([
+                'title' => 'Bad Gateway',
+                'status' => 502,
+                'detail' => 'Wise webhook registration failed: Wise API returned 403 for webhook subscriptions (unauthorized).',
+                'code' => 'sepa-bank-unauthorized',
+                'bank' => 'wise',
+                'bankStatus' => 403,
+                'bankErrorCode' => 'unauthorized',
+            ], 502),
+            // The same members under "extensions", and values that are not
+            // shaped like a status or a code.
+            $this->pluginBase().'/revolut/webhook/register' => Http::response([
+                'status' => 502,
+                'detail' => 'Revolut webhook registration failed: no answer.',
+                'extensions' => [
+                    'code' => 'sepa-bank-unavailable',
+                    'bank' => 'revolut',
+                    'bankStatus' => '502 https://pay.example.org/plugins/sepa-instant-qr/webhooks/revolut/secret',
+                    'bankErrorCode' => 'Invalid access token: secret-token',
+                ],
+            ], 502),
+        ]);
+
+        $this->postJson("/api/stores/{$this->store->id}/sepa/wise/webhook/register")
+            ->assertStatus(422)
+            ->assertExactJson([
+                'message' => 'The bank did not carry out the request.',
+                'code' => 'sepa-bank-unauthorized',
+                'bank' => 'wise',
+                'bank_status' => 403,
+                'bank_error_code' => 'unauthorized',
+            ]);
+
+        $this->postJson("/api/stores/{$this->store->id}/sepa/revolut/webhook/register")
+            ->assertStatus(422)
+            ->assertExactJson([
+                'message' => 'The bank did not carry out the request.',
+                'code' => 'sepa-bank-unavailable',
+                'bank' => 'revolut',
+            ]);
+    }
+
+    public function test_a_bank_error_code_shaped_like_a_token_is_not_passed_on(): void
+    {
+        Http::fake([
+            $this->pluginBase().'/wise/webhook/register' => Http::response([
+                'status' => 502,
+                'code' => 'sepa-bank-refused',
+                'bank' => 'wise',
+                'bankStatus' => 400,
+                'bankErrorCode' => '3f2b8c1e-9a4d-4c7b-8e21-0d5f6a7b8c9d',
+            ], 502),
+        ]);
+
+        $this->postJson("/api/stores/{$this->store->id}/sepa/wise/webhook/register")
+            ->assertStatus(422)
+            ->assertExactJson([
+                'message' => 'The bank did not carry out the request.',
+                'code' => 'sepa-bank-refused',
+                'bank' => 'wise',
+                'bank_status' => 400,
+            ]);
+    }
+
+    public function test_another_server_error_of_the_plugin_stays_a_server_error_without_its_text(): void
+    {
+        Http::fake([
+            $this->pluginBase().'/wise/webhook/register' => Http::response([
+                'status' => 502,
+                'detail' => 'Something internal went wrong at 10.0.0.5.',
+                'bank' => 'wise',
+                'bankStatus' => 403,
+            ], 502),
+        ]);
+
+        $this->postJson("/api/stores/{$this->store->id}/sepa/wise/webhook/register")
+            ->assertStatus(502)
+            ->assertExactJson(['message' => 'BTCPay Server error (HTTP 502)']);
+    }
 }

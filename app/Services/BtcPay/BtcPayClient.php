@@ -401,9 +401,50 @@ class BtcPayClient
         // internal BTCPay details don't leak to the frontend. The full message is logged above.
         $clientMessage = $statusCode >= 500 ? "BTCPay Server error (HTTP {$statusCode})" : $message;
 
-        $errorCode = is_array($json) && is_string($json['code'] ?? null) ? $json['code'] : null;
+        // A problem document carries its extra members at the top level or,
+        // depending on the serializer of the host, under "extensions".
+        $members = is_array($json) ? $json : [];
+        if (is_array($members['extensions'] ?? null)) {
+            $members += $members['extensions'];
+        }
 
-        throw new BtcPayException($clientMessage, $statusCode, null, $errorCode);
+        $errorCode = is_string($members['code'] ?? null) ? $members['code'] : null;
+
+        throw new BtcPayException($clientMessage, $statusCode, null, $errorCode, self::bankFailureDetails($members));
+    }
+
+    /**
+     * What a plugin says about a request its bank did not carry out (SEPA
+     * Instant QR: `bank`, `bankStatus`, `bankErrorCode`). The text of a 5xx
+     * stays hidden from callers; these members say what happened without it.
+     * Only shaped values are taken - a status number and short codes - so
+     * nothing a bank echoes back (a token, an address) can ride along. The
+     * bank's error code is words only (no digits): a token or an id of any
+     * kind has digits in it and is not taken for a code.
+     *
+     * @param  array<mixed>  $members
+     * @return array<string, int|string>
+     */
+    protected static function bankFailureDetails(array $members): array
+    {
+        $details = [];
+
+        $bank = $members['bank'] ?? null;
+        if (is_string($bank) && preg_match('/^[a-z][a-z0-9-]{0,31}$/', $bank) === 1) {
+            $details['bank'] = $bank;
+        }
+
+        $status = $members['bankStatus'] ?? null;
+        if (is_int($status) && $status >= 100 && $status <= 599) {
+            $details['bank_status'] = $status;
+        }
+
+        $code = $members['bankErrorCode'] ?? null;
+        if (is_string($code) && preg_match('/^[A-Za-z][A-Za-z_.-]{0,39}$/', $code) === 1) {
+            $details['bank_error_code'] = $code;
+        }
+
+        return $details;
     }
 
     /**
