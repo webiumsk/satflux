@@ -27,6 +27,15 @@ describe('releaseIssuedNumber', () => {
         expect(bridge.ensure).not.toHaveBeenCalled();
     });
 
+    it('names the explicit series of the document, so the server does not look its number up in the default one', async () => {
+        const result = await releaseIssuedNumber('company-2', 'invoice', 'XBT20260001', 'doc-bitcoin-1', 'series-bitcoin');
+
+        expect(result).toEqual({ ok: true });
+        expect(api.release).toHaveBeenCalledWith('identity-bridge', {
+            document_type: 'invoice', number: 'XBT20260001', issue_request_id: 'doc-bitcoin-1', series_ref: 'series-bitcoin',
+        });
+    });
+
     it('falls back to identity resolution for a private company', async () => {
         const result = await releaseIssuedNumber('company-2', 'invoice', '20260002');
 

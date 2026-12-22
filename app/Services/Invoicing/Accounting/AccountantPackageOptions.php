@@ -23,6 +23,8 @@ final class AccountantPackageOptions
         public readonly bool $includeExpenseAttachments = true,
         public readonly ?DateTimeImmutable $from = null,
         public readonly ?DateTimeImmutable $to = null,
+        /** Issued documents of the whole export left out by their number series - audit trail only, not printed in the package. */
+        public readonly int $excludedSeriesDocuments = 0,
     ) {
         foreach ($this->formats as $format) {
             if (! in_array($format, [self::FORMAT_POHODA, self::FORMAT_CSV], true)) {
@@ -60,6 +62,21 @@ final class AccountantPackageOptions
             includeExpenseAttachments: (bool) ($input['include_expense_attachments'] ?? true),
             from: $date($input['from'] ?? null),
             to: $date($input['to'] ?? null),
+            excludedSeriesDocuments: max(0, (int) ($input['excluded_series_documents'] ?? 0)),
+        );
+    }
+
+    public function withExcludedSeriesDocuments(int $count): self
+    {
+        return new self(
+            formats: $this->formats,
+            includePdf: $this->includePdf,
+            includeIsdoc: $this->includeIsdoc,
+            includeUbl: $this->includeUbl,
+            includeExpenseAttachments: $this->includeExpenseAttachments,
+            from: $this->from,
+            to: $this->to,
+            excludedSeriesDocuments: max(0, $count),
         );
     }
 

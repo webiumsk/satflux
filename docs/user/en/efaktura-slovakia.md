@@ -3,7 +3,7 @@ title: Slovak e-invoicing - ePostman connection
 category: invoicing
 order: 6
 meta_description: Connect your company's ePostman account to receive e-invoices and import their originals into Satflux expenses.
-updated: 2026-11-15
+updated: 2026-12-14
 ---
 
 # Slovak e-invoicing - ePostman connection
@@ -66,6 +66,8 @@ For this domestic sending flow, both parties must be in Slovakia and use `0245:<
 This first sending version rejects documents with line or invoice discounts, prices that lose precision in the export, or amounts that differ from the issued document. Correcting export support is required before those documents can be sent. Partial payments are included in the XML balance.
 
 For an eligible Slovak full VAT payer, open an issued domestic B2B invoice or credit note and choose **Send e-invoice**. Save the correct company connection first. The issuer and credentials must belong to the same company. Automatic sending through ePostman remains disabled.
+
+Documents of a Bitcoin number series are not offered for sending - while the document is in the **Issued** status, its detail shows a notice instead of **Send e-invoice**. Once it is paid the e-invoice panel is not shown, as with any other document. See [Bitcoin invoices](/documentation/bitcoin-invoices).
 
 A successful submission means **accepted for processing**. Delivery and tax reporting are shown separately when an Enterprise API key is configured. The linked ePostman portal remains available in the matching production/test environment.
 

@@ -34,6 +34,16 @@ describe('efakturaSendability', () => {
     expect(efakturaSendability(company, skContact)).toBe('not_configured');
   });
 
+  it('reports a Bitcoin number series before any buyer reason', () => {
+    const company = skPayerCompany();
+    expect(efakturaSendability(company, skContact, true, { seriesExcluded: true })).toBe('series_excluded');
+    expect(efakturaSendability(company, null, true, { seriesExcluded: true })).toBe('series_excluded');
+    expect(efakturaSendability(company, skContact, true, { seriesExcluded: false })).toBe('ok');
+    // Outside the e-faktura scope there is nothing to exclude from.
+    expect(efakturaSendability(skPayerCompany({ jurisdiction: 'eu_cz' }), skContact, true, { seriesExcluded: true }))
+      .toBeNull();
+  });
+
   it('walks the buyer reasons in order', () => {
     const company = skPayerCompany();
     expect(efakturaSendability(company, null)).toBe('no_contact');

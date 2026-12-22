@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({ queryRows: new Map<string, { value: unknown[] 
 vi.mock('@evolu/vue', () => ({ useQuery: (query: string) => mocks.queryRows.get(query) ?? { value: [] } }));
 vi.mock('@/evolu/client', () => ({
     allBankImportBatchesQuery: 'batches', allBankTransactionMatchesQuery: 'matches', allBankTransactionsQuery: 'transactions',
-    allCompaniesDetailQuery: 'companies', allDocumentsQuery: 'documents', allExpensesQuery: 'expenses', allExpenseAttachmentsQuery: 'attachments',
+    allCompaniesDetailQuery: 'companies', allDocumentsQuery: 'documents', allNumberSeriesQuery: 'series', allExpensesQuery: 'expenses', allExpenseAttachmentsQuery: 'attachments',
     allExpenseOriginalSourcesQuery: 'original-sources', allExpenseOriginalChunksQuery: 'original-chunks',
     useInvoicingEvolu: () => ({ loadQuery: mocks.loadQuery, appOwner: Promise.resolve({ id: 'owner-a' }) }),
 }));

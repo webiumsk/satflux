@@ -37,7 +37,7 @@ vi.mock('../components/invoicing/InvoicingPageShell.vue', () => ({ default: {
 
 function plan(parts: number, expenses = 2): AccountantExportPlan {
   return {
-    documents: parts > 0 ? 10 : 0, expenses, attachments: expenses > 0 ? 2 : 0, attachmentBytes: expenses > 0 ? 1024 : 0, skippedAttachments: 0,
+    documents: parts > 0 ? 10 : 0, seriesExcludedDocuments: 0, expenses, attachments: expenses > 0 ? 2 : 0, attachmentBytes: expenses > 0 ? 1024 : 0, skippedAttachments: 0,
     batches: Array.from({ length: parts }, () => ({ range: { from: '2026-01-01', to: '2026-12-31' },
       documentIds: [], expenseIds: [], attachmentBytes: 0 })),
   };
@@ -85,6 +85,18 @@ describe('accountant export presentation', () => {
     expect(wrapper.get('[data-testid="accountant-download"]').text()).toBe('invoicing.accountant_export_download');
     expect(wrapper.text()).not.toContain('invoicing.accountant_export_chunked');
     if (parts === 0) expect(wrapper.get('[data-testid="accountant-download"]').attributes('disabled')).toBeDefined();
+    wrapper.unmount();
+  });
+
+  it('says how many documents the number series kept out of the package, and nothing when none', async () => {
+    const none = await mountPage();
+    expect(none.wrapper.find('[data-testid="accountant-series-excluded"]').exists()).toBe(false);
+    none.wrapper.unmount();
+
+    state.plan.value = { ...plan(1), seriesExcludedDocuments: 3 };
+    const { wrapper } = await mountPage();
+    expect(wrapper.get('[data-testid="accountant-series-excluded"]').text())
+      .toBe('invoicing.accountant_export_preview_series_excluded:{"count":3}');
     wrapper.unmount();
   });
 

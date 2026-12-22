@@ -3,7 +3,7 @@ title: Slovenská e-fakturácia - prepojenie ePostman
 category: invoicing
 order: 6
 meta_description: Prepojte firemný účet ePostman, prijímajte e-faktúry a importujte ich originály do nákladov v Satfluxe.
-updated: 2026-11-15
+updated: 2026-12-14
 ---
 
 # Slovenská e-fakturácia - prepojenie ePostman
@@ -66,6 +66,8 @@ Pri tomto tuzemskom odosielaní musia mať obe strany krajinu Slovensko a adresu
 Táto prvá verzia odosielania odmietne doklady so zľavou na položke alebo faktúre, cenami so stratou presnosti pri exporte alebo sumami odlišnými od vystaveného dokladu. Tieto doklady bude možné odoslať až po doplnení príslušného exportu. Čiastočná úhrada sa započíta do zostatku v XML.
 
 Pri oprávnenej slovenskej firme, ktorá je plným platiteľom DPH, otvorte vystavenú tuzemskú B2B faktúru alebo dobropis a vyberte **Odoslať e-faktúru**. Najskôr uložte správne firemné pripojenie. Vystaviteľ aj prístupové údaje musia patriť rovnakej firme. Automatické odosielanie cez ePostman zostáva vypnuté.
+
+Doklady z Bitcoin číselného radu sa na odoslanie neponúkajú - kým je doklad v stave **Vystavená**, na jeho detaile je namiesto **Odoslať e-faktúru** informácia. Po úhrade sa panel e-faktúry nezobrazuje, rovnako ako pri iných dokladoch. Pozrite [Bitcoin faktúry](/documentation/bitcoin-invoices).
 
 Úspešné podanie znamená **prijatie na spracovanie**. Doručenie a daňové hlásenie sa zobrazujú oddelene, ak je nastavený Enterprise API kľúč. Odkaz do portálu ePostman zostáva dostupný pre rovnaké produkčné alebo testovacie prostredie.
 

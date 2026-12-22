@@ -10,6 +10,7 @@ import {
     allExpensesQuery,
     allBankTransactionsQuery,
     allBankTransactionMatchesQuery,
+    allNumberSeriesQuery,
     useInvoicingEvolu,
 } from "@/evolu/client";
 import { toAppRows } from "@/evolu/queryLoad";
@@ -28,6 +29,7 @@ import {
     type AccountantExportOptions,
     type AccountantExportPlan,
     type ExportDateRange,
+    type ExportSeriesRow,
 } from "@/evolu/accountantExportSelect";
 import {
     buildAccountantExportEphemeralRequest,
@@ -82,6 +84,7 @@ export function useAccountantExport(companyId: Ref<string>, companyName: Ref<str
     const evolu = localFirst ? useInvoicingEvolu() : null;
     const localDoc = localFirst ? useLocalInvoiceDocumentSupport() : null;
     const documentRows = localFirst ? useQuery(allDocumentsQuery) : ref<readonly unknown[]>([]);
+    const seriesRows = localFirst ? useQuery(allNumberSeriesQuery) : ref<readonly unknown[]>([]);
     const expenseRows = localFirst ? useQuery(allExpensesQuery) : ref<readonly unknown[]>([]);
     const transactionRows = localFirst ? useQuery(allBankTransactionsQuery) : ref<readonly unknown[]>([]);
     const matchRows = localFirst ? useQuery(allBankTransactionMatchesQuery) : ref<readonly unknown[]>([]);
@@ -97,6 +100,7 @@ export function useAccountantExport(companyId: Ref<string>, companyName: Ref<str
         try {
             await Promise.all([
                 evolu.loadQuery(allDocumentsQuery),
+                evolu.loadQuery(allNumberSeriesQuery),
                 evolu.loadQuery(allExpensesQuery),
                 evolu.loadQuery(allBankTransactionsQuery),
                 evolu.loadQuery(allBankTransactionMatchesQuery),
@@ -114,6 +118,7 @@ export function useAccountantExport(companyId: Ref<string>, companyName: Ref<str
     void load();
 
     const documents = computed(() => toAppRows<EvoluDocumentRow>(documentRows.value));
+    const series = computed(() => toAppRows<ExportSeriesRow>(seriesRows.value));
     const expenses = computed(() => projectExpensePayments(toAppRows<EvoluExpenseRow>(expenseRows.value),
         toAppRows<EvoluBankTransactionRow>(transactionRows.value), toAppRows<EvoluBankTransactionMatchRow>(matchRows.value)));
     const attachments = computed(() => toAppRows<EvoluExpenseAttachmentRow>(attachmentRows.value));
@@ -122,7 +127,7 @@ export function useAccountantExport(companyId: Ref<string>, companyName: Ref<str
     // preparation, including in-place option-array and row-field changes.
     let selectionRevision = 0;
     if (localFirst) watch(() => [companyId.value, companyName.value, range.value, options.value,
-        documents.value, expenses.value, attachments.value], () => { selectionRevision += 1; }, { deep: true, flush: "sync" });
+        documents.value, series.value, expenses.value, attachments.value], () => { selectionRevision += 1; }, { deep: true, flush: "sync" });
 
     function captureExportSelection() {
         return {
@@ -132,6 +137,7 @@ export function useAccountantExport(companyId: Ref<string>, companyName: Ref<str
             range: { ...range.value },
             options: { ...options.value, formats: [...options.value.formats] },
             documents: documents.value.map(row => ({ ...row })),
+            series: series.value.map(row => ({ ...row })),
             expenses: expenses.value.map(row => ({ ...row })),
             attachments: attachments.value.map(row => ({ ...row })),
         };
@@ -191,6 +197,7 @@ export function useAccountantExport(companyId: Ref<string>, companyName: Ref<str
         return planAccountantExport({
             range: range.value,
             documents: documents.value,
+            series: series.value,
             expenses: expenses.value,
             attachments: exportAttachments.value,
             companyId: companyId.value,
@@ -215,7 +222,7 @@ export function useAccountantExport(companyId: Ref<string>, companyName: Ref<str
         return `accountant-${slug(name)}-${chunk.from}_${chunk.to}.zip`;
     }
 
-    async function prepareLocalBatch(batch: AccountantExportBatch, selection: ExportSelection, attachmentSnapshot: readonly EvoluExpenseAttachmentRow[], signal?: AbortSignal): Promise<{ blob: Blob; filename: string } | null> {
+    async function prepareLocalBatch(batch: AccountantExportBatch, selection: ExportSelection, attachmentSnapshot: readonly EvoluExpenseAttachmentRow[], seriesExcludedDocuments: number, signal?: AbortSignal): Promise<{ blob: Blob; filename: string } | null> {
         if (!localDoc) return null;
         assertExportSelection(selection, signal);
         const expenseIds = new Set(batch.expenseIds);
@@ -229,6 +236,7 @@ export function useAccountantExport(companyId: Ref<string>, companyName: Ref<str
             expenses: expensePayloads,
             range: batch.range,
             options: selection.options,
+            seriesExcludedDocuments,
         });
         assertExportSelection(selection, signal);
         if (!request) {
@@ -273,13 +281,16 @@ export function useAccountantExport(companyId: Ref<string>, companyName: Ref<str
             }
             const selection = captureExportSelection();
             const attachmentSnapshot = await resolveExportAttachments(selection, controller.signal);
-            const batches = planAccountantExport({ range: selection.range, documents: selection.documents,
+            const planned = planAccountantExport({ range: selection.range, documents: selection.documents,
+                series: selection.series,
                 expenses: selection.expenses, attachments: attachmentSnapshot, companyId: selection.company,
-                includeAttachments: selection.options.includeExpenseAttachments }).batches;
+                includeAttachments: selection.options.includeExpenseAttachments });
+            const batches = planned.batches;
             const prepared: { blob: Blob; filename: string }[] = [];
             progress.value = { done: 0, total: batches.length };
             for (const batch of batches) {
-                const file = await prepareLocalBatch(batch, selection, attachmentSnapshot, controller.signal);
+                // The count of left-out documents goes to the server's audit row only.
+                const file = await prepareLocalBatch(batch, selection, attachmentSnapshot, planned.seriesExcludedDocuments, controller.signal);
                 if (file) {
                     prepared.push(file);
                 }

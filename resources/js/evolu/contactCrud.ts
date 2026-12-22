@@ -98,6 +98,8 @@ function mapPayloadFields(payload: ReturnType<typeof contactPayloadFromForm>) {
             notes: notes.value,
             contactPersonsJson: personsJson.value,
             isActive: payload.isActive,
+            // Undefined (callers that predate the field) leaves the column alone.
+            ...(payload.prefersBitcoin === undefined ? {} : { prefersBitcoin: payload.prefersBitcoin }),
         },
     };
 }

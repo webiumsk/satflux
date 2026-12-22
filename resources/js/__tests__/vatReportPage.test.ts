@@ -6,6 +6,8 @@ import type { VatSummary } from '../evolu/vatReport';
 const state = vi.hoisted(() => ({
     loading: false,
     summary: null as VatSummary | null,
+    hasBitcoinSeries: false,
+    scopes: [] as unknown[],
 }));
 
 vi.mock('vue-router', () => ({
@@ -22,18 +24,23 @@ vi.mock('../evolu/documentBulkLocal', () => ({
     downloadCsvBlob: vi.fn(),
 }));
 vi.mock('../components/invoicing/InvoicingPageShell.vue', () => ({
-    default: { name: 'InvoicingPageShell', template: '<div><slot /></div>' },
+    default: { name: 'InvoicingPageShell', template: '<div><slot name="actions" /><slot /></div>' },
 }));
 vi.mock('../components/invoicing/InvoicingAppHeader.vue', () => ({
     default: { name: 'InvoicingAppHeader', template: '<div />' },
 }));
 
 vi.mock('../composables/useVatReport', () => ({
-    useVatReport: () => ({
-        loading: ref(state.loading),
-        period: ref({ preset: 'this_year', customFrom: '', customTo: '' }),
-        summary: ref(state.summary),
-    }),
+    useVatReport: (_companyId: unknown, options?: { seriesScope?: { value: string } }) => {
+        state.scopes.push(options?.seriesScope);
+        return {
+            loading: ref(state.loading),
+            loadError: ref(false),
+            period: ref({ preset: 'this_year', customFrom: '', customTo: '' }),
+            summary: ref(state.summary),
+            hasBitcoinSeries: ref(state.hasBitcoinSeries),
+        };
+    },
 }));
 
 // The report page pulls the period preset labels only; keep the real module.
@@ -42,7 +49,7 @@ async function mountPage() {
     return mount(VatReport, {
         global: {
             stubs: {
-                InvoicingPageShell: { template: '<div><slot /></div>' },
+                InvoicingPageShell: { template: '<div><slot name="actions" /><slot /></div>' },
                 InvoicingAppHeader: true,
             },
         },
@@ -52,6 +59,7 @@ async function mountPage() {
 const summaryFixture: VatSummary = {
     from: '2026-01-01',
     to: '2026-12-31',
+    leftOutDocuments: 0,
     byCurrency: [
         {
             currency: 'EUR',
@@ -71,6 +79,8 @@ describe('VatReport page', () => {
     beforeEach(() => {
         state.loading = false;
         state.summary = summaryFixture;
+        state.hasBitcoinSeries = false;
+        state.scopes.length = 0;
     });
 
     it('renders per-rate rows and per-currency totals', async () => {
@@ -86,10 +96,42 @@ describe('VatReport page', () => {
     });
 
     it('shows the empty state when no documents fall in the period', async () => {
-        state.summary = { from: '2026-01-01', to: '2026-12-31', byCurrency: [] };
+        state.summary = { from: '2026-01-01', to: '2026-12-31', byCurrency: [], leftOutDocuments: 0 };
         const wrapper = await mountPage();
 
         expect(wrapper.text()).toContain('invoicing.vat_report_empty');
         expect(wrapper.find('table').exists()).toBe(false);
+    });
+
+    it('offers no series view to a company without a Bitcoin series', async () => {
+        const wrapper = await mountPage();
+
+        expect(wrapper.find('[data-testid="vat-report-series"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="vat-report-left-out"]').exists()).toBe(false);
+    });
+
+    it('starts without the Bitcoin series, says how many documents that leaves out and lets the user widen it', async () => {
+        state.hasBitcoinSeries = true;
+        state.summary = { ...summaryFixture, leftOutDocuments: 2 };
+        const wrapper = await mountPage();
+
+        const scope = state.scopes.at(-1) as { value: string };
+        expect(scope.value).toBe('ordinary');
+        const select = wrapper.get('[data-testid="vat-report-series"]');
+        expect((select.element as HTMLSelectElement).value).toBe('ordinary');
+        expect(wrapper.get('[data-testid="vat-report-left-out"]').text()).toBe('invoicing.vat_report_series_left_out');
+
+        await select.setValue('all');
+        expect(scope.value).toBe('all');
+        expect(wrapper.find('[data-testid="vat-report-left-out"]').exists()).toBe(false);
+    });
+
+    it('keeps the note also when the narrowed period is empty', async () => {
+        state.hasBitcoinSeries = true;
+        state.summary = { from: '2026-01-01', to: '2026-12-31', byCurrency: [], leftOutDocuments: 1 };
+        const wrapper = await mountPage();
+
+        expect(wrapper.text()).toContain('invoicing.vat_report_empty');
+        expect(wrapper.find('[data-testid="vat-report-left-out"]').exists()).toBe(true);
     });
 });

@@ -18,6 +18,20 @@ use Illuminate\Validation\ValidationException;
 
 class DocumentSequenceService
 {
+    /**
+     * Client series (non-default sequences) a company may ever have per
+     * document type. A lifetime bound: a sequence with reservations is the
+     * audit trail of its numbers and is kept when the client deletes the
+     * series, so it keeps counting here.
+     */
+    public const MAX_CLIENT_SERIES_PER_TYPE = 8;
+
+    /** Purpose of a client series whose documents stay out of e-faktura. */
+    public const CLIENT_SERIES_PURPOSE_BITCOIN = 'bitcoin';
+
+    /** Format of a client-series sequence whose own format the server cannot store. */
+    protected const CLIENT_SERIES_FALLBACK_FORMAT = 'XNNNNNNNN';
+
     public function __construct(
         protected DocumentNumberFormatter $formatter,
     ) {}
@@ -100,11 +114,15 @@ class DocumentSequenceService
         ?int $localHighCounter = null,
         ?int $reservedByUserId = null,
         ?CarbonInterface $periodDate = null,
+        ?string $clientSeriesRef = null,
+        ?string $clientSeriesFormat = null,
+        ?string $clientSeriesResetPeriod = null,
+        ?string $clientSeriesPurpose = null,
     ): DocumentNumberReservation {
         $date = $this->resolvePeriodDate($periodDate);
 
         try {
-            return DB::transaction(function () use ($company, $documentType, $issueRequestId, $localHighCounter, $reservedByUserId, $date) {
+            return DB::transaction(function () use ($company, $documentType, $issueRequestId, $localHighCounter, $reservedByUserId, $date, $clientSeriesRef, $clientSeriesFormat, $clientSeriesResetPeriod, $clientSeriesPurpose) {
                 $existing = DocumentNumberReservation::query()
                     ->where('company_id', $company->id)
                     ->where('document_type', $documentType)
@@ -112,10 +130,14 @@ class DocumentSequenceService
                     ->lockForUpdate()
                     ->first();
                 if ($existing) {
+                    $this->assertRetryKeepsClientSeries($existing, $clientSeriesRef, $clientSeriesPurpose);
+
                     return $existing;
                 }
 
-                $series = $this->resolveSeriesForIssue($company, $documentType);
+                $series = $clientSeriesRef !== null && $clientSeriesRef !== ''
+                    ? $this->resolveClientSeriesForIssue($company, $documentType, $clientSeriesRef, $clientSeriesFormat, $clientSeriesResetPeriod, $clientSeriesPurpose, $date)
+                    : $this->resolveSeriesForIssue($company, $documentType);
                 $series = CompanyDocumentSequence::query()
                     ->where('id', $series->id)
                     ->lockForUpdate()
@@ -150,6 +172,8 @@ class DocumentSequenceService
             // The loser returns the winner's reservation (idempotency).
             $existing = $this->findReservation($company, $documentType, $issueRequestId);
             if ($existing) {
+                $this->assertRetryKeepsClientSeries($existing, $clientSeriesRef, $clientSeriesPurpose);
+
                 return $existing;
             }
 
@@ -161,6 +185,28 @@ class DocumentSequenceService
      * Marks a reservation confirmed once the client has persisted the issued
      * snapshot. Stores only an opaque hash + format version - never content.
      * Idempotent for already confirmed reservations; refuses voided ones.
+     *
+     * $issuedNumber is the number the client saved the document under. The
+     * client formats it itself, from the counter and the format its series
+     * has at that moment, so it can differ from the rendering stored at the
+     * reservation: the format was edited before a retried issue, or it is
+     * one the server cannot store. For a client series it replaces the stored
+     * number - the lookup by number (accountant package items without a
+     * document id) then finds the document under the number it carries. Only
+     * a confirmation brings it, so an attempt that reserved and then gave up
+     * changes nothing; a later confirmation follows a later save of the same
+     * document, which is the write the document keeps. The hash and its
+     * format version are then taken from that confirmation as well: they
+     * describe the snapshot saved under the number, and the pair must not
+     * come from two different saves.
+     *
+     * $reservationKey (see reservationInstanceKey) names the reservation the
+     * client issued with. A reservation is addressed by the document id, and
+     * a released number can be reserved again under the same id; a
+     * confirmation of the earlier one that arrives late then finds its
+     * successor. With a key of another reservation nothing is stored - the
+     * successor keeps its own number and hash. A client that sends no key is
+     * taken at its word, as before.
      */
     public function confirmReservation(
         Company $company,
@@ -168,9 +214,16 @@ class DocumentSequenceService
         string $issueRequestId,
         ?string $snapshotHash = null,
         ?string $snapshotFormatVersion = null,
+        ?string $issuedNumber = null,
+        ?string $reservationKey = null,
     ): DocumentNumberReservation {
-        return DB::transaction(function () use ($company, $documentType, $issueRequestId, $snapshotHash, $snapshotFormatVersion) {
+        return DB::transaction(function () use ($company, $documentType, $issueRequestId, $snapshotHash, $snapshotFormatVersion, $issuedNumber, $reservationKey) {
             $reservation = $this->lockedReservation($company, $documentType, $issueRequestId);
+
+            if ($reservationKey !== null && $reservationKey !== ''
+                && ! hash_equals($this->reservationInstanceKey($reservation), $reservationKey)) {
+                return $reservation;
+            }
 
             if ($reservation->status === DocumentNumberReservation::STATUS_VOIDED) {
                 throw ValidationException::withMessages([
@@ -182,11 +235,36 @@ class DocumentSequenceService
                 $reservation->status = DocumentNumberReservation::STATUS_CONFIRMED;
                 $reservation->confirmed_hash = $snapshotHash;
                 $reservation->confirmed_format_version = $snapshotFormatVersion;
+            }
+
+            $issuedNumber = trim((string) $issuedNumber);
+            if ($issuedNumber !== '' && $issuedNumber !== $reservation->number
+                && CompanyDocumentSequence::query()
+                    ->whereKey($reservation->company_document_sequence_id)
+                    ->whereNotNull('client_series_ref')
+                    ->exists()) {
+                $reservation->number = $issuedNumber;
+                $reservation->confirmed_hash = $snapshotHash;
+                $reservation->confirmed_format_version = $snapshotFormatVersion;
+            }
+
+            if ($reservation->isDirty()) {
                 $reservation->save();
             }
 
             return $reservation;
         });
+    }
+
+    /**
+     * Opaque name of this very reservation row, handed to the client with
+     * the reservation and echoed in its confirmation. Derived from the row
+     * id, which is never given out again, and keyed so that it tells nothing
+     * about how many reservations the server holds.
+     */
+    public function reservationInstanceKey(DocumentNumberReservation $reservation): string
+    {
+        return substr(hash_hmac('sha256', 'document-number-reservation|'.$reservation->getKey(), (string) config('app.key')), 0, 32);
     }
 
     /**
@@ -231,7 +309,10 @@ class DocumentSequenceService
      * on the reservation, so a by-number lookup silently missed and the
      * reservation floor kept the deleted number burned. The number lookup
      * (current period of the default series) remains for documents whose
-     * reservation key the client does not know (imported / auto-issued).
+     * reservation key the client does not know (imported / auto-issued) -
+     * and is skipped for a document of a client series ($clientSeriesRef):
+     * its number was never the default series' to release, and a retry after
+     * a lost answer would free an ordinary document with the same number.
      *
      * Returns released=false with reason "not_found" when no reservation
      * holds the number (pre-allocator documents) - a harmless no-op.
@@ -243,8 +324,9 @@ class DocumentSequenceService
         string $documentType,
         ?string $issueRequestId,
         ?string $number,
+        ?string $clientSeriesRef = null,
     ): array {
-        return DB::transaction(function () use ($company, $documentType, $issueRequestId, $number) {
+        return DB::transaction(function () use ($company, $documentType, $issueRequestId, $number, $clientSeriesRef) {
             // A local-first document sent to e-Faktura is on record at the
             // tax authority under this number - releasing it would hand the
             // same number to the next invoice. Mirrors the server-document
@@ -272,7 +354,8 @@ class DocumentSequenceService
                 $candidate = $this->findReservation($company, $documentType, $issueRequestId);
             }
 
-            if (! $candidate && $number !== null && $number !== '') {
+            if (! $candidate && $number !== null && $number !== ''
+                && ($clientSeriesRef === null || $clientSeriesRef === '')) {
                 $default = $this->resolveSeriesForIssue($company, $documentType);
                 $periodKey = $this->currentPeriodKey($default->reset_period);
                 $candidate = DocumentNumberReservation::query()
@@ -334,6 +417,9 @@ class DocumentSequenceService
                 $series->period_floors = $floors;
                 $series->save();
             }
+            if ($this->lowerCarriedCounter($series, $reservation)) {
+                $series->save();
+            }
 
             AuditLog::log('company.document_number_released', 'company', $company->id, [
                 'document_type' => $documentType,
@@ -343,6 +429,61 @@ class DocumentSequenceService
 
             return ['released' => true];
         });
+    }
+
+    /**
+     * The other half of carryCounterIntoResetPeriod(): a counter carried over
+     * a reset-policy change stands in another period than the reservation it
+     * came from. When that reservation is released, the carried value has to
+     * go down with it, or the freed number is never handed out again.
+     *
+     * Only a period of another kind (all / year / month) whose counter is
+     * exactly the released one and which has no reservation of its own at or
+     * above it is touched - a counter held up by its own reservations stays.
+     */
+    protected function lowerCarriedCounter(CompanyDocumentSequence $series, DocumentNumberReservation $released): bool
+    {
+        $counter = (int) $released->counter;
+        if ($counter <= 0) {
+            return false;
+        }
+        $kind = $this->periodKind($released->period_key);
+        $carriedInto = fn (?string $key, int $value): bool => $key !== null
+            && $this->periodKind($key) !== $kind
+            && $value === $counter
+            && (int) DocumentNumberReservation::query()
+                ->where('company_document_sequence_id', $series->id)
+                ->where('period_key', $key)
+                ->max('counter') < $counter;
+
+        $changed = false;
+        if ($carriedInto($series->period_key, (int) $series->last_number)) {
+            $series->last_number = $counter - 1;
+            $changed = true;
+        }
+
+        $floors = is_array($series->period_floors) ? $series->period_floors : [];
+        foreach ($floors as $key => $value) {
+            if ($carriedInto((string) $key, (int) $value)) {
+                $floors[$key] = $counter - 1;
+                $changed = true;
+            }
+        }
+        if ($changed) {
+            $series->period_floors = $floors ?: null;
+        }
+
+        return $changed;
+    }
+
+    /** "all", "year" or "month" - which reset policy a period key belongs to. */
+    protected function periodKind(?string $periodKey): string
+    {
+        return match (true) {
+            $periodKey === null, $periodKey === 'all' => 'all',
+            str_contains($periodKey, '-') => 'month',
+            default => 'year',
+        };
     }
 
     /**
@@ -801,6 +942,369 @@ class DocumentSequenceService
         }
 
         return $series;
+    }
+
+    /**
+     * Sequence of a client series (a non-default series of a local-first
+     * company, addressed by the series id of its local database). Created on
+     * the first reservation. The company row lock serializes two first
+     * reservations; the unique index is the backstop for the same race
+     * across the idempotent retry in reserveNumberForIssue().
+     *
+     * The reset period follows the client's series so the counter restarts
+     * with the client's period. The format only renders the informational
+     * number stored on the reservation - the client formats the visible
+     * number itself from the counter.
+     */
+    protected function resolveClientSeriesForIssue(
+        Company $company,
+        string $documentType,
+        string $clientSeriesRef,
+        ?string $clientSeriesFormat,
+        ?string $clientSeriesResetPeriod,
+        ?string $clientSeriesPurpose = null,
+        ?CarbonInterface $date = null,
+    ): CompanyDocumentSequence {
+        Company::query()->whereKey($company->getKey())->lockForUpdate()->first();
+
+        $purpose = $clientSeriesPurpose === self::CLIENT_SERIES_PURPOSE_BITCOIN ? $clientSeriesPurpose : null;
+
+        $resetPeriod = in_array($clientSeriesResetPeriod, ['yearly', 'monthly', 'never'], true)
+            ? $clientSeriesResetPeriod
+            : null;
+        $format = $this->storableClientSeriesFormat($clientSeriesFormat);
+
+        // Locked before anything is read from its reservations: a change of
+        // the reset policy carries the highest reserved counter into the new
+        // period, and a release (which locks this row, not the company)
+        // that deletes that reservation in between would leave the carried
+        // floor above the number it has just freed.
+        $series = CompanyDocumentSequence::query()
+            ->where('company_id', $company->id)
+            ->where('document_type', $documentType)
+            ->where('client_series_ref', $clientSeriesRef)
+            ->lockForUpdate()
+            ->first();
+
+        if ($series) {
+            $dirty = false;
+            if ($resetPeriod !== null && $series->reset_period !== $resetPeriod) {
+                $this->carryCounterIntoResetPeriod($series, $resetPeriod, $date);
+                $series->reset_period = $resetPeriod;
+                $dirty = true;
+            }
+            if ($format !== null && $series->format !== $format) {
+                $series->format = $format;
+                $dirty = true;
+            }
+            // The purpose changes, in either direction, only while the
+            // sequence holds no number. E-faktura and the accountant package
+            // read it for every document numbered here: a request that knows
+            // the series as another kind (it was changed on a device that
+            // does not have those documents, or by another member) would
+            // otherwise reclassify them, or issue a document that this very
+            // sequence then treats as the other kind.
+            //
+            // A voided reservation counts as a number held: the client stores
+            // the issued document before it confirms, so a void that arrives
+            // in between leaves a real document behind it.
+            if ($series->client_series_purpose !== $purpose) {
+                $holdsNumbers = DocumentNumberReservation::query()
+                    ->where('company_document_sequence_id', $series->id)
+                    ->exists();
+                if ($holdsNumbers) {
+                    throw $this->clientSeriesPurposeConflict();
+                }
+                $series->client_series_purpose = $purpose;
+                $dirty = true;
+            }
+            if ($dirty) {
+                $series->save();
+            }
+
+            return $series;
+        }
+
+        $existing = CompanyDocumentSequence::query()
+            ->where('company_id', $company->id)
+            ->where('document_type', $documentType)
+            ->whereNotNull('client_series_ref')
+            ->count();
+        if ($existing >= self::MAX_CLIENT_SERIES_PER_TYPE) {
+            throw ValidationException::withMessages([
+                'series_ref' => ['Too many number series for this document type.'],
+            ]);
+        }
+
+        $resetPeriod ??= 'yearly';
+
+        return CompanyDocumentSequence::create([
+            'company_id' => $company->id,
+            'document_type' => $documentType,
+            'name' => 'Client series',
+            'format' => $format ?? self::CLIENT_SERIES_FALLBACK_FORMAT,
+            'reset_period' => $resetPeriod,
+            'is_default' => false,
+            'client_series_ref' => $clientSeriesRef,
+            'client_series_purpose' => $purpose,
+            'period_key' => $this->currentPeriodKey($resetPeriod),
+            'last_number' => 0,
+        ]);
+    }
+
+    /**
+     * A retried issue request gets its reservation back without touching the
+     * sequence, so what a fresh reservation would be asked is asked here.
+     *
+     * The series. A counter is only good for the series it was drawn from:
+     * formatted in another one it repeats or skips a number there. The
+     * current client refuses such an answer itself, but a build from before
+     * client series does not know the field that tells it, and would issue
+     * an ordinary document with the counter of a Bitcoin series - under a
+     * document id this server keeps as Bitcoin. So the request is refused
+     * here, whichever way the series differs.
+     *
+     * The purpose. The series may have been turned into the other kind
+     * locally between the two attempts (its only number is this unissued
+     * one, which the device does not count as a document). Returning the
+     * reservation then would issue the document as one kind while the server
+     * keeps it as the other.
+     *
+     * The reservation itself stays as it is in both cases: it may already be
+     * a document on another device.
+     */
+    protected function assertRetryKeepsClientSeries(
+        DocumentNumberReservation $reservation,
+        ?string $clientSeriesRef,
+        ?string $clientSeriesPurpose,
+    ): void {
+        $requestedRef = $clientSeriesRef !== null && $clientSeriesRef !== '' ? $clientSeriesRef : null;
+        $series = CompanyDocumentSequence::query()->find($reservation->company_document_sequence_id);
+        $reservedRef = $series?->client_series_ref;
+        $reservedRef = $reservedRef !== null && $reservedRef !== '' ? $reservedRef : null;
+
+        if ($reservedRef !== $requestedRef) {
+            throw ValidationException::withMessages([
+                'series_changed' => ['A number was already reserved for this document in another number series.'],
+            ]);
+        }
+
+        if ($series === null || $requestedRef === null
+            || $reservation->status === DocumentNumberReservation::STATUS_VOIDED) {
+            return;
+        }
+
+        $purpose = $clientSeriesPurpose === self::CLIENT_SERIES_PURPOSE_BITCOIN ? $clientSeriesPurpose : null;
+        if ($series->client_series_purpose !== $purpose) {
+            throw $this->clientSeriesPurposeConflict();
+        }
+    }
+
+    protected function clientSeriesPurposeConflict(): ValidationException
+    {
+        return ValidationException::withMessages([
+            'series_purpose' => ['This number series already holds numbers of the other kind (Bitcoin or ordinary) and cannot change it.'],
+        ]);
+    }
+
+    /**
+     * True when the number of this local-first document was reserved in a
+     * Bitcoin client series - see bitcoinClientSeriesValues() for whose. The
+     * reservation is the server's own record of the series, independent of
+     * what the sending client says about the document.
+     */
+    public function isIssuedInBitcoinClientSeries(
+        string $issueRequestId,
+        ?int $userId,
+        ?Company $company = null,
+        ?string $documentType = null,
+    ): bool {
+        return $this->bitcoinClientSeriesIssueIds([$issueRequestId], $userId, $company, $documentType) !== [];
+    }
+
+    /**
+     * Those of the given local-first document ids whose number was reserved
+     * in a Bitcoin client series - one query for a whole export batch.
+     *
+     * The allocator keys a reservation by company, document type and this
+     * id, so the same id can be reserved again under another type. With
+     * $documentType (the type of the document being sent or exported) only a
+     * reservation of that type answers - one made under the id of an
+     * ordinary document in a Bitcoin series of another type does not.
+     *
+     * @param  list<string>  $issueRequestIds
+     * @return list<string>
+     */
+    public function bitcoinClientSeriesIssueIds(
+        array $issueRequestIds,
+        ?int $userId,
+        ?Company $company = null,
+        ?string $documentType = null,
+    ): array {
+        return $this->bitcoinClientSeriesValues('issue_request_id', $issueRequestIds, $userId, $company, $documentType);
+    }
+
+    /**
+     * The same by document number, for an item that arrives without its
+     * document id (the export sends the id only with a Bitcoin payment link).
+     *
+     * A number, unlike a document id, is unique only within one company and
+     * one document type (formats are kept apart per type), so it is matched
+     * on the company of the export and the type of the item. Best effort: the
+     * reservation stores the number in the client's own format, except for a
+     * format the server cannot store (see storableClientSeriesFormat) - such
+     * a number is not recognised here and the client's own selection is the
+     * only thing that leaves the document out. The stand-in the server keeps
+     * for it until the confirmation brings the issued number is no document's
+     * number and answers nothing (see holdsStandInNumber).
+     *
+     * @param  list<string>  $numbers
+     * @return list<string>
+     */
+    public function bitcoinClientSeriesNumbers(array $numbers, Company $company, string $documentType): array
+    {
+        return $this->bitcoinClientSeriesValues('number', $numbers, null, $company, $documentType);
+    }
+
+    /**
+     * Reservations of Bitcoin client series in reach of this request.
+     *
+     * A request that names its company is answered by that company's
+     * reservations (whichever member made them) and by the user's own: a
+     * reservation in another company the user merely has access to must not
+     * decide about this company's document. Only a request that names no
+     * company (the company-less routes) looks at every company the user owns
+     * or shares - there a document of a shared company, reserved by whichever
+     * member issued it, cannot be found any other way.
+     *
+     * A voided reservation answers too. The client stores the issued document
+     * before its best-effort confirmation, so a void that reaches an
+     * unconfirmed reservation does not mean that no document carries the
+     * number. The number of a voided reservation is never handed out again
+     * and its issue request is never given another one, so it cannot stand
+     * for an ordinary document either.
+     *
+     * @param  list<string>  $values
+     * @return list<string>
+     */
+    protected function bitcoinClientSeriesValues(
+        string $column,
+        array $values,
+        ?int $userId,
+        ?Company $company,
+        ?string $documentType = null,
+    ): array {
+        $values = array_values(array_unique(array_filter(
+            $values,
+            static fn (string $value): bool => $value !== '',
+        )));
+        if ($values === [] || ($userId === null && $company === null)) {
+            return [];
+        }
+
+        return DocumentNumberReservation::query()
+            ->whereIn($column, $values)
+            ->when($documentType !== null, fn ($query) => $query->where('document_type', $documentType))
+            ->where(function ($query) use ($userId, $company) {
+                if ($userId !== null) {
+                    $query->orWhere('reserved_by_user_id', $userId);
+                }
+                if ($company !== null) {
+                    $query->orWhere('company_id', $company->id);
+                } elseif ($userId !== null) {
+                    $query->orWhereIn('company_id', Company::query()
+                        ->where('user_id', $userId)
+                        ->orWhereHas('members', fn ($members) => $members->where('user_id', $userId))
+                        ->select('id'));
+                }
+            })
+            ->whereHas('sequence', fn ($query) => $query->where('client_series_purpose', self::CLIENT_SERIES_PURPOSE_BITCOIN))
+            ->get([$column, 'number', 'counter', 'status'])
+            ->reject(fn (DocumentNumberReservation $reservation): bool => $column === 'number'
+                && $this->holdsStandInNumber($reservation))
+            ->pluck($column)
+            ->map(static fn (mixed $value): string => (string) $value)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * True while the number of the reservation is the server's stand-in for a
+     * client format it cannot store (CLIENT_SERIES_FALLBACK_FORMAT) and no
+     * confirmation has brought the number the document was issued with.
+     *
+     * The document itself carries the number in the client's format, so the
+     * stand-in is the number of no Bitcoin document; matched by number it
+     * could only drop an ordinary document that happens to be numbered so.
+     * The document id of such a reservation answers as before. A series
+     * whose own format is the fallback format is not told apart: its
+     * unconfirmed numbers are not matched either, and the client's own
+     * selection leaves those documents out.
+     */
+    protected function holdsStandInNumber(DocumentNumberReservation $reservation): bool
+    {
+        return $reservation->status !== DocumentNumberReservation::STATUS_CONFIRMED
+            && $reservation->number === $this->formatter->format(
+                self::CLIENT_SERIES_FALLBACK_FORMAT,
+                (int) $reservation->counter,
+            );
+    }
+
+    /**
+     * A change of the reset policy moves the sequence to a period of another
+     * kind ("all", a year, a month), whose reservation floor knows nothing of
+     * the numbers already handed out. A device that does not have those
+     * documents yet (its local high counter is too low) would then get a
+     * counter again - with a format that does not show the period, the same
+     * number. So the counters reserved since the start of the new policy's
+     * current period become the floor of that period; a later period still
+     * starts at 0.
+     */
+    protected function carryCounterIntoResetPeriod(
+        CompanyDocumentSequence $series,
+        string $resetPeriod,
+        ?CarbonInterface $date,
+    ): void {
+        $date ??= now();
+        $newKey = $this->currentPeriodKey($resetPeriod, $date);
+
+        // One day of margin: the client's period date may differ from the
+        // server's UTC date by a day (see resolvePeriodDate).
+        $since = match ($resetPeriod) {
+            'yearly' => $date->copy()->startOfYear()->subDay(),
+            'monthly' => $date->copy()->startOfMonth()->subDay(),
+            default => null,
+        };
+
+        $carried = (int) DocumentNumberReservation::query()
+            ->where('company_document_sequence_id', $series->id)
+            ->when($since !== null, fn ($query) => $query->where('created_at', '>=', $since))
+            ->max('counter');
+        if ($carried <= 0) {
+            return;
+        }
+
+        $floors = is_array($series->period_floors) ? $series->period_floors : [];
+        $floors[$newKey] = max((int) ($floors[$newKey] ?? 0), $carried);
+        $series->period_floors = $floors;
+    }
+
+    /** The client's format when the sequence table can hold it, otherwise null. */
+    protected function storableClientSeriesFormat(?string $format): ?string
+    {
+        $format = strtoupper(trim((string) $format));
+        if ($format === '' || strlen($format) > 32) {
+            return null;
+        }
+
+        try {
+            $this->formatter->validateFormat($format);
+        } catch (\InvalidArgumentException) {
+            return null;
+        }
+
+        return $format;
     }
 
     /**

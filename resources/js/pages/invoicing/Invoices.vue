@@ -19,6 +19,8 @@
             :advanced-draft="advancedDraft"
             :has-active-advanced="hasActiveAdvanced()"
             :is-quote-list="isQuoteList"
+            :show-series-filter="showSeriesFilter"
+            :series-filter="advancedApplied.series"
             @filter-change="setFilter"
             @period-change="onPeriodChange"
             @advanced-open="resetAdvancedDraft"
@@ -124,6 +126,8 @@
         :advanced-draft="advancedDraft"
         :has-active-advanced="hasActiveAdvanced()"
         :is-quote-list="isQuoteList"
+        :show-series-filter="showSeriesFilter"
+        :series-filter="advancedApplied.series"
         @filter-change="setFilter"
         @period-change="onPeriodChange"
         @advanced-open="resetAdvancedDraft"
@@ -437,6 +441,14 @@
                   class="text-xs text-gray-500 mt-0.5"
                 >
                   VS: {{ d.variable_symbol }}
+                </p>
+                <p v-if="d.bitcoin_series" class="mt-0.5">
+                  <span
+                    class="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-900"
+                    :title="t('invoicing.bitcoin_document_badge_title')"
+                  >
+                    {{ t("invoicing.bitcoin_document_badge") }}
+                  </span>
                 </p>
               </td>
               <td class="px-1 py-3 text-center align-middle">
@@ -977,6 +989,13 @@
                 <p class="font-semibold text-gray-900 truncate">
                   {{ documentListNumber(d) }}
                   <span
+                    v-if="d.bitcoin_series"
+                    class="ml-1 inline-flex items-center rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-900 align-middle"
+                    :title="t('invoicing.bitcoin_document_badge_title')"
+                  >
+                    {{ t("invoicing.bitcoin_document_badge") }}
+                  </span>
+                  <span
                     v-if="efakturaStatuses[d.id]"
                     class="ml-1 inline-flex h-4 w-4 items-center justify-center rounded border text-[10px] font-bold align-middle"
                     :class="efakturaBadgeClass(efakturaStatuses[d.id])"
@@ -1243,6 +1262,7 @@ import type { CompanyId, DocumentId } from "../../evolu/schema";
 import type { EvoluCompanyRow } from "../../evolu/companyMap";
 import type { EvoluDocumentLineRow, EvoluDocumentRow } from "../../evolu/documentMap";
 import type { EvoluNumberSeriesRow } from "../../evolu/numberSeriesMap";
+import { BITCOIN_SERIES_PURPOSE } from "../../evolu/documentSeriesProfile";
 import CreditNotePickInvoiceModal from "../../components/invoicing/CreditNotePickInvoiceModal.vue";
 import CreditNoteStartModal from "../../components/invoicing/CreditNoteStartModal.vue";
 import SendDocumentEmailModal from "../../components/invoicing/SendDocumentEmailModal.vue";
@@ -1469,6 +1489,22 @@ const {
 } = useInvoicingDocumentListFilters();
 
 const isQuoteList = computed(() => activeDocumentNav.value.kind === "quote");
+/**
+ * Offered where a Bitcoin series can exist and the company has one. Stays
+ * while a series filter is applied, so it can always be switched off.
+ */
+const showSeriesFilter = computed(() => {
+  if (!localFirst || !localDocuments) return false;
+  if (localDocuments.seriesExcludedHidden.value) return false;
+  if (advancedApplied.series !== "all") return true;
+  const apiType = activeDocumentNav.value.apiType;
+  return localDocuments.seriesRows.value.some(
+    (row) =>
+      row.companyId === companyId.value
+      && row.purpose === BITCOIN_SERIES_PURPOSE
+      && (!apiType || row.documentType === apiType),
+  );
+});
 const isCreditNoteList = computed(
   () => activeDocumentNav.value.kind === "credit_note",
 );
@@ -2043,6 +2079,7 @@ async function runBulkLocal(action: string) {
     issuePeriod,
     advancedApplied,
     contactNameById,
+    toAppRows<EvoluNumberSeriesRow>(localDocuments.seriesRows.value),
   );
 
   const targets = resolveBulkTargets({
@@ -2051,6 +2088,7 @@ async function runBulkLocal(action: string) {
     selectedIds: selectedIds.value,
     allDocuments,
     ...filterOpts,
+    hideSeriesExcluded: localDocuments.seriesExcludedHidden.value,
   });
 
   if (targets.length === 0) {

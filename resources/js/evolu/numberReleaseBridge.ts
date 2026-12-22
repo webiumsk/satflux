@@ -20,6 +20,8 @@ export async function releaseIssuedNumber(
     documentType: string,
     number: string,
     documentId?: string | null,
+    /** Id of the explicit (non-default) series the document was numbered in. */
+    seriesRef?: string | null,
 ): Promise<ReleaseNumberResult> {
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
         return { ok: false, error: "delete_requires_online" };
@@ -45,11 +47,16 @@ export async function releaseIssuedNumber(
         // The document id is the reservation key (issueRequestId): the
         // number alone missed whenever the local series format differs from
         // the server one, and the deleted number stayed burned. The number
-        // remains the fallback for imported / auto-issued documents.
+        // remains the fallback for imported / auto-issued documents - of the
+        // default series only: a document of an explicit series says so, and
+        // the server then never looks its number up in the default series
+        // (after a release whose answer got lost, the retry would otherwise
+        // free an ordinary document that happens to carry the same number).
         await invoicingApi.numberAllocator.release(bridgeCompanyId, {
             document_type: documentType,
             number,
             ...(documentId ? { issue_request_id: documentId } : {}),
+            ...(seriesRef ? { series_ref: seriesRef } : {}),
         });
         // released=true frees the number; released=false/not_found means no
         // reservation held it (pre-allocator document) - both are fine.

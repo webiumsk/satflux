@@ -138,6 +138,13 @@
               {{ t("invoicing.accountant_export_open_expenses") }}
             </RouterLink>
           </div>
+          <p
+            v-if="plan.seriesExcludedDocuments > 0"
+            class="mt-2 text-xs text-amber-700"
+            data-testid="accountant-series-excluded"
+          >
+            {{ t("invoicing.accountant_export_preview_series_excluded", { count: plan.seriesExcludedDocuments }) }}
+          </p>
           <p v-if="plan.skippedAttachments > 0" class="mt-2 text-xs text-amber-700">
             {{ t("invoicing.accountant_export_preview_skipped", { count: plan.skippedAttachments }) }}
           </p>

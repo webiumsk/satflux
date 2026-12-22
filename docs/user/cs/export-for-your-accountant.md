@@ -3,7 +3,7 @@ title: Export pro účetní
 category: accounting-exports
 order: 1
 meta_description: Předejte účetnímu přehledný balík faktur a nákladů.
-updated: 2026-12-08
+updated: 2026-12-18
 ---
 
 # Export pro účetní
@@ -23,6 +23,12 @@ ISDOC a generované soubory UBL se týkají vystavených dokladů. Podporované 
 ## Kontrola výběru
 
 Nulový počet přijatých dokladů znamená, že aktuálnímu výběru exportu neodpovídá žádný vhodný náklad. Zkontrolujte firmu, období a přes odkaz na Náklady ověřte data vystavení; zrušené náklady se nezahrnují. Pokud je doklad ještě pouze ve schránce e-faktur a ne v Nákladech, nejprve ho importujte.
+
+## Bitcoin faktury se do balíčku nedostanou
+
+Doklady číslované v Bitcoin číselné řadě firmy - Bitcoin faktury a jejich dobropisy - nejsou součástí balíčku. Náhled ukáže, kolik vystavených dokladů z období zůstalo mimo; samotný balíček je nezmiňuje.
+
+Zůstávají vystavenými doklady vaší firmy: účetní je předejte zvlášť. Najdete je v seznamu dokladů přes filtr **Bitcoin** a DPH report má pro ně samostatný pohled. Ve sdílené firmě je člen s rolí Účetní také nevidí.
 
 ## Omezení Pohody
 
