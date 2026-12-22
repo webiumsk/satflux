@@ -203,6 +203,8 @@
               >
                 <option value="manual">{{ t("sepa.backend_manual") }}</option>
                 <option value="fio">{{ t("sepa.backend_fio") }}</option>
+                <option v-if="revolutSupported" value="revolut">{{ t("sepa.backend_revolut") }}</option>
+                <option v-if="wiseSupported" value="wise">{{ t("sepa.backend_wise") }}</option>
                 <option value="nop-mqtt">{{ t("sepa.backend_nop_mqtt") }}</option>
                 <option value="nop-rest">{{ t("sepa.backend_nop_rest") }}</option>
               </select>
@@ -248,6 +250,322 @@
                 />
                 <p v-if="fieldErrors.fio_token" class="mt-1 text-sm text-red-400">{{ fieldErrors.fio_token }}</p>
                 <p class="mt-1.5 text-xs text-gray-500">{{ t("sepa.fio_token_saved_with_settings") }}</p>
+              </div>
+            </div>
+
+            <!-- Revolut Business section - only when Revolut backend is selected -->
+            <div
+              v-if="form.confirmation_backend === 'revolut'"
+              class="rounded-xl border border-indigo-500/30 bg-indigo-500/5 p-4 space-y-4"
+            >
+              <h3 class="text-sm font-semibold text-white">{{ t("sepa.revolut_title") }}</h3>
+              <p class="text-xs text-gray-400">{{ t("sepa.revolut_hint") }}</p>
+
+              <div
+                v-if="settings?.revolutApiKeySet"
+                class="bg-green-500/10 border border-green-500/30 rounded-xl p-3 text-sm text-green-300"
+              >
+                <p>{{ t("sepa.revolut_api_key_stored") }}</p>
+                <button
+                  type="button"
+                  :disabled="revolutWorking"
+                  class="mt-1 text-red-400 hover:text-red-300 disabled:opacity-60"
+                  @click="clearRevolutCredentials"
+                >
+                  {{ t("sepa.revolut_credentials_clear") }}
+                </button>
+              </div>
+
+              <div>
+                <label for="sepa-revolut-env" class="block text-sm font-medium text-gray-300 mb-1">
+                  {{ t("sepa.revolut_environment") }}
+                </label>
+                <select
+                  id="sepa-revolut-env"
+                  v-model="revolutForm.environment"
+                  class="block w-full px-4 py-3 rounded-xl border border-gray-600 bg-gray-700/50 text-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm"
+                >
+                  <option value="PROD">{{ t("sepa.revolut_env_prod") }}</option>
+                  <option value="SANDBOX">{{ t("sepa.revolut_env_sandbox") }}</option>
+                </select>
+              </div>
+
+              <div>
+                <label for="sepa-revolut-api-key" class="block text-sm font-medium text-gray-300 mb-1">
+                  {{ t("sepa.revolut_api_key") }}
+                </label>
+                <input
+                  id="sepa-revolut-api-key"
+                  v-model="revolutForm.api_key"
+                  type="password"
+                  autocomplete="new-password"
+                  :placeholder="settings?.revolutApiKeySet ? t('sepa.revolut_api_key_replace_placeholder') : t('sepa.revolut_api_key_placeholder')"
+                  class="block w-full px-4 py-3 rounded-xl border border-gray-600 bg-gray-700/50 text-white placeholder-gray-500 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 font-mono text-sm"
+                />
+                <p v-if="fieldErrors.revolut_api_key" class="mt-1 text-sm text-red-400">
+                  {{ fieldErrors.revolut_api_key }}
+                </p>
+                <p class="mt-1.5 text-xs text-gray-500">{{ t("sepa.revolut_api_key_saved_with_settings") }}</p>
+              </div>
+
+              <!-- Optional Ed25519 request signing key -->
+              <div class="border-t border-gray-700/70 pt-4 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <h4 class="text-xs font-semibold uppercase tracking-wide text-gray-300">
+                    {{ t("sepa.revolut_signing_title") }}
+                  </h4>
+                  <button
+                    type="button"
+                    :disabled="revolutWorking || !settings?.configured"
+                    class="px-3 py-1.5 rounded-lg border border-gray-600 text-gray-200 hover:bg-gray-700 text-xs font-medium disabled:opacity-60"
+                    @click="generateRevolutSigningKey"
+                  >
+                    {{ settings?.revolutSigningKeySet ? t("sepa.revolut_signing_regenerate") : t("sepa.revolut_signing_generate") }}
+                  </button>
+                </div>
+                <p class="text-xs text-gray-400">{{ t("sepa.revolut_signing_hint") }}</p>
+                <div v-if="settings?.revolutPublicKeyPem" class="space-y-2">
+                  <textarea
+                    id="sepa-revolut-public-key"
+                    :value="settings.revolutPublicKeyPem"
+                    readonly
+                    rows="3"
+                    class="block w-full rounded-lg bg-gray-900 border border-gray-700 px-3 py-2 font-mono text-xs text-sky-300"
+                  />
+                  <button
+                    type="button"
+                    class="px-3 py-1.5 rounded-lg border border-gray-600 text-gray-200 hover:bg-gray-700 text-xs font-medium"
+                    @click="copyRevolutPublicKey"
+                  >
+                    {{ revolutPublicKeyCopied ? t("sepa.bmail_copied") : t("sepa.revolut_signing_copy_public") }}
+                  </button>
+                </div>
+              </div>
+
+              <!-- Real-time webhook setup (with 60 s polling fallback) -->
+              <div class="border-t border-gray-700/70 pt-4 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <h4 class="text-xs font-semibold uppercase tracking-wide text-gray-300">
+                    {{ t("sepa.revolut_webhook_title") }}
+                  </h4>
+                  <div class="flex items-center gap-2">
+                    <button
+                      type="button"
+                      :disabled="revolutWorking || !settings?.revolutApiKeySet"
+                      class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium disabled:opacity-60"
+                      @click="registerRevolutWebhook"
+                    >
+                      {{ t("sepa.revolut_webhook_register") }}
+                    </button>
+                    <button
+                      v-if="settings?.revolutWebhookRegistered"
+                      type="button"
+                      :disabled="revolutWorking"
+                      class="px-3 py-1.5 rounded-lg border border-red-500/40 text-red-400 hover:bg-red-500/10 text-xs font-medium disabled:opacity-60"
+                      @click="deleteRevolutWebhook"
+                    >
+                      {{ t("sepa.revolut_webhook_delete") }}
+                    </button>
+                  </div>
+                </div>
+                <p class="text-xs text-gray-400">{{ t("sepa.revolut_webhook_hint") }}</p>
+                <p v-if="settings?.revolutWebhookRegistered" class="text-xs text-green-300">
+                  {{ t("sepa.revolut_webhook_active") }}
+                </p>
+                <div v-if="settings?.revolutWebhookUrl" class="flex flex-wrap items-center gap-2">
+                  <code class="rounded-lg bg-gray-900 border border-gray-700 px-3 py-2 font-mono text-xs text-sky-300 break-all">{{ settings.revolutWebhookUrl }}</code>
+                  <button
+                    type="button"
+                    class="px-3 py-1.5 rounded-lg border border-gray-600 text-gray-200 hover:bg-gray-700 text-xs font-medium"
+                    @click="copyRevolutWebhookUrl"
+                  >
+                    {{ revolutWebhookCopied ? t("sepa.bmail_copied") : t("sepa.revolut_webhook_copy_url") }}
+                  </button>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <input
+                    id="sepa-revolut-webhook-secret"
+                    v-model="revolutForm.webhook_secret"
+                    type="password"
+                    autocomplete="new-password"
+                    :placeholder="t('sepa.revolut_webhook_secret_placeholder')"
+                    class="flex-1 min-w-[200px] px-3 py-2 rounded-lg border border-gray-600 bg-gray-700/50 text-white placeholder-gray-500 font-mono text-xs"
+                  />
+                  <button
+                    type="button"
+                    :disabled="revolutWorking || !settings?.configured || !revolutForm.webhook_secret.trim()"
+                    class="px-3 py-2 rounded-lg border border-gray-600 text-gray-200 hover:bg-gray-700 text-xs font-medium disabled:opacity-60"
+                    @click="saveRevolutWebhookSecret"
+                  >
+                    {{ t("sepa.revolut_webhook_secret_save") }}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Wise section - only when Wise backend is selected -->
+            <div
+              v-if="form.confirmation_backend === 'wise'"
+              class="rounded-xl border border-indigo-500/30 bg-indigo-500/5 p-4 space-y-4"
+            >
+              <h3 class="text-sm font-semibold text-white">{{ t("sepa.wise_title") }}</h3>
+              <p class="text-xs text-gray-400">{{ t("sepa.wise_hint") }}</p>
+
+              <div
+                v-if="settings?.wiseApiTokenSet"
+                class="bg-green-500/10 border border-green-500/30 rounded-xl p-3 text-sm text-green-300"
+              >
+                <p>
+                  {{ t("sepa.wise_api_token_stored") }}
+                  <span v-if="settings?.wiseProfileId" class="ml-1 text-xs text-green-200">
+                    ({{ t("sepa.wise_profile_id_short", { id: settings.wiseProfileId }) }})
+                  </span>
+                </p>
+                <button
+                  type="button"
+                  :disabled="wiseWorking"
+                  class="mt-1 text-red-400 hover:text-red-300 disabled:opacity-60"
+                  @click="clearWiseCredentials"
+                >
+                  {{ t("sepa.wise_credentials_clear") }}
+                </button>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label for="sepa-wise-env" class="block text-sm font-medium text-gray-300 mb-1">
+                    {{ t("sepa.wise_environment") }}
+                  </label>
+                  <select
+                    id="sepa-wise-env"
+                    v-model="wiseForm.environment"
+                    class="block w-full px-4 py-3 rounded-xl border border-gray-600 bg-gray-700/50 text-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm"
+                  >
+                    <option value="PROD">{{ t("sepa.wise_env_prod") }}</option>
+                    <option value="SANDBOX">{{ t("sepa.wise_env_sandbox") }}</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="sepa-wise-profile-id" class="block text-sm font-medium text-gray-300 mb-1">
+                    {{ t("sepa.wise_profile_id") }}
+                  </label>
+                  <input
+                    id="sepa-wise-profile-id"
+                    v-model="wiseForm.profile_id"
+                    type="number"
+                    min="1"
+                    :placeholder="t('sepa.wise_profile_id_placeholder')"
+                    class="block w-full px-4 py-3 rounded-xl border border-gray-600 bg-gray-700/50 text-white placeholder-gray-500 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 font-mono text-sm"
+                  />
+                  <p v-if="fieldErrors.profile_id" class="mt-1 text-sm text-red-400">
+                    {{ fieldErrors.profile_id }}
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <label for="sepa-wise-api-token" class="block text-sm font-medium text-gray-300 mb-1">
+                  {{ t("sepa.wise_api_token") }}
+                </label>
+                <input
+                  id="sepa-wise-api-token"
+                  v-model="wiseForm.api_token"
+                  type="password"
+                  autocomplete="new-password"
+                  :placeholder="settings?.wiseApiTokenSet ? t('sepa.wise_api_token_replace_placeholder') : t('sepa.wise_api_token_placeholder')"
+                  class="block w-full px-4 py-3 rounded-xl border border-gray-600 bg-gray-700/50 text-white placeholder-gray-500 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 font-mono text-sm"
+                />
+                <p v-if="fieldErrors.wise_api_token" class="mt-1 text-sm text-red-400">
+                  {{ fieldErrors.wise_api_token }}
+                </p>
+                <p class="mt-1.5 text-xs text-gray-500">{{ t("sepa.wise_api_token_saved_with_settings") }}</p>
+              </div>
+
+              <!-- EEA/UK PSD2 SCA RSA-2048 signing key -->
+              <div class="border-t border-gray-700/70 pt-4 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <h4 class="text-xs font-semibold uppercase tracking-wide text-gray-300">
+                    {{ t("sepa.wise_sca_title") }}
+                  </h4>
+                  <div class="flex items-center gap-2">
+                    <button
+                      type="button"
+                      :disabled="wiseWorking || !settings?.configured"
+                      class="px-3 py-1.5 rounded-lg border border-gray-600 text-gray-200 hover:bg-gray-700 text-xs font-medium disabled:opacity-60"
+                      @click="generateWiseScaKey"
+                    >
+                      {{ settings?.wiseScaKeySet ? t("sepa.wise_sca_regenerate") : t("sepa.wise_sca_generate") }}
+                    </button>
+                    <button
+                      v-if="settings?.wiseScaKeySet"
+                      type="button"
+                      :disabled="wiseWorking"
+                      class="px-3 py-1.5 rounded-lg border border-red-500/40 text-red-400 hover:bg-red-500/10 text-xs font-medium disabled:opacity-60"
+                      @click="clearWiseScaKey"
+                    >
+                      {{ t("sepa.wise_sca_clear") }}
+                    </button>
+                  </div>
+                </div>
+                <p class="text-xs text-gray-400">{{ t("sepa.wise_sca_hint") }}</p>
+                <div v-if="settings?.wiseScaPublicKeyPem" class="space-y-2">
+                  <textarea
+                    id="sepa-wise-sca-public-key"
+                    :value="settings.wiseScaPublicKeyPem"
+                    readonly
+                    rows="4"
+                    class="block w-full rounded-lg bg-gray-900 border border-gray-700 px-3 py-2 font-mono text-xs text-sky-300"
+                  />
+                  <button
+                    type="button"
+                    class="px-3 py-1.5 rounded-lg border border-gray-600 text-gray-200 hover:bg-gray-700 text-xs font-medium"
+                    @click="copyWiseScaPublicKey"
+                  >
+                    {{ wisePublicKeyCopied ? t("sepa.bmail_copied") : t("sepa.wise_sca_copy_public") }}
+                  </button>
+                </div>
+              </div>
+
+              <!-- Real-time balances#credit webhook (with 60 s polling fallback) -->
+              <div class="border-t border-gray-700/70 pt-4 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <h4 class="text-xs font-semibold uppercase tracking-wide text-gray-300">
+                    {{ t("sepa.wise_webhook_title") }}
+                  </h4>
+                  <div class="flex items-center gap-2">
+                    <button
+                      type="button"
+                      :disabled="wiseWorking || !settings?.wiseApiTokenSet"
+                      class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium disabled:opacity-60"
+                      @click="registerWiseWebhook"
+                    >
+                      {{ t("sepa.wise_webhook_register") }}
+                    </button>
+                    <button
+                      v-if="settings?.wiseWebhookRegistered"
+                      type="button"
+                      :disabled="wiseWorking"
+                      class="px-3 py-1.5 rounded-lg border border-red-500/40 text-red-400 hover:bg-red-500/10 text-xs font-medium disabled:opacity-60"
+                      @click="deleteWiseWebhook"
+                    >
+                      {{ t("sepa.wise_webhook_delete") }}
+                    </button>
+                  </div>
+                </div>
+                <p class="text-xs text-gray-400">{{ t("sepa.wise_webhook_hint") }}</p>
+                <p v-if="settings?.wiseWebhookRegistered" class="text-xs text-green-300">
+                  {{ t("sepa.wise_webhook_active") }}
+                </p>
+                <div v-if="settings?.wiseWebhookUrl" class="flex flex-wrap items-center gap-2">
+                  <code class="rounded-lg bg-gray-900 border border-gray-700 px-3 py-2 font-mono text-xs text-sky-300 break-all">{{ settings.wiseWebhookUrl }}</code>
+                  <button
+                    type="button"
+                    class="px-3 py-1.5 rounded-lg border border-gray-600 text-gray-200 hover:bg-gray-700 text-xs font-medium"
+                    @click="copyWiseWebhookUrl"
+                  >
+                    {{ wiseWebhookCopied ? t("sepa.bmail_copied") : t("sepa.wise_webhook_copy_url") }}
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -615,11 +933,25 @@ interface SepaSettings {
   bic: string | null;
   message: string | null;
   confirmationBackend: string;
+  supportedBackends?: string[];
   skQrVariant: string;
   amountTolerance: number;
   nopEnvironment: string;
   nopCertSet: boolean;
   fioTokenSet: boolean;
+  revolutEnvironment?: string;
+  revolutApiKeySet?: boolean;
+  revolutSigningKeySet?: boolean;
+  revolutPublicKeyPem?: string | null;
+  revolutWebhookRegistered?: boolean;
+  revolutWebhookUrl?: string | null;
+  wiseEnvironment?: string;
+  wiseApiTokenSet?: boolean;
+  wiseProfileId?: number | null;
+  wiseScaKeySet?: boolean;
+  wiseScaPublicKeyPem?: string | null;
+  wiseWebhookRegistered?: boolean;
+  wiseWebhookUrl?: string | null;
   checkoutConfirmEnabled: boolean;
   nopVatsk: string | null;
   nopPokladnica: string | null;
@@ -694,6 +1026,22 @@ const form = reactive({
 const certForm = reactive({ pfx_password: "", nop_environment: "INT" });
 const fioToken = ref("");
 const fioWorking = ref(false);
+const revolutForm = reactive({
+  environment: "PROD",
+  api_key: "",
+  webhook_secret: "",
+});
+const revolutWorking = ref(false);
+const revolutPublicKeyCopied = ref(false);
+const revolutWebhookCopied = ref(false);
+const wiseForm = reactive({
+  environment: "PROD",
+  api_token: "",
+  profile_id: "",
+});
+const wiseWorking = ref(false);
+const wisePublicKeyCopied = ref(false);
+const wiseWebhookCopied = ref(false);
 const certFiles = reactive<{ pfx: File | null; cert: File | null; key: File | null }>({
   pfx: null,
   cert: null,
@@ -703,6 +1051,11 @@ const pfxInput = ref<HTMLInputElement | null>(null);
 const certPemInput = ref<HTMLInputElement | null>(null);
 const keyPemInput = ref<HTMLInputElement | null>(null);
 
+const supportedBackends = computed(
+  () => settings.value?.supportedBackends ?? ["manual", "fio", "nop-mqtt", "nop-rest"],
+);
+const revolutSupported = computed(() => supportedBackends.value.includes("revolut"));
+const wiseSupported = computed(() => supportedBackends.value.includes("wise"));
 const savedBackend = computed(() => (settings.value?.configured ? settings.value.confirmationBackend : "manual"));
 const backendDirty = computed(
   () => !!settings.value?.configured && form.confirmation_backend !== settings.value.confirmationBackend,
@@ -712,6 +1065,8 @@ const isNopBackend = computed(() => form.confirmation_backend.startsWith("nop-")
 function backendLabel(backend: string): string {
   const key =
     backend === "fio" ? "sepa.backend_fio_short"
+    : backend === "revolut" ? "sepa.backend_revolut_short"
+    : backend === "wise" ? "sepa.backend_wise_short"
     : backend === "nop-mqtt" ? "sepa.backend_nop_mqtt_short"
     : backend === "nop-rest" ? "sepa.backend_nop_rest_short"
     : "sepa.backend_manual_short";
@@ -746,6 +1101,14 @@ function applySettings(data: SepaSettings) {
   form.amount_tolerance = data.amountTolerance;
   form.checkout_confirm_enabled = data.checkoutConfirmEnabled ?? false;
   certForm.nop_environment = data.nopEnvironment || "INT";
+  revolutForm.environment = data.revolutEnvironment || "PROD";
+  wiseForm.environment = data.wiseEnvironment || "PROD";
+  wiseForm.profile_id = data.wiseProfileId ? String(data.wiseProfileId) : "";
+}
+
+/** Update server-side status flags without clobbering unsaved form selections. */
+function syncSettingsOnly(data: SepaSettings) {
+  settings.value = data;
 }
 
 async function reload(refreshProbe = false) {
@@ -775,7 +1138,7 @@ async function reload(refreshProbe = false) {
 }
 
 function settingsPayload(backendOverride?: string) {
-  return {
+  const payload: Record<string, unknown> = {
     enabled: form.enabled,
     country_profile: form.country_profile,
     sk_qr_variant: form.sk_qr_variant,
@@ -788,6 +1151,13 @@ function settingsPayload(backendOverride?: string) {
     amount_tolerance: form.amount_tolerance || 0,
     nop_environment: certForm.nop_environment,
   };
+  if (revolutSupported.value) {
+    payload.revolut_environment = revolutForm.environment;
+  }
+  if (wiseSupported.value) {
+    payload.wise_environment = wiseForm.environment;
+  }
+  return payload;
 }
 
 async function saveSettings() {
@@ -797,11 +1167,32 @@ async function saveSettings() {
   // not be allowed to mutate what this Save was asked to persist.
   const chosenBackend = form.confirmation_backend;
   const wantsFio = chosenBackend === "fio";
+  const wantsRevolut = chosenBackend === "revolut";
+  const wantsWise = chosenBackend === "wise";
   const tokenInput = fioToken.value.trim();
+  const revolutKeyInput = revolutForm.api_key.trim();
+  const wiseTokenInput = wiseForm.api_token.trim();
+  const wiseProfileInput = String(wiseForm.profile_id ?? "").trim();
+  // The environments and both settings payloads are part of the same
+  // snapshot: an edit made while a request is in flight belongs to the next Save.
+  const revolutEnvironment = revolutForm.environment;
+  const wiseEnvironment = wiseForm.environment;
+  const initPayload = settingsPayload("manual");
+  const finalPayload = settingsPayload(chosenBackend);
 
   if (wantsFio && !settings.value?.fioTokenSet && !tokenInput) {
     fieldErrors.fio_token = t("sepa.fio_token_required");
     flashStore.error(t("sepa.fio_token_required"));
+    return;
+  }
+  if (wantsRevolut && !settings.value?.revolutApiKeySet && !revolutKeyInput) {
+    fieldErrors.revolut_api_key = t("sepa.revolut_api_key_required");
+    flashStore.error(t("sepa.revolut_api_key_required"));
+    return;
+  }
+  if (wantsWise && !settings.value?.wiseApiTokenSet && !wiseTokenInput) {
+    fieldErrors.wise_api_token = t("sepa.wise_api_token_required");
+    flashStore.error(t("sepa.wise_api_token_required"));
     return;
   }
   if (chosenBackend.startsWith("nop-") && !settings.value?.nopCertSet) {
@@ -812,19 +1203,53 @@ async function saveSettings() {
 
   saving.value = true;
   try {
-    // One Save does the whole Fio flow: a filled token is stored first
-    // (creating the settings row for a brand-new store when needed) and the
-    // settings follow - no separate "save token" step to forget. Only the
-    // final PUT below is authoritative for local state.
+    // One Save does the whole Fio/Revolut credential flow: filled credentials
+    // are stored first (creating the settings row for a brand-new store when
+    // needed) and the settings follow - syncSettingsOnly keeps server flags
+    // accurate on partial failure without clobbering unsaved form inputs.
     if (wantsFio && tokenInput) {
       if (!settings.value?.configured) {
-        await api.put(`/stores/${storeId.value}/sepa/settings`, settingsPayload("manual"));
+        const initRes = await api.put(`/stores/${storeId.value}/sepa/settings`, initPayload);
+        syncSettingsOnly(initRes.data?.data ?? initRes.data);
       }
-      await api.post(`/stores/${storeId.value}/sepa/fio-token`, { token: tokenInput });
-      fioToken.value = "";
+      const fioRes = await api.post(`/stores/${storeId.value}/sepa/fio-token`, { token: tokenInput });
+      syncSettingsOnly(fioRes.data?.data ?? fioRes.data);
+      if (fioToken.value.trim() === tokenInput) fioToken.value = "";
+    }
+    if (wantsRevolut && revolutKeyInput) {
+      if (!settings.value?.configured) {
+        const initRes = await api.put(`/stores/${storeId.value}/sepa/settings`, initPayload);
+        syncSettingsOnly(initRes.data?.data ?? initRes.data);
+      }
+      const revRes = await api.post(`/stores/${storeId.value}/sepa/revolut/credentials`, {
+        api_key: revolutKeyInput,
+        environment: revolutEnvironment,
+      });
+      syncSettingsOnly(revRes.data?.data ?? revRes.data);
+      if (revolutForm.api_key.trim() === revolutKeyInput) revolutForm.api_key = "";
+    }
+    if (wantsWise && (wiseTokenInput || wiseProfileInput !== String(settings.value?.wiseProfileId ?? ""))) {
+      if (!settings.value?.configured) {
+        const initRes = await api.put(`/stores/${storeId.value}/sepa/settings`, initPayload);
+        syncSettingsOnly(initRes.data?.data ?? initRes.data);
+      }
+      const wisePayload: Record<string, unknown> = {
+        environment: wiseEnvironment,
+      };
+      if (wiseTokenInput) {
+        wisePayload.api_token = wiseTokenInput;
+      }
+      if (wiseProfileInput !== "") {
+        wisePayload.profile_id = Number(wiseProfileInput);
+      } else if (settings.value?.wiseProfileId) {
+        wisePayload.clear_profile_id = true;
+      }
+      const wiseRes = await api.post(`/stores/${storeId.value}/sepa/wise/credentials`, wisePayload);
+      syncSettingsOnly(wiseRes.data?.data ?? wiseRes.data);
+      if (wiseForm.api_token.trim() === wiseTokenInput) wiseForm.api_token = "";
     }
 
-    const res = await api.put(`/stores/${storeId.value}/sepa/settings`, settingsPayload(chosenBackend));
+    const res = await api.put(`/stores/${storeId.value}/sepa/settings`, finalPayload);
     applySettings(res.data?.data ?? res.data);
     flashStore.success(t("sepa.settings_saved"));
   } catch (err: unknown) {
@@ -832,7 +1257,12 @@ async function saveSettings() {
       .response;
     if (response?.status === 422 && response.data?.errors) {
       for (const [key, messages] of Object.entries(response.data.errors)) {
-        fieldErrors[key] = messages[0] ?? "";
+        const mappedKey =
+          key === "api_key" ? "revolut_api_key"
+          : key === "api_token" ? "wise_api_token"
+          : key === "token" ? "fio_token"
+          : key;
+        fieldErrors[mappedKey] = messages[0] ?? "";
       }
     }
     flashStore.error(getApiErrorMessage(err, t("sepa.settings_save_failed")));
@@ -890,6 +1320,194 @@ async function clearFioToken() {
     flashStore.error(getApiErrorMessage(err, t("sepa.fio_token_clear_failed")));
   } finally {
     fioWorking.value = false;
+  }
+}
+
+async function clearRevolutCredentials() {
+  if (!window.confirm(t("sepa.revolut_credentials_clear_confirm"))) return;
+  revolutWorking.value = true;
+  try {
+    const res = await api.delete(`/stores/${storeId.value}/sepa/revolut/credentials`);
+    applySettings(res.data?.data ?? res.data);
+    flashStore.success(t("sepa.revolut_credentials_cleared"));
+  } catch (err: unknown) {
+    flashStore.error(getApiErrorMessage(err, t("sepa.revolut_credentials_clear_failed")));
+  } finally {
+    revolutWorking.value = false;
+  }
+}
+
+async function generateRevolutSigningKey() {
+  revolutWorking.value = true;
+  try {
+    const res = await api.post(`/stores/${storeId.value}/sepa/revolut/signing-key/generate`, {});
+    syncSettingsOnly(res.data?.data ?? res.data);
+    flashStore.success(t("sepa.revolut_signing_generated"));
+  } catch (err: unknown) {
+    flashStore.error(getApiErrorMessage(err, t("sepa.revolut_signing_generate_failed")));
+  } finally {
+    revolutWorking.value = false;
+  }
+}
+
+async function registerRevolutWebhook() {
+  revolutWorking.value = true;
+  try {
+    const res = await api.post(`/stores/${storeId.value}/sepa/revolut/webhook/register`, {});
+    syncSettingsOnly(res.data?.data ?? res.data);
+    flashStore.success(t("sepa.revolut_webhook_registered"));
+  } catch (err: unknown) {
+    flashStore.error(getApiErrorMessage(err, t("sepa.revolut_webhook_register_failed")));
+  } finally {
+    revolutWorking.value = false;
+  }
+}
+
+async function saveRevolutWebhookSecret() {
+  const secret = revolutForm.webhook_secret.trim();
+  if (!secret) return;
+  revolutWorking.value = true;
+  try {
+    const res = await api.post(`/stores/${storeId.value}/sepa/revolut/webhook/secret`, {
+      signing_secret: secret,
+    });
+    syncSettingsOnly(res.data?.data ?? res.data);
+    if (revolutForm.webhook_secret.trim() === secret) revolutForm.webhook_secret = "";
+    flashStore.success(t("sepa.revolut_webhook_secret_saved"));
+  } catch (err: unknown) {
+    flashStore.error(getApiErrorMessage(err, t("sepa.revolut_webhook_secret_save_failed")));
+  } finally {
+    revolutWorking.value = false;
+  }
+}
+
+async function deleteRevolutWebhook() {
+  if (!window.confirm(t("sepa.revolut_webhook_delete_confirm"))) return;
+  revolutWorking.value = true;
+  try {
+    const res = await api.delete(`/stores/${storeId.value}/sepa/revolut/webhook`);
+    syncSettingsOnly(res.data?.data ?? res.data);
+    flashStore.success(t("sepa.revolut_webhook_deleted"));
+  } catch (err: unknown) {
+    flashStore.error(getApiErrorMessage(err, t("sepa.revolut_webhook_delete_failed")));
+  } finally {
+    revolutWorking.value = false;
+  }
+}
+
+async function copyRevolutPublicKey() {
+  if (!settings.value?.revolutPublicKeyPem) return;
+  try {
+    await navigator.clipboard.writeText(settings.value.revolutPublicKeyPem);
+    revolutPublicKeyCopied.value = true;
+    setTimeout(() => (revolutPublicKeyCopied.value = false), 2000);
+  } catch {
+    flashStore.error(t("sepa.bmail_copy_failed"));
+  }
+}
+
+async function copyRevolutWebhookUrl() {
+  if (!settings.value?.revolutWebhookUrl) return;
+  try {
+    await navigator.clipboard.writeText(settings.value.revolutWebhookUrl);
+    revolutWebhookCopied.value = true;
+    setTimeout(() => (revolutWebhookCopied.value = false), 2000);
+  } catch {
+    flashStore.error(t("sepa.bmail_copy_failed"));
+  }
+}
+
+async function clearWiseCredentials() {
+  if (!window.confirm(t("sepa.wise_credentials_clear_confirm"))) return;
+  wiseWorking.value = true;
+  try {
+    const res = await api.delete(`/stores/${storeId.value}/sepa/wise/credentials`);
+    applySettings(res.data?.data ?? res.data);
+    flashStore.success(t("sepa.wise_credentials_cleared"));
+  } catch (err: unknown) {
+    flashStore.error(getApiErrorMessage(err, t("sepa.wise_credentials_clear_failed")));
+  } finally {
+    wiseWorking.value = false;
+  }
+}
+
+async function generateWiseScaKey() {
+  wiseWorking.value = true;
+  try {
+    const res = await api.post(`/stores/${storeId.value}/sepa/wise/sca-key/generate`, {});
+    syncSettingsOnly(res.data?.data ?? res.data);
+    flashStore.success(t("sepa.wise_sca_generated"));
+  } catch (err: unknown) {
+    flashStore.error(getApiErrorMessage(err, t("sepa.wise_sca_generate_failed")));
+  } finally {
+    wiseWorking.value = false;
+  }
+}
+
+async function clearWiseScaKey() {
+  if (!window.confirm(t("sepa.wise_sca_clear_confirm"))) return;
+  wiseWorking.value = true;
+  try {
+    const res = await api.delete(`/stores/${storeId.value}/sepa/wise/sca-key`);
+    syncSettingsOnly(res.data?.data ?? res.data);
+    flashStore.success(t("sepa.wise_sca_cleared"));
+  } catch (err: unknown) {
+    flashStore.error(getApiErrorMessage(err, t("sepa.wise_sca_clear_failed")));
+  } finally {
+    wiseWorking.value = false;
+  }
+}
+
+async function registerWiseWebhook() {
+  wiseWorking.value = true;
+  try {
+    const res = await api.post(`/stores/${storeId.value}/sepa/wise/webhook/register`, {});
+    const updated: SepaSettings = res.data?.data ?? res.data;
+    syncSettingsOnly(updated);
+    if (!String(wiseForm.profile_id ?? "").trim() && updated?.wiseProfileId) {
+      wiseForm.profile_id = String(updated.wiseProfileId);
+    }
+    flashStore.success(t("sepa.wise_webhook_registered"));
+  } catch (err: unknown) {
+    flashStore.error(getApiErrorMessage(err, t("sepa.wise_webhook_register_failed")));
+  } finally {
+    wiseWorking.value = false;
+  }
+}
+
+async function deleteWiseWebhook() {
+  if (!window.confirm(t("sepa.wise_webhook_delete_confirm"))) return;
+  wiseWorking.value = true;
+  try {
+    const res = await api.delete(`/stores/${storeId.value}/sepa/wise/webhook`);
+    syncSettingsOnly(res.data?.data ?? res.data);
+    flashStore.success(t("sepa.wise_webhook_deleted"));
+  } catch (err: unknown) {
+    flashStore.error(getApiErrorMessage(err, t("sepa.wise_webhook_delete_failed")));
+  } finally {
+    wiseWorking.value = false;
+  }
+}
+
+async function copyWiseScaPublicKey() {
+  if (!settings.value?.wiseScaPublicKeyPem) return;
+  try {
+    await navigator.clipboard.writeText(settings.value.wiseScaPublicKeyPem);
+    wisePublicKeyCopied.value = true;
+    setTimeout(() => (wisePublicKeyCopied.value = false), 2000);
+  } catch {
+    flashStore.error(t("sepa.bmail_copy_failed"));
+  }
+}
+
+async function copyWiseWebhookUrl() {
+  if (!settings.value?.wiseWebhookUrl) return;
+  try {
+    await navigator.clipboard.writeText(settings.value.wiseWebhookUrl);
+    wiseWebhookCopied.value = true;
+    setTimeout(() => (wiseWebhookCopied.value = false), 2000);
+  } catch {
+    flashStore.error(t("sepa.bmail_copy_failed"));
   }
 }
 

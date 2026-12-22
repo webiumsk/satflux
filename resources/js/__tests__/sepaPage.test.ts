@@ -160,6 +160,30 @@ describe("Sepa store page", () => {
         expect(nop.find("#sepa-fio-token").exists()).toBe(false);
         expect(nop.text()).toContain("VATSK-1234567890");
         expect(nop.text()).toContain("POKLADNICA-88812345678900001");
+
+        // Legacy 0.8.x plugin without supportedBackends hides Revolut option
+        expect(nop.find('option[value="revolut"]').exists()).toBe(false);
+
+        // Plugin 0.9.x advertising revolut in supportedBackends renders Revolut section
+        primeApi({
+            overrides: {
+                confirmationBackend: "revolut",
+                supportedBackends: ["manual", "fio", "revolut", "nop-mqtt", "nop-rest"],
+                revolutEnvironment: "SANDBOX",
+                revolutApiKeySet: true,
+                revolutSigningKeySet: true,
+                revolutPublicKeyPem: "-----BEGIN PUBLIC KEY-----\nTEST\n-----END PUBLIC KEY-----",
+                revolutWebhookRegistered: true,
+                revolutWebhookUrl: "https://satflux.org/plugins/sepa-instant-qr/webhooks/revolut/tok",
+            },
+        });
+        const revolut = await mountPage();
+        expect(revolut.find('option[value="revolut"]').exists()).toBe(true);
+        expect(revolut.find("#sepa-revolut-api-key").exists()).toBe(true);
+        expect(revolut.find("#sepa-revolut-public-key").exists()).toBe(true);
+        expect(revolut.text()).toContain("sepa.revolut_api_key_stored");
+        expect(revolut.text()).toContain("sepa.revolut_webhook_active");
+        expect(revolut.text()).toContain("https://satflux.org/plugins/sepa-instant-qr/webhooks/revolut/tok");
     });
 
     it("renders pending payment requests with a confirm action", async () => {
@@ -209,5 +233,162 @@ describe("Sepa store page", () => {
 
         expect(wrapper.text()).toContain("sepa.plugin_unavailable");
         expect(apiMock.get).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps unsaved Revolut selection when generating Ed25519 key and maps api_key 422 errors", async () => {
+        primeApi({
+            overrides: {
+                confirmationBackend: "manual",
+                supportedBackends: ["manual", "fio", "revolut", "nop-mqtt", "nop-rest"],
+                revolutApiKeySet: false,
+            },
+        });
+        apiMock.post.mockImplementation((url: string) => {
+            if (url.includes("/revolut/signing-key/generate")) {
+                return Promise.resolve({
+                    data: {
+                        data: {
+                            ...settings,
+                            confirmationBackend: "manual",
+                            revolutSigningKeySet: true,
+                            revolutPublicKeyPem: "-----BEGIN PUBLIC KEY-----\nNEW\n-----END PUBLIC KEY-----",
+                        },
+                    },
+                });
+            }
+            if (url.includes("/revolut/credentials")) {
+                return Promise.reject({
+                    response: { status: 422, data: { errors: { api_key: ["API key is too short."] } } },
+                });
+            }
+            return Promise.reject(new Error(`unexpected POST ${url}`));
+        });
+
+        const wrapper = await mountPage();
+        await wrapper.find("#sepa-backend").setValue("revolut");
+        await flushPromises();
+
+        const genBtn = wrapper.findAll("button").find((b) => b.text() === "sepa.revolut_signing_generate");
+        expect(genBtn).toBeDefined();
+        await genBtn!.trigger("click");
+        await flushPromises();
+
+        // Still on Revolut section (not clobbered back to manual) with generated public key visible
+        expect(wrapper.find<HTMLSelectElement>("#sepa-backend").element.value).toBe("revolut");
+        expect(wrapper.find("#sepa-revolut-public-key").exists()).toBe(true);
+
+        // Submitting a rejected api_key maps errors.api_key inline
+        await wrapper.find("#sepa-revolut-api-key").setValue("bad");
+        await wrapper.find("form").trigger("submit.prevent");
+        await flushPromises();
+        expect(wrapper.text()).toContain("API key is too short.");
+    });
+
+    it("renders Wise section when supported and maps api_token 422 errors inline", async () => {
+        primeApi({
+            overrides: {
+                confirmationBackend: "manual",
+                supportedBackends: ["manual", "fio", "revolut", "wise", "nop-mqtt", "nop-rest"],
+                wiseApiTokenSet: false,
+            },
+        });
+        apiMock.post.mockImplementation((url: string) => {
+            if (url.includes("/wise/sca-key/generate")) {
+                return Promise.resolve({
+                    data: {
+                        data: {
+                            ...settings,
+                            confirmationBackend: "manual",
+                            wiseScaKeySet: true,
+                            wiseScaPublicKeyPem: "-----BEGIN PUBLIC KEY-----\nWISE\n-----END PUBLIC KEY-----",
+                        },
+                    },
+                });
+            }
+            if (url.includes("/wise/credentials")) {
+                return Promise.reject({
+                    response: { status: 422, data: { errors: { api_token: ["API token is too short."] } } },
+                });
+            }
+            return Promise.reject(new Error(`unexpected POST ${url}`));
+        });
+
+        const wrapper = await mountPage();
+        expect(wrapper.find('option[value="wise"]').exists()).toBe(true);
+        await wrapper.find("#sepa-backend").setValue("wise");
+        await flushPromises();
+
+        const genBtn = wrapper.findAll("button").find((b) => b.text() === "sepa.wise_sca_generate");
+        expect(genBtn).toBeDefined();
+        await genBtn!.trigger("click");
+        await flushPromises();
+
+        expect(wrapper.find<HTMLSelectElement>("#sepa-backend").element.value).toBe("wise");
+        expect(wrapper.find("#sepa-wise-sca-public-key").exists()).toBe(true);
+
+        await wrapper.find("#sepa-wise-api-token").setValue("bad");
+        await wrapper.find("form").trigger("submit.prevent");
+        await flushPromises();
+        expect(wrapper.text()).toContain("API token is too short.");
+    });
+
+    it("preserves auto-detected wiseProfileId after webhook registration on subsequent Save", async () => {
+        primeApi({
+            overrides: {
+                confirmationBackend: "wise",
+                supportedBackends: ["manual", "fio", "revolut", "wise", "nop-mqtt", "nop-rest"],
+                wiseApiTokenSet: true,
+                wiseProfileId: null,
+                wiseWebhookRegistered: false,
+            },
+        });
+        const postPayloads: Array<{ url: string; body: unknown }> = [];
+        apiMock.post.mockImplementation((url: string, body: unknown) => {
+            postPayloads.push({ url, body });
+            if (url.includes("/wise/webhook/register")) {
+                return Promise.resolve({
+                    data: {
+                        data: {
+                            ...settings,
+                            confirmationBackend: "wise",
+                            wiseApiTokenSet: true,
+                            wiseProfileId: 222,
+                            wiseWebhookRegistered: true,
+                            wiseWebhookUrl: "https://satflux.org/plugins/sepa-instant-qr/webhooks/wise/wtok",
+                        },
+                    },
+                });
+            }
+            return Promise.resolve({ data: { data: settings } });
+        });
+        apiMock.put.mockResolvedValue({
+            data: {
+                data: {
+                    ...settings,
+                    confirmationBackend: "wise",
+                    wiseApiTokenSet: true,
+                    wiseProfileId: 222,
+                    wiseWebhookRegistered: true,
+                },
+            },
+        });
+
+        const wrapper = await mountPage();
+        const regBtn = wrapper.findAll("button").find((b) => b.text() === "sepa.wise_webhook_register");
+        expect(regBtn).toBeDefined();
+        await regBtn!.trigger("click");
+        await flushPromises();
+
+        expect(wrapper.find<HTMLInputElement>("#sepa-wise-profile-id").element.value).toBe("222");
+
+        // Saving settings next must NOT call POST /wise/credentials with clear_profile_id
+        await wrapper.find("form").trigger("submit.prevent");
+        await flushPromises();
+        expect(postPayloads.some((p) => p.url.includes("/wise/credentials"))).toBe(false);
+        // ...and the Save itself must have gone through, with Wise still selected.
+        const settingsPuts = apiMock.put.mock.calls.filter(([url]) => String(url).endsWith("/sepa/settings"));
+        expect(settingsPuts).toHaveLength(1);
+        expect(settingsPuts[0][1]).toMatchObject({ confirmation_backend: "wise" });
+        expect(wrapper.find<HTMLInputElement>("#sepa-wise-profile-id").element.value).toBe("222");
     });
 });

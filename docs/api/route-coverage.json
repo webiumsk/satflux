@@ -486,6 +486,81 @@
             "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
         },
         {
+            "route": "DELETE api/stores/{store}/sepa/revolut/credentials",
+            "action": "App\\Http\\Controllers\\SepaController@clearRevolutCredentials",
+            "middleware": [
+                "api",
+                "auth:sanctum",
+                "App\\Http\\Middleware\\RequireVerifiedEmail",
+                "throttle:api-user",
+                "App\\Http\\Middleware\\EnsureStoreOwnership",
+                "App\\Http\\Middleware\\AuditLog:sepa.revolut_credentials_cleared",
+                "throttle:10,1"
+            ],
+            "status": "excluded",
+            "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
+        },
+        {
+            "route": "DELETE api/stores/{store}/sepa/revolut/webhook",
+            "action": "App\\Http\\Controllers\\SepaController@deleteRevolutWebhook",
+            "middleware": [
+                "api",
+                "auth:sanctum",
+                "App\\Http\\Middleware\\RequireVerifiedEmail",
+                "throttle:api-user",
+                "App\\Http\\Middleware\\EnsureStoreOwnership",
+                "App\\Http\\Middleware\\AuditLog:sepa.revolut_webhook_deleted",
+                "throttle:10,1"
+            ],
+            "status": "excluded",
+            "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
+        },
+        {
+            "route": "DELETE api/stores/{store}/sepa/wise/credentials",
+            "action": "App\\Http\\Controllers\\SepaController@clearWiseCredentials",
+            "middleware": [
+                "api",
+                "auth:sanctum",
+                "App\\Http\\Middleware\\RequireVerifiedEmail",
+                "throttle:api-user",
+                "App\\Http\\Middleware\\EnsureStoreOwnership",
+                "App\\Http\\Middleware\\AuditLog:sepa.wise_credentials_cleared",
+                "throttle:10,1"
+            ],
+            "status": "excluded",
+            "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
+        },
+        {
+            "route": "DELETE api/stores/{store}/sepa/wise/sca-key",
+            "action": "App\\Http\\Controllers\\SepaController@clearWiseScaKey",
+            "middleware": [
+                "api",
+                "auth:sanctum",
+                "App\\Http\\Middleware\\RequireVerifiedEmail",
+                "throttle:api-user",
+                "App\\Http\\Middleware\\EnsureStoreOwnership",
+                "App\\Http\\Middleware\\AuditLog:sepa.wise_sca_key_cleared",
+                "throttle:10,1"
+            ],
+            "status": "excluded",
+            "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
+        },
+        {
+            "route": "DELETE api/stores/{store}/sepa/wise/webhook",
+            "action": "App\\Http\\Controllers\\SepaController@deleteWiseWebhook",
+            "middleware": [
+                "api",
+                "auth:sanctum",
+                "App\\Http\\Middleware\\RequireVerifiedEmail",
+                "throttle:api-user",
+                "App\\Http\\Middleware\\EnsureStoreOwnership",
+                "App\\Http\\Middleware\\AuditLog:sepa.wise_webhook_deleted",
+                "throttle:10,1"
+            ],
+            "status": "excluded",
+            "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
+        },
+        {
             "route": "DELETE api/stores/{store}/stripe/settings",
             "action": "App\\Http\\Controllers\\StripeController@deleteSettings",
             "middleware": [
@@ -5463,6 +5538,64 @@
             "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
         },
         {
+            "route": "POST api/stores/{store}/sepa/revolut/credentials",
+            "action": "App\\Http\\Controllers\\SepaController@setRevolutCredentials",
+            "middleware": [
+                "api",
+                "auth:sanctum",
+                "App\\Http\\Middleware\\RequireVerifiedEmail",
+                "throttle:api-user",
+                "App\\Http\\Middleware\\EnsureStoreOwnership",
+                "App\\Http\\Middleware\\AuditLog:sepa.revolut_credentials_set"
+            ],
+            "status": "excluded",
+            "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
+        },
+        {
+            "route": "POST api/stores/{store}/sepa/revolut/signing-key/generate",
+            "action": "App\\Http\\Controllers\\SepaController@generateRevolutSigningKey",
+            "middleware": [
+                "api",
+                "auth:sanctum",
+                "App\\Http\\Middleware\\RequireVerifiedEmail",
+                "throttle:api-user",
+                "App\\Http\\Middleware\\EnsureStoreOwnership",
+                "App\\Http\\Middleware\\AuditLog:sepa.revolut_signing_key_generated",
+                "throttle:10,1"
+            ],
+            "status": "excluded",
+            "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
+        },
+        {
+            "route": "POST api/stores/{store}/sepa/revolut/webhook/register",
+            "action": "App\\Http\\Controllers\\SepaController@registerRevolutWebhook",
+            "middleware": [
+                "api",
+                "auth:sanctum",
+                "App\\Http\\Middleware\\RequireVerifiedEmail",
+                "throttle:api-user",
+                "App\\Http\\Middleware\\EnsureStoreOwnership",
+                "App\\Http\\Middleware\\AuditLog:sepa.revolut_webhook_registered",
+                "throttle:10,1"
+            ],
+            "status": "excluded",
+            "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
+        },
+        {
+            "route": "POST api/stores/{store}/sepa/revolut/webhook/secret",
+            "action": "App\\Http\\Controllers\\SepaController@setRevolutWebhookSecret",
+            "middleware": [
+                "api",
+                "auth:sanctum",
+                "App\\Http\\Middleware\\RequireVerifiedEmail",
+                "throttle:api-user",
+                "App\\Http\\Middleware\\EnsureStoreOwnership",
+                "App\\Http\\Middleware\\AuditLog:sepa.revolut_webhook_secret_set"
+            ],
+            "status": "excluded",
+            "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
+        },
+        {
             "route": "POST api/stores/{store}/sepa/test",
             "action": "App\\Http\\Controllers\\SepaController@testBackend",
             "middleware": [
@@ -5471,6 +5604,51 @@
                 "App\\Http\\Middleware\\RequireVerifiedEmail",
                 "throttle:api-user",
                 "App\\Http\\Middleware\\EnsureStoreOwnership",
+                "throttle:10,1"
+            ],
+            "status": "excluded",
+            "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
+        },
+        {
+            "route": "POST api/stores/{store}/sepa/wise/credentials",
+            "action": "App\\Http\\Controllers\\SepaController@setWiseCredentials",
+            "middleware": [
+                "api",
+                "auth:sanctum",
+                "App\\Http\\Middleware\\RequireVerifiedEmail",
+                "throttle:api-user",
+                "App\\Http\\Middleware\\EnsureStoreOwnership",
+                "App\\Http\\Middleware\\AuditLog:sepa.wise_credentials_set",
+                "throttle:10,1"
+            ],
+            "status": "excluded",
+            "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
+        },
+        {
+            "route": "POST api/stores/{store}/sepa/wise/sca-key/generate",
+            "action": "App\\Http\\Controllers\\SepaController@generateWiseScaKey",
+            "middleware": [
+                "api",
+                "auth:sanctum",
+                "App\\Http\\Middleware\\RequireVerifiedEmail",
+                "throttle:api-user",
+                "App\\Http\\Middleware\\EnsureStoreOwnership",
+                "App\\Http\\Middleware\\AuditLog:sepa.wise_sca_key_generated",
+                "throttle:10,1"
+            ],
+            "status": "excluded",
+            "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
+        },
+        {
+            "route": "POST api/stores/{store}/sepa/wise/webhook/register",
+            "action": "App\\Http\\Controllers\\SepaController@registerWiseWebhook",
+            "middleware": [
+                "api",
+                "auth:sanctum",
+                "App\\Http\\Middleware\\RequireVerifiedEmail",
+                "throttle:api-user",
+                "App\\Http\\Middleware\\EnsureStoreOwnership",
+                "App\\Http\\Middleware\\AuditLog:sepa.wise_webhook_registered",
                 "throttle:10,1"
             ],
             "status": "excluded",

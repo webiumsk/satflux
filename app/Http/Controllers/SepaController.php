@@ -82,7 +82,7 @@ class SepaController extends Controller
         try {
             $settings = $this->sepaService->getSettings($store->btcpay_store_id, $userApiKey);
 
-            return response()->json(['data' => $settings]);
+            return response()->json(['data' => $this->hydrateSettings($settings)]);
         } catch (BtcPayException $e) {
             return $this->handleBtcPayError($e);
         }
@@ -97,11 +97,13 @@ class SepaController extends Controller
             'beneficiary' => 'required|string|max:70',
             'bic' => 'nullable|string|max:11',
             'message' => 'nullable|string|max:60',
-            'confirmation_backend' => 'required|string|in:manual,fio,nop-mqtt,nop-rest',
+            'confirmation_backend' => 'required|string|in:manual,fio,revolut,wise,nop-mqtt,nop-rest',
             'sk_qr_variant' => 'required|string|in:payme,bysquare',
             'checkout_confirm_enabled' => 'sometimes|boolean',
             'amount_tolerance' => 'required|numeric|min:0|max:10',
             'nop_environment' => 'nullable|string|in:INT,PROD',
+            'revolut_environment' => 'nullable|string|in:SANDBOX,PROD',
+            'wise_environment' => 'nullable|string|in:SANDBOX,PROD',
         ]);
 
         $payload = [
@@ -119,13 +121,19 @@ class SepaController extends Controller
         if (! empty($validated['nop_environment'])) {
             $payload['nopEnvironment'] = $validated['nop_environment'];
         }
+        if (! empty($validated['revolut_environment'])) {
+            $payload['revolutEnvironment'] = $validated['revolut_environment'];
+        }
+        if (! empty($validated['wise_environment'])) {
+            $payload['wiseEnvironment'] = $validated['wise_environment'];
+        }
 
         $userApiKey = $this->ownerApiKey($store);
 
         try {
             $settings = $this->sepaService->updateSettings($store->btcpay_store_id, $payload, $userApiKey);
 
-            return response()->json(['data' => $settings]);
+            return response()->json(['data' => $this->hydrateSettings($settings)]);
         } catch (BtcPayException $e) {
             return $this->handleBtcPayError($e);
         }
@@ -173,7 +181,7 @@ class SepaController extends Controller
         try {
             $settings = $this->sepaService->uploadCertificate($store->btcpay_store_id, $payload, $userApiKey);
 
-            return response()->json(['data' => $settings]);
+            return response()->json(['data' => $this->hydrateSettings($settings)]);
         } catch (BtcPayException $e) {
             return $this->handleBtcPayError($e);
         }
@@ -198,7 +206,7 @@ class SepaController extends Controller
                 $userApiKey
             );
 
-            return response()->json(['data' => $settings]);
+            return response()->json(['data' => $this->hydrateSettings($settings)]);
         } catch (BtcPayException $e) {
             return $this->handleBtcPayError($e);
         }
@@ -211,7 +219,237 @@ class SepaController extends Controller
         try {
             $settings = $this->sepaService->clearFioToken($store->btcpay_store_id, $userApiKey);
 
-            return response()->json(['data' => $settings]);
+            return response()->json(['data' => $this->hydrateSettings($settings)]);
+        } catch (BtcPayException $e) {
+            return $this->handleBtcPayError($e);
+        }
+    }
+
+    public function setRevolutCredentials(Request $request, Store $store): JsonResponse
+    {
+        if ($request->has('api_key')) {
+            $request->merge(['api_key' => trim((string) $request->input('api_key'))]);
+        }
+        $validated = $request->validate([
+            'api_key' => 'nullable|string|min:10|max:512',
+            'environment' => 'nullable|string|in:SANDBOX,PROD',
+            'signing_private_key_pem' => 'nullable|string|max:8192',
+        ]);
+
+        $payload = [];
+        if (($validated['api_key'] ?? '') !== '') {
+            $payload['apiKey'] = $validated['api_key'];
+        }
+        if (! empty($validated['environment'])) {
+            $payload['environment'] = $validated['environment'];
+        }
+        if (($validated['signing_private_key_pem'] ?? '') !== '') {
+            $payload['signingPrivateKeyPem'] = $validated['signing_private_key_pem'];
+        }
+
+        if ($payload === []) {
+            return response()->json([
+                'message' => 'Provide an API key, environment, or signing key to update.',
+            ], 422);
+        }
+
+        $userApiKey = $this->ownerApiKey($store);
+
+        try {
+            $settings = $this->sepaService->setRevolutCredentials($store->btcpay_store_id, $payload, $userApiKey);
+
+            return response()->json(['data' => $this->hydrateSettings($settings)]);
+        } catch (BtcPayException $e) {
+            return $this->handleBtcPayError($e);
+        }
+    }
+
+    public function clearRevolutCredentials(Store $store): JsonResponse
+    {
+        $userApiKey = $this->ownerApiKey($store);
+
+        try {
+            $settings = $this->sepaService->clearRevolutCredentials($store->btcpay_store_id, $userApiKey);
+
+            return response()->json(['data' => $this->hydrateSettings($settings)]);
+        } catch (BtcPayException $e) {
+            return $this->handleBtcPayError($e);
+        }
+    }
+
+    public function generateRevolutSigningKey(Store $store): JsonResponse
+    {
+        $userApiKey = $this->ownerApiKey($store);
+
+        try {
+            $settings = $this->sepaService->generateRevolutSigningKey($store->btcpay_store_id, $userApiKey);
+
+            return response()->json(['data' => $this->hydrateSettings($settings)]);
+        } catch (BtcPayException $e) {
+            return $this->handleBtcPayError($e);
+        }
+    }
+
+    public function registerRevolutWebhook(Store $store): JsonResponse
+    {
+        $userApiKey = $this->ownerApiKey($store);
+        $publicUrl = rtrim((string) config('services.btcpay.public_url', ''), '/');
+        // Always send an object (never JSON []) so ASP.NET Core [FromBody] binds cleanly.
+        $payload = ['publicBaseUrl' => $publicUrl !== '' ? $publicUrl : null];
+
+        try {
+            $settings = $this->sepaService->registerRevolutWebhook($store->btcpay_store_id, $payload, $userApiKey);
+
+            return response()->json(['data' => $this->hydrateSettings($settings)]);
+        } catch (BtcPayException $e) {
+            return $this->handleBtcPayError($e);
+        }
+    }
+
+    public function setRevolutWebhookSecret(Request $request, Store $store): JsonResponse
+    {
+        $request->merge(['signing_secret' => trim((string) $request->input('signing_secret'))]);
+        $validated = $request->validate([
+            'signing_secret' => 'required|string|min:8|max:256',
+        ]);
+
+        $userApiKey = $this->ownerApiKey($store);
+
+        try {
+            $settings = $this->sepaService->setRevolutWebhookSecret(
+                $store->btcpay_store_id,
+                ['signingSecret' => $validated['signing_secret']],
+                $userApiKey,
+            );
+
+            return response()->json(['data' => $this->hydrateSettings($settings)]);
+        } catch (BtcPayException $e) {
+            return $this->handleBtcPayError($e);
+        }
+    }
+
+    public function deleteRevolutWebhook(Store $store): JsonResponse
+    {
+        $userApiKey = $this->ownerApiKey($store);
+
+        try {
+            $settings = $this->sepaService->deleteRevolutWebhook($store->btcpay_store_id, $userApiKey);
+
+            return response()->json(['data' => $this->hydrateSettings($settings)]);
+        } catch (BtcPayException $e) {
+            return $this->handleBtcPayError($e);
+        }
+    }
+
+    public function setWiseCredentials(Request $request, Store $store): JsonResponse
+    {
+        if ($request->has('api_token')) {
+            $request->merge(['api_token' => trim((string) $request->input('api_token'))]);
+        }
+        $validated = $request->validate([
+            'api_token' => 'nullable|string|min:10|max:512',
+            'environment' => 'nullable|string|in:SANDBOX,PROD',
+            'profile_id' => 'nullable|integer|min:1',
+            'clear_profile_id' => 'sometimes|boolean',
+            'sca_private_key_pem' => 'nullable|string|max:16384',
+        ]);
+
+        $payload = [];
+        if (($validated['api_token'] ?? '') !== '') {
+            $payload['apiToken'] = $validated['api_token'];
+        }
+        if (! empty($validated['environment'])) {
+            $payload['environment'] = $validated['environment'];
+        }
+        if (isset($validated['profile_id'])) {
+            $payload['profileId'] = (int) $validated['profile_id'];
+        }
+        if (! empty($validated['clear_profile_id'])) {
+            $payload['clearProfileId'] = true;
+        }
+        if (($validated['sca_private_key_pem'] ?? '') !== '') {
+            $payload['scaPrivateKeyPem'] = $validated['sca_private_key_pem'];
+        }
+
+        if ($payload === []) {
+            return response()->json([
+                'message' => 'Provide an API token, environment, profile ID, or SCA key to update.',
+            ], 422);
+        }
+
+        $userApiKey = $this->ownerApiKey($store);
+
+        try {
+            $settings = $this->sepaService->setWiseCredentials($store->btcpay_store_id, $payload, $userApiKey);
+
+            return response()->json(['data' => $this->hydrateSettings($settings)]);
+        } catch (BtcPayException $e) {
+            return $this->handleBtcPayError($e);
+        }
+    }
+
+    public function clearWiseCredentials(Store $store): JsonResponse
+    {
+        $userApiKey = $this->ownerApiKey($store);
+
+        try {
+            $settings = $this->sepaService->clearWiseCredentials($store->btcpay_store_id, $userApiKey);
+
+            return response()->json(['data' => $this->hydrateSettings($settings)]);
+        } catch (BtcPayException $e) {
+            return $this->handleBtcPayError($e);
+        }
+    }
+
+    public function generateWiseScaKey(Store $store): JsonResponse
+    {
+        $userApiKey = $this->ownerApiKey($store);
+
+        try {
+            $settings = $this->sepaService->generateWiseScaKey($store->btcpay_store_id, $userApiKey);
+
+            return response()->json(['data' => $this->hydrateSettings($settings)]);
+        } catch (BtcPayException $e) {
+            return $this->handleBtcPayError($e);
+        }
+    }
+
+    public function clearWiseScaKey(Store $store): JsonResponse
+    {
+        $userApiKey = $this->ownerApiKey($store);
+
+        try {
+            $settings = $this->sepaService->clearWiseScaKey($store->btcpay_store_id, $userApiKey);
+
+            return response()->json(['data' => $this->hydrateSettings($settings)]);
+        } catch (BtcPayException $e) {
+            return $this->handleBtcPayError($e);
+        }
+    }
+
+    public function registerWiseWebhook(Store $store): JsonResponse
+    {
+        $userApiKey = $this->ownerApiKey($store);
+        $publicUrl = rtrim((string) config('services.btcpay.public_url', ''), '/');
+        $payload = ['publicBaseUrl' => $publicUrl !== '' ? $publicUrl : null];
+
+        try {
+            $settings = $this->sepaService->registerWiseWebhook($store->btcpay_store_id, $payload, $userApiKey);
+
+            return response()->json(['data' => $this->hydrateSettings($settings)]);
+        } catch (BtcPayException $e) {
+            return $this->handleBtcPayError($e);
+        }
+    }
+
+    public function deleteWiseWebhook(Store $store): JsonResponse
+    {
+        $userApiKey = $this->ownerApiKey($store);
+
+        try {
+            $settings = $this->sepaService->deleteWiseWebhook($store->btcpay_store_id, $userApiKey);
+
+            return response()->json(['data' => $this->hydrateSettings($settings)]);
         } catch (BtcPayException $e) {
             return $this->handleBtcPayError($e);
         }
@@ -224,7 +462,7 @@ class SepaController extends Controller
         try {
             $settings = $this->sepaService->deleteCertificate($store->btcpay_store_id, $userApiKey);
 
-            return response()->json(['data' => $settings]);
+            return response()->json(['data' => $this->hydrateSettings($settings)]);
         } catch (BtcPayException $e) {
             return $this->handleBtcPayError($e);
         }
@@ -310,6 +548,31 @@ class SepaController extends Controller
         $owner = $store->user;
 
         return $owner->getBtcPayApiKeyOrFail();
+    }
+
+    /**
+     * Resolve the public HTTPS webhook URL when BTCPay is reached over an
+     * internal Docker base_url and returns a relative revolutWebhookPath.
+     *
+     * @param  array<string, mixed>  $settings
+     * @return array<string, mixed>
+     */
+    private function hydrateSettings(array $settings): array
+    {
+        $publicUrl = rtrim((string) config('services.btcpay.public_url', ''), '/');
+        $hasHttpsPublicUrl = $publicUrl !== '' && str_starts_with(strtolower($publicUrl), 'https://');
+
+        foreach ([
+            'revolutWebhookPath' => 'revolutWebhookUrl',
+            'wiseWebhookPath' => 'wiseWebhookUrl',
+        ] as $pathKey => $urlKey) {
+            $path = $settings[$pathKey] ?? null;
+            if ($hasHttpsPublicUrl && is_string($path) && str_starts_with($path, '/plugins/sepa-instant-qr/webhooks/')) {
+                $settings[$urlKey] = $publicUrl.$path;
+            }
+        }
+
+        return $settings;
     }
 
     protected function handleBtcPayError(BtcPayException $e): JsonResponse

@@ -21,7 +21,15 @@ Automatické potvrzení vyžaduje ověřený původ z banky a shodu přijímací
 
 Provozovatel serveru musí nastavit důvěryhodné ověřování bankovních zpráv. Samotné doručení přes poskytovatele e-mailu neověřuje odesílající banku. Nepodporované formáty zpráv a starší verze pluginu vyžadují ruční kontrolu. Doba potvrzení závisí na doručení bankovního oznámení a zpracování; okamžité potvrzení není zaručeno. FIO používá interval kontroly omezený bankou.
 
-Podporované klasické textové zprávy Tatra banky mohou platbu potvrdit automaticky po ověření bankovního podpisu, účtu příjemce, reference, částky a měny. Jiné formáty, nepodepsané zprávy a e-maily SLSP vyžadují ruční ověření. Podpora je omezena na zdokumentovaný klasický formát; při změně bankovních oznámení kontaktujte provozovatele serveru. Automatické potvrzení přes Fio a NOP zůstává dostupné.
+Podporované klasické textové zprávy Tatra banky mohou platbu potvrdit automaticky po ověření bankovního podpisu, účtu příjemce, reference, částky a měny. Jiné formáty, nepodepsané zprávy a e-maily SLSP vyžadují ruční ověření. Podpora je omezena na zdokumentovaný klasický formát; při změně bankovních oznámení kontaktujte provozovatele serveru. Automatické potvrzení přes Fio, Revolut Business, Wise a NOP zůstává dostupné.
+
+## Revolut Business
+
+Obchody s pluginem SEPA Instant QR ve verzi 0.9.0 nebo novější mohou potvrzovat přijaté převody přímo přes **Revolut Business API** (vyžaduje tarif Revolut Business s přístupem k API - Grow nebo vyšší). Read-only API klíč z Revolut API Console stačí na 60sekundový záložní polling nebo ruční nastavení webhooku; automatická registrace webhooku na 1 klik vyžaduje i oprávnění zápisu webhooků. Pokud váš klíč vyžaduje podepisování požadavků, vygenerujte v nastavení SEPA podpisový pár Ed25519 a jeho veřejný klíč vložte k danému API klíči v Revolut API Console - samotné vygenerování páru ho v Revolutu nezaregistruje. Automatické potvrzení zaúčtuje pouze dokončené kredity, jejichž aktuální bankovní údaje v Revolutu odpovídají původnímu IBANu faktury.
+
+## Wise
+
+Obchody s pluginem SEPA Instant QR ve verzi 0.9.0 nebo novější mohou potvrzovat přijaté převody také přímo přes **Wise API** (osobní nebo firemní API token z Wise Settings -> API tokens). Pro účty v EHP/UK vygenerujte v nastavení SEPA podpisový pár RSA-2048 a veřejný klíč nahrajte ve Wise -> Settings -> API tokens -> Manage public keys, aby výpisy zůstatku automaticky prošly silným ověřením (PSD2 SCA). Volitelně zaregistrujte okamžitý webhook `balances#credit` (ověřovaný oficiálním RSA-SHA256 veřejným klíčem Wise) s 60sekundovým záložným pollingem. Automatické potvrzení zaúčtuje pouze ověřené kredity, jejichž strukturovaná reference (`paymentReference`) a aktuální Wise IBAN odpovídají původní faktuře. Dokumentace Wise API aktuálně omezuje přístup k výpisům zůstatku přes osobní tokeny na účty se sídlem v USA, Kanadě, Austrálii, na Novém Zélandu, v Singapuru a Malajsii. Po nastavení spusťte **Otestovat potvrzovací backend** - test načte výpis z vašeho účtu - a na automatické potvrzení přes Wise spoléhejte, jen když tento test projde.
 
 ## Kde je moje platba
 
