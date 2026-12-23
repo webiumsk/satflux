@@ -33,10 +33,14 @@ Náklad se uloží jako uhrazený dnem nákupu, v eurech a s identifikátorem ú
 
 ## Fotka účtenky
 
-K nákladu můžete uložit zmenšenou fotku. U účtenky, kterou eKasa nenašla, je u nahrané fotky uložení předem zapnuté. Fotky zabírají místo v synchronizovaných údajích. Zda k uchování dokladu stačí údaje z eKasa, si ověřte u účetního.
+Fotka se ukládá jen tehdy, když údaje nejsou potvrzené: eKasa účtenku nenašla, neodpověděla nebo jste změnili datum či částku. K nákladu se pak uloží zmenšená verze nahrané fotky; pokud jste kód naskenovali kamerou, fotku můžete přiložit. Fotka účtenky, která se shoduje s eKasa, se neukládá. Zda k uchování dokladu stačí údaje z eKasa, si ověřte u účetního.
+
+## Limit vytěžení
+
+Každá účtenka s údaji z eKasa, kterou přidáte do nákladů, použije jedno vytěžení ze stejného limitu jako čtení údajů ze souborů ISDOC a PDF. Zobrazení naskenované účtenky, její odstranění ani ruční vyplnění se nepočítá. Stránka zobrazuje počet zbývajících vytěžení; Enterprise limit nemá. Až vytěžení dojdou, zadejte účtenku jako běžný náklad.
 
 ## Soukromí
 
-Kód účtenky posílá k ověření váš prohlížeč přímo Finanční správě SR, ne přes Satflux. QR kód na fotce čte váš prohlížeč. Uložený náklad i fotka patří mezi vaše šifrované údaje.
+Kód účtenky posílá k ověření váš prohlížeč přímo Finanční správě SR, ne přes Satflux. Satflux dostane jen náhodné číslo k započítání skenu, nikdy ne kód účtenky ani její údaje. QR kód na fotce čte váš prohlížeč. Uložený náklad i fotka patří mezi vaše šifrované údaje.
 
 Skenování je dostupné při lokální fakturaci. Účtenky z jiných zemí přidejte jako běžný náklad.

@@ -33,10 +33,14 @@ Bloček uložený medzi nákladmi firmy sa druhýkrát nepridá. Na náklad s ro
 
 ## Fotka bločku
 
-K nákladu môžete uložiť zmenšenú fotku. Pri bločku, ktorý eKasa nenašla, je pri nahratej fotke uloženie vopred zapnuté. Fotky zaberajú miesto v synchronizovaných údajoch. Či vám na uchovanie dokladu stačia údaje z eKasa, si overte u účtovníka.
+Fotka sa ukladá iba vtedy, keď údaje nie sú potvrdené: eKasa bloček nenašla, neodpovedala alebo ste zmenili dátum či sumu. K nákladu sa vtedy uloží zmenšená verzia nahratej fotky; ak ste kód naskenovali kamerou, fotku môžete priložiť. Fotka bločku, ktorý sa zhoduje s eKasa, sa neukladá. Či vám na uchovanie dokladu stačia údaje z eKasa, si overte u účtovníka.
+
+## Limit vyťažení
+
+Každý bloček s údajmi z eKasa, ktorý pridáte do nákladov, použije jedno vyťaženie z rovnakého limitu ako čítanie údajov zo súborov ISDOC a PDF. Zobrazenie naskenovaného bločku, jeho odstránenie ani ručné vyplnenie sa nepočíta. Stránka zobrazuje počet zostávajúcich vyťažení; Enterprise limit nemá. Keď sa vyťaženia minú, zadajte bloček ako bežný náklad.
 
 ## Súkromie
 
-Kód bločku posiela na overenie váš prehliadač priamo Finančnej správe SR, nie cez Satflux. QR kód na fotke číta váš prehliadač. Uložený náklad aj fotka patria medzi vaše šifrované údaje.
+Kód bločku posiela na overenie váš prehliadač priamo Finančnej správe SR, nie cez Satflux. Satflux dostane iba náhodné číslo na započítanie skenu, nikdy nie kód bločku ani jeho údaje. QR kód na fotke číta váš prehliadač. Uložený náklad aj fotka patria medzi vaše šifrované údaje.
 
 Skenovanie je dostupné pri lokálnej fakturácii. Bločky z iných krajín pridajte ako bežný náklad.

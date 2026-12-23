@@ -61,11 +61,32 @@ class BusinessExpenseIsdocQuotaService
         throw ValidationException::withMessages(['quota' => [$message]]);
     }
 
-    public function recordExtraction(User $user, ?string $expenseId, ?string $companyId): void
+    /**
+     * Count a cash register receipt that the browser read itself. The random scan id makes a repeated
+     * request count once, also when the first one used the last extraction.
+     */
+    public function recordReceiptScan(User $user, string $scanId): void
     {
-        $this->withExtractionQuotaLock($user, function (User $lockedUser) use ($expenseId, $companyId) {
+        $this->withExtractionQuotaLock($user, function (User $lockedUser) use ($scanId) {
+            $counted = AuditLog::query()
+                ->where('user_id', $lockedUser->id)
+                ->where('action', self::EXTRACT_ACTION)
+                ->where('metadata->receipt_scan', $scanId)
+                ->exists();
+            if (! $counted) {
+                $this->recordExtraction($lockedUser, null, null, ['receipt_scan' => $scanId]);
+            }
+        }, requireQuota: false);
+    }
+
+    /** @param  array<string, string>  $metadata */
+    public function recordExtraction(User $user, ?string $expenseId, ?string $companyId, array $metadata = []): void
+    {
+        $this->withExtractionQuotaLock($user, function (User $lockedUser) use ($expenseId, $companyId, $metadata) {
             $snapshot = $this->snapshot($lockedUser);
-            $metadata = $companyId === null ? [] : ['company_id' => $companyId];
+            if ($companyId !== null) {
+                $metadata['company_id'] = $companyId;
+            }
 
             if ($snapshot['unlimited']) {
                 AuditLog::log(self::EXTRACT_ACTION, 'business_expense', $expenseId, $metadata, $lockedUser->id);
@@ -89,13 +110,14 @@ class BusinessExpenseIsdocQuotaService
     /**
      * Recheck quota after parsing, before persistence, while serializing this
      * user's usage and credit accounting. Side-effect callbacks run once.
+     * Without $requireQuota the callback itself checks the quota.
      *
      * @template T
      *
      * @param  Closure(User): T  $callback
      * @return T
      */
-    public function withExtractionQuotaLock(User $user, Closure $callback): mixed
+    public function withExtractionQuotaLock(User $user, Closure $callback, bool $requireQuota = true): mixed
     {
         $userQuery = $user->newQuery();
         $connection = $userQuery->getQuery()->getConnection();
@@ -117,7 +139,7 @@ class BusinessExpenseIsdocQuotaService
             throw new \LogicException('Expense extraction quota is unsupported for this database driver.');
         }
 
-        return $connection->transaction(function () use ($connection, $driver, $ownsTransaction, $userQuery, $user, $callback) {
+        return $connection->transaction(function () use ($connection, $driver, $ownsTransaction, $userQuery, $user, $callback, $requireQuota) {
             if ($driver === 'pgsql' && $ownsTransaction) {
                 $connection->statement('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
             } elseif ($driver === 'sqlite') {
@@ -128,7 +150,9 @@ class BusinessExpenseIsdocQuotaService
             }
 
             $lockedUser = $userQuery->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
-            $this->assertCanExtract($lockedUser);
+            if ($requireQuota) {
+                $this->assertCanExtract($lockedUser);
+            }
 
             return $callback($lockedUser);
         }, 1);

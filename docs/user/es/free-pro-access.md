@@ -3,7 +3,7 @@ title: Acceso PRO gratuito temporal
 category: reference
 order: 2
 meta_description: Requisitos, límites PRO y compras suspendidas durante el acceso PRO gratuito temporal.
-updated: 2026-10-14
+updated: 2026-12-23
 ---
 
 # Acceso PRO gratuito temporal
@@ -32,7 +32,7 @@ La promoción utiliza los límites PRO habituales:
 | Eventos con entradas | 3 por tienda |
 | Empresas de facturación propias | 2, más espacios adicionales existentes o límites especiales aplicables a la cuenta |
 | Direcciones Lightning alojadas y sorteos | Sin límite de cantidad PRO |
-| Extracciones ISDOC | Límite básico existente de 20 por cuenta, más créditos adquiridos anteriormente |
+| Extracciones ISDOC | Límite básico existente de 20 por cuenta, más créditos adquiridos anteriormente. Los [recibos escaneados](/documentation/scan-receipts) usan el mismo límite |
 
 Consulta el límite actual en tu cuenta y en la página de cada función. La promoción no reinicia las extracciones ISDOC utilizadas ni ofrece extracciones ilimitadas. Las empresas compartidas contigo no cuentan como empresas propias.
 

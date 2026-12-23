@@ -33,10 +33,14 @@ Ein Beleg, der bereits unter den Ausgaben der Firma ist, wird nicht erneut hinzu
 
 ## Foto des Belegs
 
-Sie können ein verkleinertes Foto zur Ausgabe speichern. Bei einem Beleg, den eKasa nicht gefunden hat, ist das Speichern eines hochgeladenen Fotos voreingestellt. Fotos belegen Platz in Ihren synchronisierten Daten. Fragen Sie Ihre Buchhaltung, ob die Angaben aus eKasa zur Aufbewahrung genügen.
+Ein Foto wird nur gespeichert, wenn die Angaben nicht bestätigt sind: eKasa hat den Beleg nicht gefunden, nicht geantwortet, oder Sie haben Datum oder Betrag geändert. Dann wird eine verkleinerte Version des hochgeladenen Fotos zur Ausgabe gespeichert; wenn Sie den Code mit der Kamera gescannt haben, können Sie ein Foto anhängen. Das Foto eines Belegs, der mit eKasa übereinstimmt, wird nicht gespeichert. Fragen Sie Ihre Buchhaltung, ob die Angaben aus eKasa zur Aufbewahrung genügen.
+
+## Limit für Auslesungen
+
+Jeder Beleg mit Angaben aus eKasa, den Sie zu den Ausgaben hinzufügen, verbraucht eine Auslesung aus demselben Limit wie das Auslesen von ISDOC- und PDF-Dateien. Einen gescannten Beleg anzusehen, zu entfernen oder von Hand auszufüllen verbraucht keine. Die Seite zeigt die verbleibenden Auslesungen; Enterprise hat kein Limit. Wenn keine mehr übrig sind, erfassen Sie den Beleg als normale Ausgabe.
 
 ## Datenschutz
 
-Ihr Browser sendet den Belegcode direkt an die slowakische Finanzverwaltung, nicht über Satflux. Den QR-Code auf einem Foto liest Ihr Browser. Die gespeicherte Ausgabe und das Foto gehören zu Ihren verschlüsselten Daten.
+Ihr Browser sendet den Belegcode direkt an die slowakische Finanzverwaltung, nicht über Satflux. Satflux erhält nur eine Zufallszahl, um den Scan zu zählen, nie den Belegcode oder dessen Angaben. Den QR-Code auf einem Foto liest Ihr Browser. Die gespeicherte Ausgabe und das Foto gehören zu Ihren verschlüsselten Daten.
 
 Das Scannen ist bei lokaler Rechnungsstellung verfügbar. Belege aus anderen Ländern fügen Sie als normale Ausgabe hinzu.

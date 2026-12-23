@@ -4905,6 +4905,20 @@
             "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
         },
         {
+            "route": "POST api/invoicing/ephemeral/expenses/receipt-scans",
+            "action": "App\\Http\\Controllers\\Invoicing\\EphemeralBusinessExpenseController@receiptScan",
+            "middleware": [
+                "api",
+                "auth:sanctum",
+                "App\\Http\\Middleware\\RequireVerifiedEmail",
+                "throttle:api-user",
+                "App\\Http\\Middleware\\EnsurePlanAllowsBusinessInvoicing",
+                "throttle:120,1,receipt-scans"
+            ],
+            "status": "excluded",
+            "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
+        },
+        {
             "route": "POST api/invoicing/ephemeral/isdoc",
             "action": "App\\Http\\Controllers\\Invoicing\\EphemeralBusinessDocumentController@isdocWithoutCompany",
             "middleware": [

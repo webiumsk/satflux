@@ -1,6 +1,6 @@
 import { effectScope } from 'vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { receiptReady, useReceiptScan } from '@/composables/useReceiptScan';
+import { receiptEdited, receiptNeedsPhoto, receiptReady, useReceiptScan } from '@/composables/useReceiptScan';
 import type { EkasaLookup, EkasaReceipt } from '@/utils/ekasaReceipt';
 
 const lookup = vi.hoisted(() => vi.fn());
@@ -23,7 +23,8 @@ describe('scanned receipts', () => {
     expect(scan.add(id(1), photo).status).toBe('added');
     expect(receiptReady(scan.entries.value[0]!)).toBe(false);
     await settle();
-    expect(scan.entries.value[0]).toMatchObject({ supplierName: 'Synthetic Shop', issueDate: '2026-12-13', total: '190.30', selected: true, keepPhoto: false });
+    expect(scan.entries.value[0]).toMatchObject({ supplierName: 'Synthetic Shop', issueDate: '2026-12-13', total: '190.30', selected: true });
+    expect(receiptNeedsPhoto(scan.entries.value[0]!)).toBe(false);
     expect(receiptReady(scan.entries.value[0]!)).toBe(true);
   });
 
@@ -52,7 +53,7 @@ describe('scanned receipts', () => {
     expect(answers).toHaveLength(2);
   });
 
-  it('leaves invoice payments and unknown receipts to the user, keeping the photo of an unknown one', async () => {
+  it('leaves invoice payments and unknown receipts to the user, asking for the photo of an unknown one', async () => {
     lookup.mockResolvedValueOnce(found({ kind: 'invoice_payment', invoiceNumber: '2026001' })).mockResolvedValueOnce({ status: 'not_found' });
     const scan = effectScope().run(useReceiptScan)!;
     scan.add(id(1));
@@ -61,8 +62,27 @@ describe('scanned receipts', () => {
     const [unknown, payment] = scan.entries.value;
     expect(payment!.selected).toBe(false);
     expect(receiptReady(payment!)).toBe(true);
-    expect(unknown).toMatchObject({ selected: false, keepPhoto: true, issueDate: '' });
+    expect(receiptNeedsPhoto(payment!)).toBe(false);
+    expect(unknown).toMatchObject({ selected: false, issueDate: '' });
+    expect(receiptNeedsPhoto(unknown!)).toBe(true);
+    expect(unknown!.scanId).not.toBe(payment!.scanId);
     expect(receiptReady(unknown!)).toBe(false);
+  });
+
+  it('needs a photo once the date or the amount differs from eKasa', async () => {
+    lookup.mockResolvedValue(found());
+    const scan = effectScope().run(useReceiptScan)!;
+    scan.add(id(1));
+    await settle();
+    const entry = scan.entries.value[0]!;
+    entry.supplierName = 'Renamed';
+    entry.total = '190.3';
+    expect(receiptEdited(entry)).toBe(false);
+    entry.total = '19.03';
+    expect(receiptNeedsPhoto(entry)).toBe(true);
+    entry.total = '190.30';
+    entry.issueDate = '2026-12-14';
+    expect(receiptNeedsPhoto(entry)).toBe(true);
   });
 
   it('never offers a document that is no purchase', async () => {

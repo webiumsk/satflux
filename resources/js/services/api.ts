@@ -961,6 +961,11 @@ export const invoicingApi = {
                 const { data } = await api.get<ApiEnvelope<T>>("/invoicing/ephemeral/expenses/isdoc-extract-quota");
                 return data.data;
             },
+            /** Counts a receipt read in the browser; the random id makes a repeated request count once. */
+            async countReceiptScan<T = unknown>(scanId: string): Promise<T> {
+                const { data } = await api.post<ApiEnvelope<T>>("/invoicing/ephemeral/expenses/receipt-scans", { scan_id: scanId }, { skipErrorFlash: true });
+                return data.data;
+            },
         },
         async list<T = unknown>(companyId: string, params: Record<string, unknown> = {}): Promise<T[]> {
             const { data } = await api.get<ApiEnvelope<T[]>>(`/invoicing/companies/${companyId}/expenses`, { params });

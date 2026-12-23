@@ -13,7 +13,8 @@ export type ScannedReceipt = {
     total: string;
     selected: boolean;
     photo: File | null;
-    keepPhoto: boolean;
+    /** Random, tells the extraction limit apart from a repeated request. Says nothing about the receipt. */
+    scanId: string;
     state: "review" | "saving" | "saved" | "photo_failed" | "failed";
     expenseId: string | null;
     errorKey: string | null;
@@ -40,8 +41,6 @@ export function useReceiptScan() {
             if (result.status !== "found") {
                 // An offline code states the date and the amount itself; the rest is up to the user.
                 entry.selected = false;
-                // Nothing else documents the purchase then.
-                entry.keepPhoto = entry.photo !== null;
                 return;
             }
             entry.receipt = result.receipt;
@@ -59,16 +58,13 @@ export function useReceiptScan() {
         if (!code) return { status: "unknown" };
         const known = entries.value.find((entry) => entry.key === code.key);
         if (known) {
-            if (photo && !known.photo && known.state === "review") {
-                known.photo = photo;
-                known.keepPhoto = known.lookup === "not_found" || known.lookup === "unavailable";
-            }
+            if (photo && !known.photo && known.state === "review") known.photo = photo;
             return { status: "repeated", entry: known };
         }
         entries.value.unshift({
             key: code.key, code, lookup: "waiting", receipt: null, supplierName: "",
             issueDate: code.kind === "offline" ? code.issueDate : "", total: code.kind === "offline" ? code.total : "",
-            selected: false, photo, keepPhoto: false, state: "review", expenseId: null, errorKey: null,
+            selected: false, photo, scanId: crypto.randomUUID(), state: "review", expenseId: null, errorKey: null,
         });
         const entry = entries.value[0]!;
         void lookUp(entry);
@@ -80,6 +76,16 @@ export function useReceiptScan() {
     }
 
     return { entries, unsaved, add, remove, lookUp };
+}
+
+/** Whether the user changed the date or the amount that eKasa states. */
+export function receiptEdited(entry: ScannedReceipt): boolean {
+    return entry.receipt !== null && (entry.issueDate !== entry.receipt.issueDate || Number(entry.total) !== Number(entry.receipt.total));
+}
+
+/** Only a receipt that eKasa does not confirm as entered needs its photo as evidence. */
+export function receiptNeedsPhoto(entry: ScannedReceipt): boolean {
+    return entry.lookup === "not_found" || entry.lookup === "unavailable" || receiptEdited(entry);
 }
 
 /** Whether the reviewed values are enough for an expense. */

@@ -1,0 +1,147 @@
+import { flushPromises, mount } from '@vue/test-utils';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ref } from 'vue';
+import ReceiptScan from '@/pages/invoicing/ReceiptScan.vue';
+import type { EkasaCode } from '@/utils/ekasaReceipt';
+
+const mocks = vi.hoisted(() => ({ lookup: vi.fn(), count: vi.fn(), quota: vi.fn(), save: vi.fn(), photo: vi.fn(), update: vi.fn() }));
+vi.mock('vue-i18n', async (original) => ({ ...(await original<typeof import('vue-i18n')>()), useI18n: () => ({ t: (key: string, values?: { count?: number }) => key.replace('invoicing.', '') + (values?.count ?? '') }) }));
+vi.mock('vue-router', () => ({ useRouter: () => ({ replace: vi.fn() }), onBeforeRouteLeave: vi.fn(), onBeforeRouteUpdate: mocks.update }));
+vi.mock('@/components/invoicing/InvoicingAppHeader.vue', () => ({ default: { template: '<i />' } }));
+vi.mock('@/components/invoicing/InvoicingPageShell.vue', () => ({ default: { template: '<div><slot /></div>' } }));
+vi.mock('@/components/invoicing/QrCameraScanner.vue', () => ({ default: { template: '<i />' } }));
+vi.mock('@/evolu/flags', () => ({ isInvoicingLocalFirst: () => true }));
+vi.mock('@/composables/useInvoicingLayout', () => ({ useInvoicingLayout: () => ({ companyId: ref('company-a'), rememberCompany: vi.fn() }) }));
+vi.mock('@/composables/useInvoicingExpenses', () => ({ useInvoicingExpenses: () => ({ evolu: {}, expenseRows: ref([]), refresh: vi.fn() }) }));
+vi.mock('@/evolu/manualExpenseAttachment', () => ({ saveManualExpenseAttachmentArchive: mocks.photo }));
+vi.mock('@/evolu/receiptExpenseImport', async (original) => ({
+  ...(await original<typeof import('@/evolu/receiptExpenseImport')>()), saveReceiptExpense: mocks.save, receiptAttachmentId: () => 'attachment',
+}));
+vi.mock('@/evolu/client', async () => ({ ...(await import('./expenseReconciliationTestSupport')).expenseTestQueryExports(), allContactsQuery: 'ui:contact' }));
+vi.mock('@/services/api', () => ({ invoicingApi: { expenses: { ephemeral: { countReceiptScan: mocks.count, isdocQuota: mocks.quota } } } }));
+vi.mock('@/utils/receiptPhoto', () => ({ readPhotoCodes: vi.fn(), compactReceiptPhoto: async (file: File) => file }));
+vi.mock('@/utils/ekasaReceipt', async (original) => ({ ...(await original<typeof import('@/utils/ekasaReceipt')>()), lookupEkasaReceipt: mocks.lookup }));
+
+const id = (digit: number) => `O-${String(digit).repeat(32)}`;
+const quota = (free_remaining: number) => ({ unlimited: false, free_remaining, purchased_credits: 0, can_extract: free_remaining > 0 });
+const exhausted = { response: { status: 422, data: { errors: { quota: ['limit'] } } } };
+
+/** Receipt 9 is unknown to eKasa; the others were bought on the day given by their digit. */
+async function scan(...digits: number[]) {
+  const page = mount(ReceiptScan, { global: { stubs: { RouterLink: true } } });
+  for (const digit of digits) {
+    await page.get('#receipt-code').setValue(id(digit));
+    await page.get('form').trigger('submit');
+    await flushPromises();
+  }
+  return page;
+}
+const save = async (page: Awaited<ReturnType<typeof scan>>) => { await page.get('.invoicing-btn-primary').trigger('click'); await flushPromises(); };
+const attach = async (field: ReturnType<Awaited<ReturnType<typeof scan>>['get']>) => {
+  Object.defineProperty(field.element, 'files', { value: [new File(['x'], 'receipt.jpg')] });
+  await field.trigger('change');
+};
+
+beforeEach(() => {
+  Object.values(mocks).forEach((mock) => mock.mockReset());
+  mocks.quota.mockResolvedValue(quota(5));
+  mocks.count.mockResolvedValue(quota(4));
+  mocks.save.mockImplementation(async (_evolu, _company, code: EkasaCode) => ({ ok: true, expenseId: `expense-${code.key}` }));
+  mocks.lookup.mockImplementation(async (code: EkasaCode) => code.key.includes('9') ? { status: 'not_found' } : { status: 'found', receipt: {
+    receiptId: code.key, kind: 'purchase', issueDate: `2026-12-0${code.key.at(-1)}`, total: '10.00', supplierName: 'Shop', registrationNumber: null,
+    taxId: null, vatId: null, invoiceNumber: null, vat: [], items: [],
+  } });
+});
+
+describe('receipt scanning page', () => {
+  it('counts a verified receipt when it is saved and offers no photo for it', async () => {
+    const page = await scan(1);
+    expect(page.text()).toContain('receipt_scan_quota5');
+    expect(mocks.count).not.toHaveBeenCalled();
+    expect(page.find('article input[type=file]').exists()).toBe(false);
+    await save(page);
+    expect(mocks.count).toHaveBeenCalledTimes(1);
+    expect(mocks.count.mock.calls[0]![0]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(mocks.save).toHaveBeenCalledTimes(1);
+    expect(page.text()).toContain('receipt_scan_quota4');
+    expect(mocks.photo).not.toHaveBeenCalled();
+  });
+
+  it('saves the photo of a receipt whose amount was changed, and drops it when the amount is put back', async () => {
+    const page = await scan(1, 2);
+    for (const article of page.findAll('article')) {
+      await article.get('input[type=number]').setValue('11');
+      await attach(article.get('input[type=file]'));
+    }
+    await page.findAll('article')[0]!.get('input[type=number]').setValue('10');
+    await save(page);
+    expect(mocks.save).toHaveBeenCalledTimes(2);
+    expect(mocks.photo).toHaveBeenCalledTimes(1);
+    expect(mocks.photo.mock.calls[0]![1]).toMatchObject({ expenseId: `expense-${id(1)}` });
+  });
+
+  it('stops at an exhausted limit but still saves a receipt filled in by hand', async () => {
+    const page = await scan(9, 1, 2);
+    const manual = page.findAll('article')[2]!;
+    await manual.get('input[type=date]').setValue('2026-12-20');
+    await manual.get('input[type=number]').setValue('5');
+    await manual.get('input[type=checkbox]').setValue(true);
+    mocks.count.mockRejectedValue(exhausted);
+    await save(page);
+    expect(mocks.count).toHaveBeenCalledTimes(1);
+    expect(mocks.save.mock.calls.map((call) => call[2].key)).toEqual([id(9)]);
+    expect(page.text()).toContain('receipt_scan_quota_exceeded');
+    expect(page.text()).toContain('receipt_scan_quota0');
+  });
+
+  it('keeps the batch as it is while it is being saved', async () => {
+    const page = await scan(1, 2);
+    let answer = (_value: unknown) => {};
+    mocks.count.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+    await save(page);
+    expect(page.text()).not.toContain('receipt_scan_remove');
+    answer(quota(4));
+    await flushPromises();
+    expect(mocks.save).toHaveBeenCalledTimes(2);
+    expect(page.text()).toContain('receipt_scan_remove');
+  });
+
+  it('offers another photo when the first one could not be saved', async () => {
+    const page = await scan(1);
+    await page.get('article input[type=number]').setValue('11');
+    await attach(page.get('article input[type=file]'));
+    mocks.photo.mockRejectedValueOnce(new Error('damaged'));
+    await save(page);
+    expect(page.text()).toContain('receipt_scan_status_photo_failed');
+    expect(page.find('article input[type=file]').exists()).toBe(true);
+    await page.findAll('button').find((button) => button.text() === 'common.retry')!.trigger('click');
+    await flushPromises();
+    expect(mocks.save).toHaveBeenCalledTimes(1);
+    expect(mocks.photo).toHaveBeenCalledTimes(2);
+    expect(page.text()).toContain('receipt_scan_status_saved');
+  });
+
+  it('never carries receipts over to another company', async () => {
+    const page = await scan(1);
+    const guard = mocks.update.mock.calls[0]![0] as (to: unknown, from: unknown) => boolean;
+    const [from, to] = ['company-a', 'company-b'].map((companyId) => ({ params: { companyId } }));
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    expect(guard(to, from)).toBe(false);
+    expect(page.findAll('article')).toHaveLength(1);
+    expect(guard(to, from)).toBe(true);
+    await flushPromises();
+    expect(page.findAll('article')).toHaveLength(0);
+    confirm.mockRestore();
+  });
+
+  it('repeats a failed count under the same id', async () => {
+    const page = await scan(1);
+    mocks.count.mockRejectedValueOnce(new Error('Network Error'));
+    await save(page);
+    expect(page.text()).toContain('receipt_scan_count_failed');
+    expect(mocks.save).not.toHaveBeenCalled();
+    await save(page);
+    expect(mocks.save).toHaveBeenCalledTimes(1);
+    expect(mocks.count.mock.calls[0]).toEqual(mocks.count.mock.calls[1]);
+  });
+});

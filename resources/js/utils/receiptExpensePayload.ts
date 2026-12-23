@@ -1,4 +1,4 @@
-import type { ScannedReceipt } from "@/composables/useReceiptScan";
+import { receiptEdited, type ScannedReceipt } from "@/composables/useReceiptScan";
 import type { ExpenseSavePayload } from "@/evolu/expenseCrud";
 
 const NOTE_LIMIT = 4_000;
@@ -14,6 +14,7 @@ function receiptNote(entry: ScannedReceipt, t: Translate): string {
     const receipt = entry.receipt;
     if (!receipt) return t("invoicing.receipt_scan_note_unverified");
     const lines = [t("invoicing.receipt_scan_note_source")];
+    if (receiptEdited(entry)) lines.push(t("invoicing.receipt_scan_note_edited", { date: receipt.issueDate, total: receipt.total }));
     const ids = [["receipt_scan_note_ico", receipt.registrationNumber], ["receipt_scan_note_dic", receipt.taxId],
         ["receipt_scan_note_vat_id", receipt.vatId]] as const;
     const known = ids.flatMap(([key, value]) => value ? [`${t(`invoicing.${key}`)}: ${value}`] : []);

@@ -450,6 +450,9 @@ Route::middleware(['auth:sanctum', RequireVerifiedEmail::class, 'throttle:api-us
                 ->middleware('throttle:10,1');
             Route::post('/ephemeral/expenses/extract', [EphemeralBusinessExpenseController::class, 'extract'])
                 ->middleware('throttle:10,1');
+            // Own prefix: scanning a pile of receipts must not use up the limit of file extraction.
+            Route::post('/ephemeral/expenses/receipt-scans', [EphemeralBusinessExpenseController::class, 'receiptScan'])
+                ->middleware('throttle:120,1,receipt-scans');
             Route::get('/ephemeral/expenses/isdoc-extract-quota', [EphemeralBusinessExpenseController::class, 'quota'])
                 ->middleware('throttle:30,1');
             Route::post('/companies', [CompanyController::class, 'store'])

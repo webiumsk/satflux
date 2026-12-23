@@ -33,10 +33,14 @@ Un recibo que ya está entre los gastos de la empresa no se añade otra vez. La 
 
 ## Foto del recibo
 
-Puede guardar una foto reducida con el gasto. Si eKasa no encontró el recibo, guardar la foto subida viene activado. Las fotos ocupan espacio en sus datos sincronizados. Pregunte a su contable si los datos de eKasa bastan como justificante.
+La foto solo se guarda cuando los datos no están confirmados: eKasa no encontró el recibo, no respondió, o usted cambió la fecha o el importe. Entonces se guarda con el gasto una versión reducida de la foto subida; si escaneó el código con la cámara, puede adjuntar una. La foto de un recibo que coincide con eKasa no se guarda. Pregunte a su contable si los datos de eKasa bastan como justificante.
+
+## Límite de extracciones
+
+Cada recibo con datos de eKasa que añade a los gastos usa una extracción del mismo límite que la lectura de archivos ISDOC y PDF. Ver un recibo escaneado, quitarlo o completarlo a mano no usa ninguna. La página muestra las extracciones restantes; Enterprise no tiene límite. Cuando se agoten, introduzca el recibo como un gasto normal.
 
 ## Privacidad
 
-Su navegador envía el código del recibo directamente a la Administración Financiera eslovaca, no a través de Satflux. El código QR de una foto se lee en su navegador. El gasto guardado y la foto forman parte de sus datos cifrados.
+Su navegador envía el código del recibo directamente a la Administración Financiera eslovaca, no a través de Satflux. Satflux solo recibe un número aleatorio para contar el escaneo, nunca el código del recibo ni sus datos. El código QR de una foto se lee en su navegador. El gasto guardado y la foto forman parte de sus datos cifrados.
 
 El escaneo está disponible con la facturación local. Añada los recibos de otros países como gastos normales.

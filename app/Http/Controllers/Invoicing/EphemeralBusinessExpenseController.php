@@ -73,4 +73,15 @@ class EphemeralBusinessExpenseController extends Controller
             'quota' => $this->isdocQuotaService->snapshot($user),
         ]);
     }
+
+    /** Counts a receipt read in the browser. Nothing about the receipt is accepted. */
+    public function receiptScan(Request $request): JsonResponse
+    {
+        $data = $request->validate(array_merge(self::IDENTITY_RULES, ['scan_id' => ['required', 'string', 'uuid']]));
+
+        $user = $request->user();
+        $this->isdocQuotaService->recordReceiptScan($user, strtolower($data['scan_id']));
+
+        return response()->json(['data' => $this->isdocQuotaService->snapshot($user)]);
+    }
 }

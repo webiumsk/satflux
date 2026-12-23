@@ -10,9 +10,13 @@ The work is split. The first change is the scanning page on one device. The seco
 code on the computer carries a short-lived upload permission and a public key, and the server holds only
 encrypted receipts until the computer takes them over. Receipts of other countries follow later.
 
-Defaults proposed to the owner and not confirmed yet: a photo is kept by default only for a receipt that
-eKasa does not know, receipts are saved after a review instead of automatically, and scanning does not use
-the extraction quota.
+Decided by the owner on 2026-12-23: a photo is stored only when there is a discrepancy, that is, when eKasa
+does not confirm the receipt or the reviewed date or amount differs from it. Scanned receipts are saved to
+expenses. Scans count toward the extraction quota.
+
+Implementation choices: receipts are saved with one click after a review, not automatically. The quota is
+used when a receipt with details from eKasa is saved, not when it is scanned, and the server learns only a
+random id of the scan. Receipts filled in by hand are not counted.
 
 ## Bitcoin invoices in a separate number series - 2026-12-14
 

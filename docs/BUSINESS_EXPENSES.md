@@ -95,7 +95,7 @@ Parser: [`BusinessExpenseIsdocImportService`](../app/Services/Invoicing/Business
 `/invoicing/companies/:companyId/expenses/scan` (local-first only) reads the QR codes of Slovak
 receipts from a camera, photos or a handheld reader. The browser looks each receipt up at the public
 verification service of the Financial Administration (`resources/js/utils/ekasaReceipt.ts`); no receipt
-data passes through Satflux and no extraction quota is used. The service is not documented: answers are
+data passes through Satflux. The service is not documented: answers are
 validated, requests run one at a time with two retries, and every receipt can be completed by hand.
 
 - The same receipt has the same stable expense id in a company, and its identifier is the external number,
@@ -104,6 +104,11 @@ validated, requests run one at a time with two retries, and every receipt can be
   payment (`UF`) are refused; an invoice payment is never selected in advance.
 - VAT comes from `vatSummary`. The older `vatRateBasic` and `taxBase*` fields are empty or state a former rate.
 - Tax numbers, VAT rows and items are kept in the note, because expenses have no fields for them.
+- Saving a receipt with details from eKasa uses one unit of the extraction quota. The page sends only a random
+  id to `POST /api/invoicing/ephemeral/expenses/receipt-scans`, before the expense is written; the same id
+  counts once. Receipts filled in by hand are not counted.
+- A photo is stored only when eKasa does not confirm the receipt or the user changed its date or amount; the
+  note then states the values of eKasa.
 - The camera policy belongs to the document response. A camera route needs `meta.camera` in the router and
   its path in the `$satflux_camera_allowlist` map of `docker/nginx/prod.conf` and `standalone.conf`.
 

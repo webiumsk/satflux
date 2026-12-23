@@ -33,10 +33,14 @@ A receipt that is already among the expenses of the company is not added again. 
 
 ## Photo of the receipt
 
-You can save a reduced photo with the expense. For a receipt that eKasa did not find, saving an uploaded photo is switched on in advance. Photos take up space in your synchronized data. Ask your accountant whether the details from eKasa are enough to keep as a record.
+A photo is saved only when the details are not confirmed: eKasa did not find the receipt, did not respond, or you changed the date or the amount. A reduced version of the uploaded photo is then saved with the expense, and you can attach one if you scanned the code by camera. The photo of a receipt that matches eKasa is not saved. Ask your accountant whether the details from eKasa are enough to keep as a record.
+
+## Extraction limit
+
+Each receipt with details from eKasa that you add to expenses uses one extraction from the same limit as reading data from ISDOC and PDF files. Looking at a scanned receipt, removing it, or filling one in by hand uses none. The page shows how many extractions you have left; Enterprise has no limit. When none are left, enter the receipt as an ordinary expense.
 
 ## Privacy
 
-Your browser sends the receipt code directly to the Slovak Financial Administration, not through Satflux. The QR code on a photo is read in your browser. The saved expense and photo are part of your encrypted data.
+Your browser sends the receipt code directly to the Slovak Financial Administration, not through Satflux. Satflux receives only a random number that counts the scan, never the receipt code or its details. The QR code on a photo is read in your browser. The saved expense and photo are part of your encrypted data.
 
 Scanning is available with local-first invoicing. Add receipts from other countries as ordinary expenses.

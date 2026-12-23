@@ -12,6 +12,7 @@ use App\Services\Invoicing\BusinessExpenseIsdocQuotaService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -51,6 +52,7 @@ class EphemeralBusinessExpenseTest extends TestCase
             'detect' => ['POST', 'detect-isdoc'],
             'extract' => ['POST', 'extract'],
             'quota' => ['GET', 'isdoc-extract-quota'],
+            'receipt scan' => ['POST', 'receipt-scans'],
         ];
     }
 
@@ -170,6 +172,52 @@ class EphemeralBusinessExpenseTest extends TestCase
         $this->assertSame(7, (int) ExpenseIsdocCreditBalance::where('user_id', $other->id)->value('balance'));
         $this->assertSame(['billing' => 'purchased'], AuditLog::where('user_id', $this->user->id)->sole()->metadata);
         $this->assertNothingStored();
+    }
+
+    #[Test]
+    public function a_receipt_scan_counts_once_even_when_it_used_the_last_extraction(): void
+    {
+        config(['invoicing.expense_isdoc_extract_free_limit' => 1]);
+        ExpenseIsdocCreditBalance::create(['user_id' => $this->user->id, 'balance' => 1]);
+        $this->actingAs($this->user);
+        $scan = fn (string $id) => $this->postJson(self::ROOT.'receipt-scans', ['scan_id' => $id]);
+        [$first, $second, $third] = [(string) Str::uuid(), (string) Str::uuid(), (string) Str::uuid()];
+
+        $scan($first)->assertOk()->assertJsonPath('data.used', 1)->assertJsonPath('data.purchased_credits', 1);
+        $scan(strtoupper($first))->assertOk()->assertJsonPath('data.purchased_credits', 1);
+        $scan($second)->assertOk()->assertJsonPath('data.purchased_credits', 0)->assertJsonPath('data.can_extract', false);
+        $scan($second)->assertOk();
+        $scan($third)->assertUnprocessable()->assertJsonValidationErrors('quota');
+
+        $this->assertSame([
+            ['receipt_scan' => $first, 'billing' => 'free'],
+            ['receipt_scan' => $second, 'billing' => 'purchased'],
+        ], AuditLog::where('action', BusinessExpenseIsdocQuotaService::EXTRACT_ACTION)->orderBy('id')->get()->pluck('metadata')->all());
+        $this->assertNothingStored();
+    }
+
+    #[Test]
+    public function one_users_scan_id_does_not_answer_for_another_user(): void
+    {
+        $id = (string) Str::uuid();
+        AuditLog::log(BusinessExpenseIsdocQuotaService::EXTRACT_ACTION, 'business_expense', null, ['receipt_scan' => $id, 'billing' => 'free'], User::factory()->create()->id);
+        $this->actingAs($this->user)->postJson(self::ROOT.'receipt-scans', ['scan_id' => $id])
+            ->assertOk()->assertJsonPath('data.used', 1);
+    }
+
+    #[Test]
+    public function a_receipt_scan_needs_a_uuid_and_leaves_the_extraction_rate_limit_alone(): void
+    {
+        $this->actingAs($this->user);
+        foreach ([[], ['scan_id' => 'O-'.str_repeat('1', 32)], ['scan_id' => ['x']]] as $payload) {
+            $this->postJson(self::ROOT.'receipt-scans', $payload)->assertUnprocessable()->assertJsonValidationErrors('scan_id');
+        }
+        $this->assertDatabaseCount('audit_logs', 0);
+        for ($i = 0; $i < 11; $i++) {
+            $this->postJson(self::ROOT.'receipt-scans', ['scan_id' => (string) Str::uuid()])->assertOk();
+        }
+        $this->fakeExtraction();
+        $this->postJson(self::ROOT.'extract', ['file' => $this->pdf()])->assertOk()->assertJsonPath('quota.used', 12);
     }
 
     #[Test]
