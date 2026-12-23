@@ -128,6 +128,18 @@ joi18.3.1 because mailauth's original18.3.0 has
 [GHSA-4528-x5fx-h6hg](https://github.com/advisories/GHSA-4528-x5fx-h6hg).
 Do not use an automatic major downgrade from `npm audit fix --force`.
 
+The override also pins domutils4.1.2. mailparser3.14.1 (and its latest release
+alike) reaches domutils3.x through htmlparser210.1.0 and html-to-text, and every
+domutils up to4.0.2 has denial-of-service advisories for deeply nested HTML
+([GHSA-42h4-gpjh-8xhf](https://github.com/advisories/GHSA-42h4-gpjh-8xhf) and
+five more) - the path the company extractor takes for an HTML-only message.
+domutils4 is ESM-only and htmlparser2 loads it with `require()`, which needs
+Node22.12 or newer (`engines` says so); check `node --version` in the PHP
+container before deploying. Drop the override once mailparser ships an
+htmlparser2 that depends on a fixed domutils itself. The remaining moderate
+advisory (fast-xml-parser through mailauth) needs a mailauth release outside
+the exact pin and is left for a deliberate upgrade.
+
 `npm test` executes Node's test runner with real synthetic DKIM signatures and
 fake DNS. Keys are generated in memory, never committed, printed or written to
 disk. Tests cover actual CLI execution, tampering, forged result headers,

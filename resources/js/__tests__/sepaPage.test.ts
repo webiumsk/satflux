@@ -332,6 +332,27 @@ describe("Sepa store page", () => {
         expect(wrapper.text()).toContain("API token is too short.");
     });
 
+    it("explains the two kinds of Wise token, with the warning, only in the Wise section", async () => {
+        primeApi({
+            overrides: {
+                confirmationBackend: "wise",
+                supportedBackends: ["manual", "fio", "revolut", "wise", "nop-mqtt", "nop-rest"],
+                wiseApiTokenSet: false,
+            },
+        });
+        const wrapper = await mountPage();
+
+        const notice = wrapper.find('[data-testid="sepa-wise-token-notice"]');
+        expect(notice.exists()).toBe(true);
+        expect(notice.text()).toContain("sepa.wise_token_notice_readonly");
+        expect(notice.text()).toContain("sepa.wise_token_notice_full");
+        expect(notice.text()).toContain("sepa.wise_token_notice_warning");
+
+        primeApi({ overrides: { confirmationBackend: "manual" } });
+        const other = await mountPage();
+        expect(other.find('[data-testid="sepa-wise-token-notice"]').exists()).toBe(false);
+    });
+
     it("preserves auto-detected wiseProfileId after webhook registration on subsequent Save", async () => {
         primeApi({
             overrides: {

@@ -575,8 +575,32 @@ class SepaController extends Controller
         return $settings;
     }
 
+    /**
+     * What the plugin answers when the bank of a store did not carry a
+     * request out (webhook registration): the bank refused the credentials,
+     * refused the request, or gave no usable answer.
+     */
+    private const BANK_FAILURE_CODES = [
+        'sepa-bank-unauthorized',
+        'sepa-bank-refused',
+        'sepa-bank-unavailable',
+    ];
+
     protected function handleBtcPayError(BtcPayException $e): JsonResponse
     {
+        // The plugin reports these as 502, which would reach the merchant as
+        // a bare "server error". Neither BTCPay nor this application failed:
+        // the bank said no, and the merchant can act on that (another API
+        // token, try later). So it is answered as a request that could not be
+        // carried out, with the kind of failure and the bank's own status and
+        // short code - the page words the message from them.
+        if (in_array($e->getErrorCode(), self::BANK_FAILURE_CODES, true)) {
+            return response()->json([
+                'message' => 'The bank did not carry out the request.',
+                'code' => $e->getErrorCode(),
+            ] + $e->getDetails(), 422);
+        }
+
         $statusCode = $e->getStatusCode() ?: 500;
 
         return response()->json(['message' => $e->getMessage()], $statusCode);

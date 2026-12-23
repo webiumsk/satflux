@@ -411,6 +411,18 @@
               <h3 class="text-sm font-semibold text-white">{{ t("sepa.wise_title") }}</h3>
               <p class="text-xs text-gray-400">{{ t("sepa.wise_hint") }}</p>
 
+              <!-- Which token does what, and what the stronger one risks -->
+              <div
+                class="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 space-y-2 text-sm text-amber-200"
+                role="note"
+                data-testid="sepa-wise-token-notice"
+              >
+                <p class="font-semibold text-amber-300">{{ t("sepa.wise_token_notice_title") }}</p>
+                <p>{{ t("sepa.wise_token_notice_readonly") }}</p>
+                <p>{{ t("sepa.wise_token_notice_full") }}</p>
+                <p class="font-semibold text-amber-300">{{ t("sepa.wise_token_notice_warning") }}</p>
+              </div>
+
               <div
                 v-if="settings?.wiseApiTokenSet"
                 class="bg-green-500/10 border border-green-500/30 rounded-xl p-3 text-sm text-green-300"
@@ -922,6 +934,7 @@ import { useStorePageShell } from "../../composables/useStorePageShell";
 import { useAppsStore } from "../../store/apps";
 import { useFlashStore } from "../../store/flash";
 import { getApiErrorMessage } from "../../composables/useApiError";
+import { describeSepaBankFailure } from "../../utils/sepaBankFailure";
 import api from "../../services/api";
 
 interface SepaSettings {
@@ -1350,6 +1363,13 @@ async function generateRevolutSigningKey() {
   }
 }
 
+// A registration the bank refused says why (and what to do about it);
+// anything else keeps the message of the response.
+function webhookRegisterError(err: unknown, fallback: string): string {
+  const failure = describeSepaBankFailure(err);
+  return failure ? t(failure.key, failure.params) : getApiErrorMessage(err, fallback);
+}
+
 async function registerRevolutWebhook() {
   revolutWorking.value = true;
   try {
@@ -1357,7 +1377,7 @@ async function registerRevolutWebhook() {
     syncSettingsOnly(res.data?.data ?? res.data);
     flashStore.success(t("sepa.revolut_webhook_registered"));
   } catch (err: unknown) {
-    flashStore.error(getApiErrorMessage(err, t("sepa.revolut_webhook_register_failed")));
+    flashStore.error(webhookRegisterError(err, t("sepa.revolut_webhook_register_failed")));
   } finally {
     revolutWorking.value = false;
   }
@@ -1469,7 +1489,7 @@ async function registerWiseWebhook() {
     }
     flashStore.success(t("sepa.wise_webhook_registered"));
   } catch (err: unknown) {
-    flashStore.error(getApiErrorMessage(err, t("sepa.wise_webhook_register_failed")));
+    flashStore.error(webhookRegisterError(err, t("sepa.wise_webhook_register_failed")));
   } finally {
     wiseWorking.value = false;
   }
