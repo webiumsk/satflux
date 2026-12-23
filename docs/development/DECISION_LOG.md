@@ -1,5 +1,19 @@
 # Development decision log
 
+## Receipt scanning for expenses - 2026-12-23
+
+The owner asks for receipt scanning in Expenses, by the computer's camera and by a phone paired with a QR
+code. Receipts are read from the eKasa QR code and the public verification service, not by text recognition.
+The browser calls the service directly, which keeps receipt data off the Satflux server.
+
+The work is split. The first change is the scanning page on one device. The second pairs a phone: the QR
+code on the computer carries a short-lived upload permission and a public key, and the server holds only
+encrypted receipts until the computer takes them over. Receipts of other countries follow later.
+
+Defaults proposed to the owner and not confirmed yet: a photo is kept by default only for a receipt that
+eKasa does not know, receipts are saved after a review instead of automatically, and scanning does not use
+the extraction quota.
+
 ## Bitcoin invoices in a separate number series - 2026-12-14
 
 The owner asks for invoices to a buyer known to pay in Bitcoin: numbered in a

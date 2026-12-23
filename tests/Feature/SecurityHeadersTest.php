@@ -109,6 +109,44 @@ class SecurityHeadersTest extends TestCase
         $this->assertStringNotContainsString(' wss: ', " {$connect} ");
     }
 
+    /** Scanned receipts are verified by the browser, so no receipt passes through this server. */
+    #[Test]
+    public function connect_src_allows_the_receipt_verification_service(): void
+    {
+        config(['security.csp.enabled' => true, 'security.csp.report_only' => false]);
+
+        $policy = (string) $this->get('/')->headers->get('Content-Security-Policy');
+        $this->assertSame(1, substr_count($policy, 'https://ekasa.financnasprava.sk'));
+        preg_match('/connect-src ([^;]+)/', $policy, $m);
+        $this->assertStringContainsString('https://ekasa.financnasprava.sk', $m[1] ?? '');
+    }
+
+    /**
+     * The camera is allowed only for the documents of the camera routes. The router
+     * loads a new document for them (`meta.camera`), so both lists must agree.
+     */
+    #[Test]
+    public function nginx_allows_the_camera_only_on_the_camera_routes(): void
+    {
+        $uuid = '0f8fad5b-d9cb-469f-a165-70867728950e';
+        foreach (['prod', 'standalone'] as $name) {
+            $config = (string) file_get_contents(base_path("docker/nginx/{$name}.conf"));
+            preg_match('/map \$request_uri \$satflux_camera_allowlist \{(.*?)\n\}/s', $config, $map);
+            preg_match_all('/"~\*(.+)" "\(self\)";/', $map[1] ?? '', $rules);
+            $this->assertCount(2, $rules[1], $name);
+            $allowed = fn (string $uri): bool => array_filter($rules[1], fn (string $rule) => preg_match('#'.$rule.'#i', $uri) === 1) !== [];
+
+            foreach (["/stores/{$uuid}/ticket-check-in/event_1", '/invoicing/companies/f60eLX4bok7g-_x/expenses/scan',
+                '/invoicing/companies/f60eLX4bok7g/expenses/scan/?from=list'] as $uri) {
+                $this->assertTrue($allowed($uri), "{$name}: {$uri}");
+            }
+            foreach (['/', '/invoicing/companies/a/expenses', '/invoicing/companies/a/expenses/scanner', '/invoicing/companies/a/b/expenses/scan',
+                '/x/invoicing/companies/a/expenses/scan', '/login?next=/invoicing/companies/a/expenses/scan'] as $uri) {
+                $this->assertFalse($allowed($uri), "{$name}: {$uri}");
+            }
+        }
+    }
+
     #[Test]
     public function connect_src_includes_the_authenticated_users_custom_relay(): void
     {

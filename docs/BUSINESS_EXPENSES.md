@@ -90,6 +90,23 @@ calculated or accepted as a core amount/date.
 
 Parser: [`BusinessExpenseIsdocImportService`](../app/Services/Invoicing/BusinessExpenseIsdocImportService.php). Quota: [`BusinessExpenseIsdocQuotaService`](../app/Services/Invoicing/BusinessExpenseIsdocQuotaService.php). Packs: [`BusinessExpenseIsdocPackService`](../app/Services/Invoicing/BusinessExpenseIsdocPackService.php).
 
+## Scanned cash register receipts (eKasa)
+
+`/invoicing/companies/:companyId/expenses/scan` (local-first only) reads the QR codes of Slovak
+receipts from a camera, photos or a handheld reader. The browser looks each receipt up at the public
+verification service of the Financial Administration (`resources/js/utils/ekasaReceipt.ts`); no receipt
+data passes through Satflux and no extraction quota is used. The service is not documented: answers are
+validated, requests run one at a time with two retries, and every receipt can be completed by hand.
+
+- The same receipt has the same stable expense id in a company, and its identifier is the external number,
+  so it is saved once across tabs, devices and members (`resources/js/evolu/receiptExpenseImport.ts`).
+- A receipt is saved as paid on its date. Document types other than a purchase (`PD`) or an invoice
+  payment (`UF`) are refused; an invoice payment is never selected in advance.
+- VAT comes from `vatSummary`. The older `vatRateBasic` and `taxBase*` fields are empty or state a former rate.
+- Tax numbers, VAT rows and items are kept in the note, because expenses have no fields for them.
+- The camera policy belongs to the document response. A camera route needs `meta.camera` in the router and
+  its path in the `$satflux_camera_allowlist` map of `docker/nginx/prod.conf` and `standalone.conf`.
+
 ## Later
 
 - Bulk extract on list

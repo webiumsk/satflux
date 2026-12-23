@@ -57,6 +57,7 @@ const COMPANY_SWITCH_LIST_FALLBACK: Record<string, string> = {
   'invoicing-contact-edit': 'invoicing-contacts',
   'invoicing-stock-edit': 'invoicing-stock',
   'invoicing-warehouse-edit': 'invoicing-warehouses',
+  'invoicing-expense-scan': 'invoicing-expenses',
   'invoicing-expense-show': 'invoicing-expenses',
   'invoicing-expense-edit': 'invoicing-expenses',
   'invoicing-recurring-edit': 'invoicing-recurring',

@@ -274,7 +274,7 @@ const router = createRouter({
             path: '/stores/:id/ticket-check-in/:eventId',
             name: 'stores-ticket-check-in',
             component: () => import('../pages/stores/TicketCheckIn.vue'),
-            meta: { public: true },
+            meta: { public: true, camera: true },
         },
         {
             path: '/stores/:id/invoices/:invoiceId',
@@ -439,9 +439,9 @@ const router = createRouter({
 
 // Navigation guards
 router.beforeEach(async (to, from, next) => {
-    // The camera policy comes from the document response, so crossing this route needs a new document.
-    const checkInRoute = 'stores-ticket-check-in';
-    if (from !== START_LOCATION && (to.name === checkInRoute) !== (from.name === checkInRoute)) {
+    // The camera policy comes from the document response, so entering or leaving a camera route needs a new document.
+    // The paths of these routes are listed in docker/nginx/prod.conf and standalone.conf.
+    if (from !== START_LOCATION && (to.meta.camera === true) !== (from.meta.camera === true)) {
         window.location.assign(window.location.origin + router.resolve(to).href);
         return next(false);
     }

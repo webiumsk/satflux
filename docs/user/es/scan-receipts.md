@@ -1,0 +1,42 @@
+---
+title: Escanear recibos
+category: invoicing
+order: 14
+updated: 2026-12-23
+---
+
+# Escanear recibos
+
+Añada a sus gastos los recibos de cajas eslovacas eKasa sin teclearlos. El código QR identifica el recibo y el servicio público de verificación de la Administración Financiera eslovaca devuelve sus datos.
+
+## Añadir recibos
+
+1. Abra **Gastos** y seleccione **Escanear recibos**.
+2. Lea el código de una de estas formas:
+   - **Activar cámara** y sostener el código QR del recibo delante de la cámara. Puede mostrar un recibo tras otro.
+   - **Subir fotos** - puede elegir varias fotos a la vez.
+   - En el campo **Código del recibo**, use un lector de mano o escriba el UID impreso en el recibo.
+3. Revise el proveedor, la fecha y el importe. Puede modificarlos.
+4. Seleccione **Añadir a los gastos**. Hasta entonces, los recibos solo existen en esta página.
+
+Si la cámara del ordenador no enfoca un código QR pequeño, haga una foto con el teléfono y súbala.
+
+## Qué se guarda
+
+El gasto se guarda como pagado el día de la compra, en euros y con el identificador del recibo como número de documento. Los números de empresa, fiscal y de IVA, el desglose del IVA y los artículos están en la nota interna. Si pagó con tarjeta, puede vincular después el movimiento bancario en **Pagos**, consulte [Revisar pagos de gastos](/documentation/expense-payment-review).
+
+Un recibo que ya está entre los gastos de la empresa no se añade otra vez. La página avisa de un gasto con el mismo proveedor, fecha e importe.
+
+- **Pago de una factura:** un recibo así no aparece seleccionado. Añádalo solo si la factura no está entre sus gastos; de lo contrario, el importe contaría dos veces.
+- **eKasa no conoce el recibo o no responde:** complete los datos a mano. Un recibo de una caja sin conexión puede aparecer más tarde en eKasa; su código contiene la fecha y el importe.
+- **Los documentos no válidos, ingresos y retiradas de efectivo** no se pueden añadir.
+
+## Foto del recibo
+
+Puede guardar una foto reducida con el gasto. Si eKasa no encontró el recibo, guardar la foto subida viene activado. Las fotos ocupan espacio en sus datos sincronizados. Pregunte a su contable si los datos de eKasa bastan como justificante.
+
+## Privacidad
+
+Su navegador envía el código del recibo directamente a la Administración Financiera eslovaca, no a través de Satflux. El código QR de una foto se lee en su navegador. El gasto guardado y la foto forman parte de sus datos cifrados.
+
+El escaneo está disponible con la facturación local. Añada los recibos de otros países como gastos normales.

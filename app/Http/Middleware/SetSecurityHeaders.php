@@ -119,7 +119,9 @@ class SetSecurityHeaders
      */
     protected function connectSrc(?string $matomoOrigin, ?string $choralaOrigin = null, array $userRelayOrigins = []): array
     {
-        $sources = ["'self'"];
+        // The browser verifies scanned cash register receipts with the Slovak
+        // Financial Administration directly (resources/js/utils/ekasaReceipt.ts).
+        $sources = ["'self'", 'https://ekasa.financnasprava.sk'];
 
         // 'self' covers only the page scheme (https) - the Echo/Reverb
         // websocket (broadcasting/auth + ws connection) needs the wss twin of

@@ -241,6 +241,12 @@ export const invoicingRoutes: RouteRecordRaw[] = [
         meta: { requiresAuth: true, invoicingSection: 'expenses' },
     },
     {
+        path: 'companies/:companyId/expenses/scan',
+        name: 'invoicing-expense-scan',
+        component: () => import('../pages/invoicing/ReceiptScan.vue'),
+        meta: { requiresAuth: true, invoicingSection: 'expenses', camera: true },
+    },
+    {
         path: 'companies/:companyId/expenses/:expenseId',
         name: 'invoicing-expense-show',
         component: () => import('../pages/invoicing/ExpenseShow.vue'),
