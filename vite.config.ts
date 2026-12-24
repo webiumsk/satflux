@@ -1,6 +1,7 @@
 import { defineConfig, type Plugin } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import laravel from 'laravel-vite-plugin';
+import { sqliteHotJournal } from './vite/sqliteHotJournal';
 
 const viteDevOrigin = process.env.VITE_DEV_SERVER_ORIGIN || 'http://localhost:8080';
 
@@ -92,6 +93,7 @@ export default defineConfig({
             },
         }),
         wasmMimeType(),
+        sqliteHotJournal(),
     ],
     resolve: {
         alias: {
@@ -111,6 +113,8 @@ export default defineConfig({
     },
     worker: {
         format: 'es',
+        // Workers are bundled with their own plugins, and SQLite runs only in one.
+        plugins: () => [sqliteHotJournal()],
     },
     server: {
         host: '0.0.0.0',
