@@ -3,7 +3,7 @@ title: Temporary free PRO access
 category: reference
 order: 2
 meta_description: Eligibility, PRO limits and paused purchases during temporary free PRO access.
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 # Temporary free PRO access
@@ -32,7 +32,7 @@ The promotion uses the usual PRO limits:
 | Ticket events | 3 per store |
 | Owned invoicing companies | 2, plus existing additional slots or applicable account allowances |
 | Hosted Lightning addresses and raffles | No PRO count limit |
-| ISDOC extractions | Existing base allowance of 20 per account, plus previously purchased credits. [Scanned receipts](/documentation/scan-receipts) use the same allowance |
+| ISDOC extractions | 500 per account in total while this mode is active (otherwise 20), plus previously purchased credits. [Scanned receipts](/documentation/scan-receipts) use the same allowance |
 
 Check the actual allowance shown in your account and on each feature page. The promotion does not reset used ISDOC extractions or give unlimited extraction. Companies shared with you do not count as companies you own.
 

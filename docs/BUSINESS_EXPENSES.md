@@ -72,7 +72,7 @@ calculated or accepted as a core amount/date.
 3. If found, UI asks whether to extract (modal).
 4. On confirm, `POST .../expenses/extract` - fills draft fields; counts against free allowance.
 
-**Quota:** `INVOICING_EXPENSE_ISDOC_FREE_LIMIT` (default **20**) per user. Enterprise: **unlimited** (`expense_isdoc_extract_unlimited`). After free tier: **purchased credits** from packs.
+**Quota:** `INVOICING_EXPENSE_ISDOC_FREE_LIMIT` (default **20**, or **500** while `FREE_PRO_ENABLED` is on) per user, in total. Enterprise: **unlimited** (`expense_isdoc_extract_unlimited`). After free tier: **purchased credits** from packs.
 
 **Packs (EUR incl. VAT, SuperFaktúra-aligned)** in `config/invoicing.php`:
 

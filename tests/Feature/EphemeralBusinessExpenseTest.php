@@ -291,4 +291,22 @@ class EphemeralBusinessExpenseTest extends TestCase
         $this->assertSame([], Storage::disk('local')->allFiles());
         $this->assertSame([], Storage::disk('public')->allFiles());
     }
+
+    #[Test]
+    public function free_access_includes_more_extractions_unless_a_limit_is_set(): void
+    {
+        $limit = function (array $env): int {
+            $previous = $_SERVER;
+            $_SERVER = $env + $_SERVER;
+            try {
+                return (require config_path('invoicing.php'))['expense_isdoc_extract_free_limit'];
+            } finally {
+                $_SERVER = $previous;
+            }
+        };
+
+        $this->assertSame(20, $limit(['FREE_PRO_ENABLED' => 'false']));
+        $this->assertSame(500, $limit(['FREE_PRO_ENABLED' => 'true']));
+        $this->assertSame(30, $limit(['FREE_PRO_ENABLED' => 'true', 'INVOICING_EXPENSE_ISDOC_FREE_LIMIT' => '30']));
+    }
 }

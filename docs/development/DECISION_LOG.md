@@ -18,6 +18,9 @@ Implementation choices: receipts are saved with one click after a review, not au
 used when a receipt with details from eKasa is saved, not when it is scanned, and the server learns only a
 random id of the scan. Receipts filled in by hand are not counted.
 
+The owner sets the included extractions to 500 per account during free access (2026-12-24), because packs
+cannot be bought then. The limit returns to 20 when `FREE_PRO_ENABLED` is turned off.
+
 ## Bitcoin invoices in a separate number series - 2026-12-14
 
 The owner asks for invoices to a buyer known to pay in Bitcoin: numbered in a
