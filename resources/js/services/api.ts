@@ -963,7 +963,7 @@ export const invoicingApi = {
             },
             /** Counts a receipt read in the browser; the random id makes a repeated request count once. */
             async countReceiptScan<T = unknown>(scanId: string): Promise<T> {
-                const { data } = await api.post<ApiEnvelope<T>>("/invoicing/ephemeral/expenses/receipt-scans", { scan_id: scanId }, { skipErrorFlash: true });
+                const { data } = await api.post<ApiEnvelope<T>>("/invoicing/ephemeral/expenses/receipt-scans", { scan_id: scanId }, { skipErrorFlash: true, timeout: 20_000 });
                 return data.data;
             },
         },

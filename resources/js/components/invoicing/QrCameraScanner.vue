@@ -109,6 +109,7 @@ async function restart() {
 
 onBeforeUnmount(() => {
   disposed = true;
-  void release();
+  // A camera that is still starting cannot be stopped yet; start() releases it.
+  if (!changing.value) void release();
 });
 </script>
