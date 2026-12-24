@@ -4,6 +4,7 @@ import type { EmailChallengeSummary } from '../store/auth';
 import type { BlinkMigrationAlert, Store } from '../store/stores';
 import type { BtcPayApp, StoreDashboardStats, StoreSettings, UpdateStoreSettingsPayload } from '../types/btcpay';
 import type { ExpenseSummary } from '../types/expenses';
+import type { SealedBox } from './sealedBox';
 
 declare module 'axios' {
     export interface AxiosRequestConfig {
@@ -710,6 +711,32 @@ export interface ContactListParams {
  * Record<string, unknown> equivalents (InvoicingCompanyRecord lives in
  * evolu/companyMap and is imported type-only by callers that need it).
  */
+/** Receipts on their way from a phone to the computer. The server sees only ciphertext. */
+export const receiptScanApi = {
+    /** Computer. */
+    async openLink(): Promise<{ token: string; expires_at: string }> {
+        const { data } = await api.post<ApiEnvelope<{ token: string; expires_at: string }>>("/invoicing/ephemeral/receipt-scan/link", {}, { skipErrorFlash: true, timeout: 20_000 });
+        return data.data;
+    },
+    async closeLink(): Promise<void> {
+        await api.delete("/invoicing/ephemeral/receipt-scan/link", { skipErrorFlash: true, timeout: 20_000 });
+    },
+    async items(after: number): Promise<{ data: { id: number; sealed: SealedBox }[]; more: boolean; link_active: boolean }> {
+        const { data } = await api.get("/invoicing/ephemeral/receipt-scan/items", { params: { after }, skipErrorFlash: true, timeout: 20_000 });
+        return data;
+    },
+    async deleteItem(id: number): Promise<void> {
+        await api.delete(`/invoicing/ephemeral/receipt-scan/items/${id}`, { skipErrorFlash: true, timeout: 20_000 });
+    },
+    /** Phone, with the token from the QR code only. */
+    async checkLink(token: string): Promise<void> {
+        await api.get("/public/receipt-scan/link", { headers: { "X-Receipt-Scan-Token": token }, skipErrorFlash: true, timeout: 20_000 });
+    },
+    async addItem(token: string, id: string, sealed: SealedBox): Promise<void> {
+        await api.post("/public/receipt-scan/items", { id, sealed }, { headers: { "X-Receipt-Scan-Token": token }, skipErrorFlash: true, timeout: 60_000 });
+    },
+};
+
 export const invoicingApi = {
     companies: {
         /** Allow bounded bridge lookups to supply transport controls without changing ordinary callers. */

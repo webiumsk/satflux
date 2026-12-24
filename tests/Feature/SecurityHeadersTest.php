@@ -133,15 +133,15 @@ class SecurityHeadersTest extends TestCase
             $config = (string) file_get_contents(base_path("docker/nginx/{$name}.conf"));
             preg_match('/map \$request_uri \$satflux_camera_allowlist \{(.*?)\n\}/s', $config, $map);
             preg_match_all('/"~\*(.+)" "\(self\)";/', $map[1] ?? '', $rules);
-            $this->assertCount(2, $rules[1], $name);
+            $this->assertCount(3, $rules[1], $name);
             $allowed = fn (string $uri): bool => array_filter($rules[1], fn (string $rule) => preg_match('#'.$rule.'#i', $uri) === 1) !== [];
 
             foreach (["/stores/{$uuid}/ticket-check-in/event_1", '/invoicing/companies/f60eLX4bok7g-_x/expenses/scan',
-                '/invoicing/companies/f60eLX4bok7g/expenses/scan/?from=list'] as $uri) {
+                '/invoicing/companies/f60eLX4bok7g/expenses/scan/?from=list', '/receipt-scan', '/receipt-scan/'] as $uri) {
                 $this->assertTrue($allowed($uri), "{$name}: {$uri}");
             }
             foreach (['/', '/invoicing/companies/a/expenses', '/invoicing/companies/a/expenses/scanner', '/invoicing/companies/a/b/expenses/scan',
-                '/x/invoicing/companies/a/expenses/scan', '/login?next=/invoicing/companies/a/expenses/scan'] as $uri) {
+                '/x/invoicing/companies/a/expenses/scan', '/receipt-scanner', '/x/receipt-scan', '/login?next=/invoicing/companies/a/expenses/scan'] as $uri) {
                 $this->assertFalse($allowed($uri), "{$name}: {$uri}");
             }
         }

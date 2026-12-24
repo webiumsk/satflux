@@ -25,6 +25,11 @@ function getLocale(): SupportedLocale {
     if (stored && supportedLocales.includes(stored as SupportedLocale)) {
         return stored as SupportedLocale;
     }
+    // On a first visit a link may name the language, as the one for scanning receipts by phone does.
+    const linked = new URLSearchParams(window.location.search).get('lang');
+    if (linked && supportedLocales.includes(linked as SupportedLocale)) {
+        return linked as SupportedLocale;
+    }
     return defaultLocale;
 }
 

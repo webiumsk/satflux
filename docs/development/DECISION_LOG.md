@@ -21,6 +21,12 @@ random id of the scan. Receipts filled in by hand are not counted.
 The owner sets the included extractions to 500 per account during free access (2026-12-24), because packs
 cannot be bought then. The limit returns to 20 when `FREE_PRO_ENABLED` is turned off.
 
+Phone scanning (2026-12-24): the phone is paired by a QR code instead of a sign-in, because the person with the
+receipts need not have an account and a sign-in would put the recovery phrase on another device. The receiving key
+comes from the recovery phrase rather than being random per QR code, so receipts sent while the computer is off can
+be opened later. A person who photographs the QR code can send unwanted receipts, not read anything; receipts are
+reviewed on the computer before they are saved.
+
 ## Bitcoin invoices in a separate number series - 2026-12-14
 
 The owner asks for invoices to a buyer known to pay in Bitcoin: numbered in a

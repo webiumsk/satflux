@@ -277,6 +277,13 @@ const router = createRouter({
             meta: { public: true, camera: true },
         },
         {
+            // Opened on a phone from the QR code of the scanning page.
+            path: '/receipt-scan',
+            name: 'receipt-scan-phone',
+            component: () => import('../pages/ReceiptScanPhone.vue'),
+            meta: { public: true, camera: true, titleKey: 'invoicing.receipt_scan_title' },
+        },
+        {
             path: '/stores/:id/invoices/:invoiceId',
             name: 'stores-invoices-show',
             component: () => import('../pages/stores/InvoiceShow.vue'),

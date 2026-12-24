@@ -9,6 +9,7 @@
 | `e2e/invoicingGuard.spec.ts` | hard-gate: `/invoicing` bez recovery frázy na zariadení presmeruje na `/account` restore flow | + `E2E_INVOICING_LOCAL_FIRST=1` a build s `VITE_INVOICING_LOCAL_FIRST=true` |
 | `e2e/btcpay.spec.ts` | životný cyklus obchodu + faktúry cez Greenfield stub (create, invoice, settle+webhook, expire, delete) | `E2E_BTCPAY=1` + bežiaci stub + seeder s `E2E_BTCPAY=1`; viď [BTCPAY_E2E_SCENARIOS.md](BTCPAY_E2E_SCENARIOS.md) |
 | `e2e/localFirstCheckout.spec.ts` | local-first fráza bind → firma so store → issued faktúra → ephemeral BTCPay checkout → settle webhook → paid v UI | ako btcpay.spec + `E2E_INVOICING_LOCAL_FIRST=1` (local-first build) |
+| `e2e/receiptScanPhone.spec.ts` | bločky z telefónu (druhý prehliadač bez prihlásenia) cez QR kód do nákladov v počítači; server drží len šifrované dáta; starý QR kód prestane platiť | ako localFirstCheckout.spec; vlastný používateľ, prihlasuje sa v teste |
 
 CI nemá reálny BTCPay Server; BTCPay scenáre bežia proti in-memory Greenfield
 stubu (`e2e/btcpay-stub/server.mjs`, zapojený cez `BTCPAY_BASE_URL`) -
@@ -26,8 +27,9 @@ still refuses production. No production limiter is disabled or increased.
 
 Authentication specs (`auth.spec`, `emailLogin.spec`) start with empty state.
 The initial login budget is two setup logins + two email-login tests + one invalid
-login = five requests. Recovery tests observe actual rate-limit capacity and wait
-when necessary. Serial retries reuse stored authentication instead of signing in
+login = five requests. `receiptScanPhone.spec` signs in its own user later in the
+run; `loginWithEmail` waits out a refused login and repeats it once. Recovery
+tests observe actual rate-limit capacity and wait when necessary. Serial retries reuse stored authentication instead of signing in
 again. Run the complete suite to verify accumulated request budgets.
 
 API helpers negotiate JSON and check successful responses before parsing or

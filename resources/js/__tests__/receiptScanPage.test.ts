@@ -3,22 +3,28 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
 import ReceiptScan from '@/pages/invoicing/ReceiptScan.vue';
 import type { EkasaCode } from '@/utils/ekasaReceipt';
+import { deriveReceiptScanSecretKey, parseReceiptScanFragment, receiptScanUrl, sealReceipt } from '@/services/receiptScanLink';
 
-const mocks = vi.hoisted(() => ({ lookup: vi.fn(), count: vi.fn(), quota: vi.fn(), save: vi.fn(), photo: vi.fn(), update: vi.fn() }));
+const mocks = vi.hoisted(() => ({ lookup: vi.fn(), count: vi.fn(), quota: vi.fn(), save: vi.fn(), photo: vi.fn(), update: vi.fn(),
+  items: vi.fn(), openLink: vi.fn(), closeLink: vi.fn(), deleteItem: vi.fn() }));
+const PHRASE = 'abandon '.repeat(11) + 'about';
+const company = ref('company-a');
 vi.mock('vue-i18n', async (original) => ({ ...(await original<typeof import('vue-i18n')>()), useI18n: () => ({ t: (key: string, values?: { count?: number }) => key.replace('invoicing.', '') + (values?.count ?? '') }) }));
 vi.mock('vue-router', () => ({ useRouter: () => ({ replace: vi.fn() }), onBeforeRouteLeave: vi.fn(), onBeforeRouteUpdate: mocks.update }));
 vi.mock('@/components/invoicing/InvoicingAppHeader.vue', () => ({ default: { template: '<i />' } }));
 vi.mock('@/components/invoicing/InvoicingPageShell.vue', () => ({ default: { template: '<div><slot /></div>' } }));
 vi.mock('@/components/invoicing/QrCameraScanner.vue', () => ({ default: { template: '<i />' } }));
 vi.mock('@/evolu/flags', () => ({ isInvoicingLocalFirst: () => true }));
-vi.mock('@/composables/useInvoicingLayout', () => ({ useInvoicingLayout: () => ({ companyId: ref('company-a'), rememberCompany: vi.fn() }) }));
+vi.mock('@/composables/useInvoicingLayout', () => ({ useInvoicingLayout: () => ({ companyId: company, rememberCompany: vi.fn() }) }));
 vi.mock('@/composables/useInvoicingExpenses', () => ({ useInvoicingExpenses: () => ({ evolu: {}, expenseRows: ref([]), refresh: vi.fn() }) }));
 vi.mock('@/evolu/manualExpenseAttachment', () => ({ saveManualExpenseAttachmentArchive: mocks.photo }));
 vi.mock('@/evolu/receiptExpenseImport', async (original) => ({
   ...(await original<typeof import('@/evolu/receiptExpenseImport')>()), saveReceiptExpense: mocks.save, receiptAttachmentId: () => 'attachment',
 }));
 vi.mock('@/evolu/client', async () => ({ ...(await import('./expenseReconciliationTestSupport')).expenseTestQueryExports(), allContactsQuery: 'ui:contact' }));
-vi.mock('@/services/api', () => ({ invoicingApi: { expenses: { ephemeral: { countReceiptScan: mocks.count, isdocQuota: mocks.quota } } } }));
+vi.mock('@/services/api', () => ({ invoicingApi: { expenses: { ephemeral: { countReceiptScan: mocks.count, isdocQuota: mocks.quota } } },
+  receiptScanApi: { items: mocks.items, openLink: mocks.openLink, closeLink: mocks.closeLink, deleteItem: mocks.deleteItem } }));
+vi.mock('@/services/accountSeed', async (original) => ({ ...(await original<typeof import('@/services/accountSeed')>()), getStoredAccountMnemonic: () => PHRASE }));
 vi.mock('@/utils/receiptPhoto', () => ({ readPhotoCodes: vi.fn(), compactReceiptPhoto: async (file: File) => file }));
 vi.mock('@/utils/ekasaReceipt', async (original) => ({ ...(await original<typeof import('@/utils/ekasaReceipt')>()), lookupEkasaReceipt: mocks.lookup }));
 
@@ -44,6 +50,9 @@ const attach = async (field: ReturnType<Awaited<ReturnType<typeof scan>>['get']>
 
 beforeEach(() => {
   Object.values(mocks).forEach((mock) => mock.mockReset());
+  company.value = 'company-a';
+  mocks.items.mockResolvedValue({ data: [], more: false, link_active: false });
+  mocks.deleteItem.mockResolvedValue(undefined);
   mocks.quota.mockResolvedValue(quota(5));
   mocks.count.mockResolvedValue(quota(4));
   mocks.save.mockImplementation(async (_evolu, _company, code: EkasaCode) => ({ ok: true, expenseId: `expense-${code.key}` }));
@@ -143,5 +152,110 @@ describe('receipt scanning page', () => {
     await save(page);
     expect(mocks.save).toHaveBeenCalledTimes(1);
     expect(mocks.count.mock.calls[0]).toEqual(mocks.count.mock.calls[1]);
+  });
+
+  describe('with a phone', () => {
+    const target = (companyId: string) => parseReceiptScanFragment(new URL(receiptScanUrl('https://app.test', 'a'.repeat(40),
+      deriveReceiptScanSecretKey(PHRASE), companyId, 'sk')).hash)!;
+    const sent = async (idOnServer: number, digit: number, options: { photo?: boolean; companyId?: string } = {}) => ({
+      id: idOnServer, sealed: await sealReceipt(target(options.companyId ?? 'company-a'), id(digit), options.photo ? new Uint8Array([1, 2]) : null),
+    });
+    const inbox = (data: unknown[]) => mocks.items.mockResolvedValueOnce({ data, more: false, link_active: false });
+    /** Opening the page asks for what the phone sent earlier. */
+    const visit = async (count: number) => {
+      const page = await scan();
+      await vi.waitFor(() => { if (page.findAll('article').length !== count) throw new Error('not received yet'); }, 5_000);
+      await flushPromises();
+      return page;
+    };
+
+    it('takes a receipt over and deletes its copy only after it was saved', async () => {
+      inbox([await sent(7, 1), await sent(8, 2)]);
+      const page = await visit(2);
+      expect(mocks.deleteItem).not.toHaveBeenCalled();
+      await page.findAll('article')[0]!.findAll('button').find((button) => button.text() === 'receipt_scan_remove')!.trigger('click');
+      expect(mocks.deleteItem.mock.calls).toEqual([[8]]);
+      mocks.count.mockRejectedValueOnce(new Error('Network Error'));
+      await save(page);
+      expect(mocks.deleteItem).toHaveBeenCalledTimes(1);
+      await save(page);
+      expect(mocks.save).toHaveBeenCalledTimes(1);
+      expect(mocks.deleteItem.mock.calls).toEqual([[8], [7]]);
+    });
+
+    it('joins a photo that follows its receipt and saves it with the expense', async () => {
+      inbox([await sent(1, 9), await sent(2, 9, { photo: true })]);
+      const page = await visit(1);
+      await vi.waitFor(() => expect(page.text()).toContain('receipt_scan_photo_kept'));
+      const article = page.get('article');
+      await article.get('input[type=date]').setValue('2026-12-20');
+      await article.get('input[type=number]').setValue('5');
+      await article.get('input[type=checkbox]').setValue(true);
+      await save(page);
+      expect(mocks.photo).toHaveBeenCalledTimes(1);
+      expect(mocks.deleteItem.mock.calls).toEqual([[1], [2]]);
+    });
+
+    it('keeps a photo that arrives while its receipt is being saved', async () => {
+      inbox([await sent(1, 9)]);
+      const page = await visit(1);
+      const article = page.get('article');
+      await article.get('input[type=date]').setValue('2026-12-20');
+      await article.get('input[type=number]').setValue('5');
+      await article.get('input[type=checkbox]').setValue(true);
+      let finish = (_value: unknown) => {};
+      mocks.save.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+      await save(page);
+      let arrive = (_value: unknown) => {};
+      mocks.items.mockReturnValueOnce(new Promise((resolve) => { arrive = resolve; }));
+      mocks.openLink.mockResolvedValue({ token: 'a'.repeat(40), expires_at: '' });
+      await page.findAll('button').find((button) => button.text() === 'receipt_phone_start')!.trigger('click');
+      await vi.waitFor(() => expect(page.text()).toContain('receipt_phone_stop'));
+      // The QR code goes away once everything the phone sent was read.
+      arrive({ data: [await sent(2, 9, { photo: true })], more: false, link_active: false });
+      await vi.waitFor(() => expect(page.text()).not.toContain('receipt_phone_stop'));
+      finish({ ok: true, expenseId: 'expense' });
+      await flushPromises();
+      expect(mocks.photo).toHaveBeenCalledTimes(1);
+      expect(mocks.deleteItem.mock.calls).toEqual([[1], [2]]);
+    });
+
+    it('asks for nothing after the page was left while the QR code was being created', async () => {
+      const page = await scan();
+      let answer = (_value: unknown) => {};
+      mocks.openLink.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+      await page.findAll('button').find((button) => button.text() === 'receipt_phone_start')!.trigger('click');
+      page.unmount();
+      mocks.items.mockClear();
+      answer({ token: 'a'.repeat(40), expires_at: '' });
+      await flushPromises();
+      expect(mocks.items).not.toHaveBeenCalled();
+    });
+
+    it('leaves the receipts of another company for its own page', async () => {
+      inbox([await sent(3, 1, { companyId: 'company-b' }), await sent(4, 2)]);
+      const page = await visit(1);
+      expect(page.text()).toContain('receipt_phone_elsewhere1');
+      expect(mocks.deleteItem).not.toHaveBeenCalled();
+      mocks.items.mockClear();
+      company.value = 'company-b';
+      await flushPromises();
+      expect(mocks.items).toHaveBeenCalledWith(0);
+      expect(page.text()).not.toContain('receipt_phone_elsewhere');
+    });
+
+    it('shows the QR code until the phone may no longer send', async () => {
+      const page = await scan();
+      mocks.openLink.mockResolvedValue({ token: 'a'.repeat(40), expires_at: '' });
+      mocks.items.mockResolvedValue({ data: [], more: false, link_active: true });
+      const button = (name: string) => page.findAll('button').find((item) => item.text() === name);
+      await button('receipt_phone_start')!.trigger('click');
+      await vi.waitFor(() => expect(page.find('img').attributes('src')).toMatch(/^data:image/));
+      await button('receipt_phone_stop')!.trigger('click');
+      await flushPromises();
+      expect(mocks.closeLink).toHaveBeenCalledTimes(1);
+      expect(page.find('img').exists()).toBe(false);
+      page.unmount();
+    });
   });
 });

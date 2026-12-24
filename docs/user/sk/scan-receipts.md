@@ -2,7 +2,7 @@
 title: Skenovanie bločkov
 category: invoicing
 order: 14
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 # Skenovanie bločkov
@@ -19,7 +19,18 @@ Bločky zo slovenských pokladníc eKasa pridáte do nákladov bez prepisovania.
 3. Skontrolujte dodávateľa, dátum a sumu. Údaje môžete upraviť.
 4. Kliknite na **Pridať do nákladov**. Kým to neurobíte, bločky existujú len na tejto stránke.
 
-Ak kamera počítača nezaostrí na malý QR kód, bloček odfoťte telefónom a nahrajte fotku.
+Ak kamera počítača nezaostrí na malý QR kód, naskenujte bločky telefónom.
+
+## Skenovanie telefónom
+
+1. Na stránke skenovania v počítači kliknite na **Skenovať telefónom**. Zobrazí sa QR kód.
+2. Naskenujte ho fotoaparátom telefónu a otvorte odkaz. Telefón nepotrebuje aplikáciu ani prihlásenie.
+3. V telefóne zapnite kameru a skenujte bločky jeden za druhým, alebo kliknite na **Odfotiť bloček**. Ak eKasa bloček nepotvrdí, telefón si vypýta jeho fotku.
+4. V počítači bločky skontrolujte a kliknite na **Pridať do nákladov**. Zobrazia sa tam do niekoľkých sekúnd.
+
+QR kód platí hodinu a každý odoslaný bloček platnosť predĺži, najviac na 12 hodín. Nový QR kód alebo **Ukončiť skenovanie telefónom** ukončí platnosť predchádzajúceho. Kto má kód, môže vám posielať bločky, ale vaše náklady nevidí. Bločky patria firme, na ktorej stránke sa kód zobrazil.
+
+Stránku v počítači môžete počas skenovania zavrieť. Bločky na vás počkajú 7 dní. Ak telefón stratí pripojenie, nechajte jeho stránku otvorenú, kým bločky nebudú označené ako odoslané.
 
 ## Čo sa uloží
 
@@ -41,6 +52,6 @@ Každý bloček s údajmi z eKasa, ktorý pridáte do nákladov, použije jedno 
 
 ## Súkromie
 
-Kód bločku posiela na overenie váš prehliadač priamo Finančnej správe SR, nie cez Satflux. Satflux dostane iba náhodné číslo na započítanie skenu, nikdy nie kód bločku ani jeho údaje. QR kód na fotke číta váš prehliadač. Uložený náklad aj fotka patria medzi vaše šifrované údaje.
+Kód bločku posiela na overenie váš prehliadač priamo Finančnej správe SR, nie cez Satflux. Satflux dostane iba náhodné číslo na započítanie skenu, nikdy nie kód bločku ani jeho údaje. QR kód na fotke číta váš prehliadač. Bločky z telefónu vrátane fotiek sa zašifrujú v telefóne a prečítajú ich iba vaše zariadenia s obnovovacou frázou. Satflux ich uchováva zašifrované, kým ich nepridáte alebo neodstránite, najviac 7 dní. Uložený náklad aj fotka patria medzi vaše šifrované údaje.
 
 Skenovanie je dostupné pri lokálnej fakturácii. Bločky z iných krajín pridajte ako bežný náklad.

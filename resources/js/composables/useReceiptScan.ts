@@ -15,6 +15,8 @@ export type ScannedReceipt = {
     photo: File | null;
     /** Random, tells the extraction limit apart from a repeated request. Says nothing about the receipt. */
     scanId: string;
+    /** Copies waiting on the server when a phone sent the receipt; deleted once it is saved or removed. */
+    sentIds: number[];
     state: "review" | "saving" | "saved" | "photo_failed" | "failed";
     expenseId: string | null;
     errorKey: string | null;
@@ -58,13 +60,14 @@ export function useReceiptScan() {
         if (!code) return { status: "unknown" };
         const known = entries.value.find((entry) => entry.key === code.key);
         if (known) {
-            if (photo && !known.photo && known.state === "review") known.photo = photo;
+            // Until the expense exists, its photo can still be saved together with it.
+            if (photo && !known.photo && !known.expenseId) known.photo = photo;
             return { status: "repeated", entry: known };
         }
         entries.value.unshift({
             key: code.key, code, lookup: "waiting", receipt: null, supplierName: "",
             issueDate: code.kind === "offline" ? code.issueDate : "", total: code.kind === "offline" ? code.total : "",
-            selected: false, photo, scanId: crypto.randomUUID(), state: "review", expenseId: null, errorKey: null,
+            selected: false, photo, scanId: crypto.randomUUID(), sentIds: [], state: "review", expenseId: null, errorKey: null,
         });
         const entry = entries.value[0]!;
         void lookUp(entry);

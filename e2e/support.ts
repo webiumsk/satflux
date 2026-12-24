@@ -16,6 +16,9 @@ export const checkoutUser = {
     password: seededUser.password,
 };
 
+/** Same for the receipts sent by a phone, which also poll the API. Signs in inside the spec. */
+export const receiptsUser = { email: 'e2e-receipts@satflux.test', password: seededUser.password };
+
 export const hasSeededUser = process.env.E2E_SEEDED_USER === '1';
 
 /**
@@ -117,7 +120,17 @@ export async function loginWithEmail(page: Page, email: string, password: string
     await openMigrationLogin(page);
     await page.fill('input[type="email"]', email);
     await page.fill('input[type="password"]', password);
-    await page.click('button[type="submit"]');
+    const submit = async () => {
+        const response = page.waitForResponse(r => new URL(r.url()).pathname === '/api/auth/login');
+        await page.click('button[type="submit"]');
+        return response;
+    };
+    const first = await submit();
+    if (first.status() === 429) {
+        // The specs share the real limit of five logins a minute, and a refused login was not processed.
+        await page.waitForTimeout((Number(first.headers()['retry-after']) + 1) * 1000);
+        await submit();
+    }
     // Wait out the login POST + redirect: a page.goto right after the click
     // aborts the in-flight request and the session never materializes.
     await page.waitForURL('**/dashboard');

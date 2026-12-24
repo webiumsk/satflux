@@ -112,6 +112,23 @@ validated, requests run one at a time with two retries, and every receipt can be
 - The camera policy belongs to the document response. A camera route needs `meta.camera` in the router and
   its path in the `$satflux_camera_allowlist` map of `docker/nginx/prod.conf` and `standalone.conf`.
 
+### Scanning by phone
+
+The computer shows a QR code with the address `/receipt-scan?lang=<locale>#<token>.<public key>.<company id>`.
+The phone needs no session. `lang` applies only when the phone has no stored language.
+
+- The fragment never reaches the server in a page request. The token is a bearer permission to add receipts, sent in
+  the `X-Receipt-Scan-Token` header; the server stores only its hash. It cannot read or delete anything.
+- The phone seals `{company, code, photo}` for the public key (`resources/js/services/sealedBox.ts`). The key pair
+  is derived from the recovery phrase, so every device of the account opens the receipts and a new QR code does not
+  make waiting ones unreadable. The server sees the user, the time and the size of a receipt.
+- `receipt_scan_links`: one link per user, valid for 60 minutes, extended by each upload up to 12 hours.
+  `receipt_scan_items`: at most 300 items and 60 MB per user, removed after 7 days by the scheduled `model:prune`.
+- The computer asks for new items every 4 seconds while the scanning page is open, and looks the receipt up at eKasa
+  itself; the phone's answer only informs the person scanning. The item is deleted from the server after the expense
+  is written or the receipt is removed. An item of another company stays for the scanning page of that company.
+- API: `resources/js/services/api.ts` (`receiptScanApi`), `ReceiptScanInboxController`.
+
 ## Later
 
 - Bulk extract on list

@@ -60,6 +60,7 @@ use App\Http\Controllers\Invoicing\EphemeralBusinessDocumentController;
 use App\Http\Controllers\Invoicing\EphemeralBusinessExpenseController;
 use App\Http\Controllers\Invoicing\IntegrationDocumentInboxController;
 use App\Http\Controllers\Invoicing\InvoicingMigrationController;
+use App\Http\Controllers\Invoicing\ReceiptScanInboxController;
 use App\Http\Controllers\Invoicing\StoreDocumentSequenceController;
 use App\Http\Controllers\Invoicing\UsSalesTaxController;
 use App\Http\Controllers\Invoicing\ViesValidationController;
@@ -453,6 +454,13 @@ Route::middleware(['auth:sanctum', RequireVerifiedEmail::class, 'throttle:api-us
             // Own prefix: scanning a pile of receipts must not use up the limit of file extraction.
             Route::post('/ephemeral/expenses/receipt-scans', [EphemeralBusinessExpenseController::class, 'receiptScan'])
                 ->middleware('throttle:120,1,receipt-scans');
+            // Receipts sent by a phone. The page asks for new ones every few seconds.
+            Route::post('/ephemeral/receipt-scan/link', [ReceiptScanInboxController::class, 'openLink'])
+                ->middleware('throttle:20,1,receipt-scan-link');
+            Route::delete('/ephemeral/receipt-scan/link', [ReceiptScanInboxController::class, 'closeLink']);
+            Route::get('/ephemeral/receipt-scan/items', [ReceiptScanInboxController::class, 'items']);
+            Route::delete('/ephemeral/receipt-scan/items/{item}', [ReceiptScanInboxController::class, 'deleteItem'])
+                ->whereNumber('item');
             Route::get('/ephemeral/expenses/isdoc-extract-quota', [EphemeralBusinessExpenseController::class, 'quota'])
                 ->middleware('throttle:30,1');
             Route::post('/companies', [CompanyController::class, 'store'])
@@ -1227,6 +1235,13 @@ Route::middleware(['throttle:30,1'])->prefix('public/ticket-checkin')->group(fun
         ->where('eventId', '[A-Za-z0-9_-]+');
     Route::post('/{store}/events/{eventId}/tickets/{ticketNumber}/check-in', [TicketController::class, 'publicCheckIn'])
         ->where(['eventId' => '[A-Za-z0-9_-]+', 'ticketNumber' => '[A-Za-z0-9_-]+']);
+});
+
+// Receipts from a phone that scanned the QR code of the scanning page. The token from the code is the only
+// permission, it is short-lived and can only add (ReceiptScanInboxController).
+Route::middleware(['throttle:120,1,receipt-scan-phone'])->prefix('public/receipt-scan')->group(function () {
+    Route::get('/link', [ReceiptScanInboxController::class, 'link']);
+    Route::post('/items', [ReceiptScanInboxController::class, 'addItem']);
 });
 
 // Documentation is authored as repo Markdown (docs/user), so there is no
