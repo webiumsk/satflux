@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
 import ReceiptScan from '@/pages/invoicing/ReceiptScan.vue';
 import { receiptExpenseId } from '@/evolu/receiptExpenseImport';
-import { parseEkasaCode, type EkasaCode } from '@/utils/ekasaReceipt';
+import type { EkasaCode } from '@/utils/ekasaReceipt';
 
 const mocks = vi.hoisted(() => ({ lookup: vi.fn(), count: vi.fn(), quota: vi.fn(), save: vi.fn(), photo: vi.fn(), update: vi.fn(), complete: vi.fn() }));
 const rows = ref<Record<string, unknown>[]>([]);
@@ -50,7 +50,7 @@ beforeEach(() => {
   rows.value = [];
   mocks.quota.mockResolvedValue(quota(5));
   mocks.count.mockResolvedValue(quota(4));
-  mocks.save.mockImplementation(async (_evolu, _company, code: EkasaCode) => ({ ok: true, expenseId: `expense-${code.key}` }));
+  mocks.save.mockImplementation(async (_evolu, _company, _payload, [number]: string[]) => ({ ok: true, expenseId: `expense-${number}` }));
   mocks.lookup.mockImplementation(async (code: EkasaCode) => code.key.includes('9') ? { status: 'not_found' } : { status: 'found', receipt: {
     receiptId: code.key, kind: 'purchase', issueDate: `2026-12-0${code.key.at(-1)}`, total: '10.00', supplierName: 'Shop', registrationNumber: null,
     taxId: null, vatId: null, invoiceNumber: null, vat: [], items: [],
@@ -93,7 +93,7 @@ describe('receipt scanning page', () => {
     mocks.count.mockRejectedValueOnce(exhausted).mockResolvedValueOnce(quota(0));
     await save(page);
     expect(mocks.count).toHaveBeenCalledTimes(2);
-    expect(mocks.save.mock.calls.map((call) => call[2].key)).toEqual([id(2), id(9)]);
+    expect(mocks.save.mock.calls.map((call) => call[3][0])).toEqual([id(2), id(9)]);
     expect(page.text()).toContain('receipt_scan_quota_exceeded');
     expect(page.text()).toContain('receipt_scan_quota0');
   });
@@ -126,7 +126,7 @@ describe('receipt scanning page', () => {
   });
 
   it('offers to add the photo that an earlier visit did not finish saving', async () => {
-    const saved = (digit: number, changes = {}) => ({ id: receiptExpenseId('company-a', parseEkasaCode(id(digit))!), companyId: 'company-a',
+    const saved = (digit: number, changes = {}) => ({ id: receiptExpenseId('company-a', id(digit)), companyId: 'company-a',
       status: 'paid', cancelledAt: null, internalNumber: `N${digit}`, externalNumber: id(digit), supplierName: 'Shop', title: 'Shop',
       issueDate: `2026-12-0${digit}`, total: '10.00', currency: 'EUR', ...changes });
     // Confirmed by eKasa, edited by the user, and unknown to eKasa.
@@ -170,7 +170,7 @@ describe('receipt scanning page', () => {
     expect(mocks.count.mock.calls).toEqual(Array(3).fill([`scan company-a ${okp}`]));
 
     // Saved with another amount before the registration, without its photo.
-    rows.value = [{ id: receiptExpenseId('company-a', parseEkasaCode(offline)!), companyId: 'company-a', status: 'paid', cancelledAt: null,
+    rows.value = [{ id: receiptExpenseId('company-a', okp), companyId: 'company-a', status: 'paid', cancelledAt: null,
       internalNumber: 'N1', externalNumber: okp, supplierName: 'Shop', title: 'Shop', issueDate: '2026-12-01', total: '11.00', currency: 'EUR' }];
     mocks.complete.mockResolvedValue(false);
     const page = await enter(id(1));
@@ -181,7 +181,7 @@ describe('receipt scanning page', () => {
   });
 
   it('moves a photo that waits for a cancelled expense to its replacement', async () => {
-    const saved = (replaced: number, changes = {}) => ({ id: receiptExpenseId('company-a', parseEkasaCode(id(9))!, replaced), companyId: 'company-a',
+    const saved = (replaced: number, changes = {}) => ({ id: receiptExpenseId('company-a', id(9), replaced), companyId: 'company-a',
       status: 'paid', cancelledAt: null, internalNumber: `N${replaced}`, externalNumber: id(9), supplierName: 'Shop', title: 'Shop',
       issueDate: '2026-12-09', total: '10.00', currency: 'EUR', ...changes });
     rows.value = [saved(0)];
