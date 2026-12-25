@@ -15,6 +15,14 @@ export function receiptNumbers(entry: Pick<ScannedReceipt, "code" | "receipt">):
     return sellerCode ? [receiptNumber(entry), sellerCode] : [receiptNumber(entry)];
 }
 
+/**
+ * The number a receipt is counted under. The seller's code comes first: an offline code always contains it and eKasa
+ * returns it with the UID, while the answer to an offline code may lack the UID.
+ */
+export function receiptCountNumber(entry: Pick<ScannedReceipt, "code" | "receipt">): string {
+    return entry.code.kind === "offline" ? entry.code.okp : entry.receipt?.sellerCode ?? entry.code.receiptId;
+}
+
 /** An expense has no fields for tax numbers, VAT rates and items, so the note keeps them. */
 function receiptNote(entry: ScannedReceipt, t: Translate): string {
     const receipt = entry.receipt;

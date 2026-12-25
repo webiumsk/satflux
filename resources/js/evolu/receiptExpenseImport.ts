@@ -38,8 +38,8 @@ export function receiptAttachmentId(expenseId: string, photo: File): ExpenseAtta
 }
 
 /**
- * Names a receipt for the extraction limit, so that it counts once even after a reload or in another tab. Takes the
- * number eKasa registered, not the scanned code: an offline receipt can later be entered by its UID as well.
+ * Names a receipt for the extraction limit, so that it counts once in a company even after a reload or in another tab.
+ * Takes `receiptCountNumber`, not the scanned code: an offline receipt can later be entered by its UID as well.
  * Derived with the user's own key: the server cannot tell which receipt it stands for.
  */
 export async function receiptScanId(evolu: Evolu<InvoicingLocalSchema>, companyId: string, receiptNumber: string): Promise<string> {
