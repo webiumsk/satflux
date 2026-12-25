@@ -295,13 +295,18 @@ class EphemeralBusinessExpenseTest extends TestCase
     #[Test]
     public function free_access_includes_more_extractions_unless_a_limit_is_set(): void
     {
+        // A limit configured where the tests run must not decide the default cases.
         $limit = function (array $env): int {
-            $previous = $_SERVER;
+            $name = 'INVOICING_EXPENSE_ISDOC_FREE_LIMIT';
+            [$server, $variables, $process] = [$_SERVER, $_ENV, getenv($name)];
+            unset($_SERVER[$name], $_ENV[$name]);
+            putenv($name);
             $_SERVER = $env + $_SERVER;
             try {
                 return (require config_path('invoicing.php'))['expense_isdoc_extract_free_limit'];
             } finally {
-                $_SERVER = $previous;
+                [$_SERVER, $_ENV] = [$server, $variables];
+                putenv($process === false ? $name : "{$name}={$process}");
             }
         };
 

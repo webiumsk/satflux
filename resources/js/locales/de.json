@@ -577,7 +577,7 @@
     "receipt_scan_status_photo_failed": "Die Ausgabe wurde hinzugefügt, das Foto aber nicht gespeichert.",
     "receipt_scan_already_saved": "Dieser Beleg ist bereits gespeichert als Ausgabe",
     "receipt_scan_pays_expense": "Bezahlt wahrscheinlich die Ausgabe",
-    "receipt_scan_similar": "Es gibt eine Ausgabe mit gleichem Lieferanten, Datum und Betrag:",
+    "receipt_scan_similar": "Es gibt eine Ausgabe mit gleicher Bezeichnung, gleichem Datum und Betrag:",
     "receipt_scan_duplicate": "Dieser Beleg wurde inzwischen hinzugefügt.",
     "receipt_scan_quota": "Verbleibende Auslesungen: {count}",
     "receipt_scan_quota_exceeded": "Sie haben keine Auslesungen mehr. Der Beleg wurde nicht hinzugefügt; Sie können ihn als normale Ausgabe erfassen.",

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Evolu } from '@evolu/common/local-first';
 import type { ScannedReceipt } from '@/composables/useReceiptScan';
-import { findPaidInvoiceExpense, findSimilarExpense, receiptExpenseId, saveReceiptExpense } from '@/evolu/receiptExpenseImport';
+import { findPaidInvoiceExpense, findSimilarExpense, receiptAttachmentId, receiptExpenseId, receiptScanId, saveReceiptExpense } from '@/evolu/receiptExpenseImport';
 import type { EvoluExpenseRow } from '@/evolu/expenseMap';
 import type { CompanyId, InvoicingLocalSchema } from '@/evolu/schema';
 import { parseEkasaCode } from '@/utils/ekasaReceipt';
@@ -18,7 +18,7 @@ const t = (key: string, values: Record<string, unknown> = {}) => (en.invoicing a
   .replace(/\{(\w+)\}/g, (_match, name: string) => String(values[name]));
 const entry = (changes: Partial<ScannedReceipt> = {}): ScannedReceipt => ({
   key: ID, code, lookup: 'found', supplierName: ' Synthetic Shop ', issueDate: '2026-12-13', total: '190.3', selected: true,
-  photo: null, scanId: '00000000-0000-4000-8000-000000000001', sentIds: [], state: 'review', expenseId: null, errorKey: null,
+  photo: null, sentIds: [], state: 'review', expenseId: null, errorKey: null,
   receipt: {
     receiptId: ID, kind: 'purchase', issueDate: '2026-12-13', total: '190.30', supplierName: 'Synthetic Shop', registrationNumber: '99999999',
     taxId: '9999999999', vatId: null, invoiceNumber: null, vat: [{ rate: '23', base: '77.48', vat: '17.82' }],
@@ -85,6 +85,43 @@ describe('scanned receipt as an expense', () => {
     Object.assign(data.rows()[0]!, { status: 'cancelled', cancelledAt: '2026-12-14' });
     expect((await saveReceiptExpense(data.evolu, companyId, code, receiptExpensePayload(entry(), t))).ok).toBe(true);
     expect(data.rows().map((row) => row.status)).toEqual(['cancelled', 'paid']);
+    // Another device makes the same replacement, and the next one is again new.
+    expect(data.rows()[1]!.id).toBe(receiptExpenseId(companyId, code, 1));
+    expect(await saveReceiptExpense(data.evolu, companyId, code, receiptExpensePayload(entry(), t))).toMatchObject({ ok: false, error: 'duplicate' });
+    Object.assign(data.rows()[1]!, { isDeleted: 1 });
+    expect(await saveReceiptExpense(data.evolu, companyId, code, receiptExpensePayload(entry(), t)))
+      .toEqual({ ok: true, expenseId: receiptExpenseId(companyId, code, 2) });
+    expect(new Set(data.rows().map((row) => row.id)).size).toBe(3);
+  });
+
+  it('recognizes the replacement of an offline receipt after eKasa gave it another number', async () => {
+    const data = adapter();
+    const offline = parseEkasaCode('1A2B3C4D-1A2B3C4D-1A2B3C4D-1A2B3C4D-1A2B3C4D:88812345678900001:261213101500:42:190.30')!;
+    const unregistered = receiptExpensePayload(entry({ code: offline, receipt: null, lookup: 'unavailable' }), t);
+    await saveReceiptExpense(data.evolu, companyId, offline, unregistered);
+    Object.assign(data.rows()[0]!, { status: 'cancelled', cancelledAt: '2026-12-14' });
+    const replacement = receiptExpenseId(companyId, offline, 1);
+    expect(await saveReceiptExpense(data.evolu, companyId, offline, unregistered)).toEqual({ ok: true, expenseId: replacement });
+    const registered = receiptExpensePayload(entry({ code: offline }), t);
+    expect(registered.external_number).not.toBe(unregistered.external_number);
+    expect(await saveReceiptExpense(data.evolu, companyId, offline, registered))
+      .toEqual({ ok: false, error: 'duplicate', expenseId: replacement });
+  });
+
+  it('names a receipt for the limit the same way on each visit, but only with the key of the user', async () => {
+    const client = (fill: number) => ({ appOwner: Promise.resolve({ encryptionKey: new Uint8Array(32).fill(fill) }) }) as unknown as Evolu<InvoicingLocalSchema>;
+    const name = await receiptScanId(client(1), companyId, code);
+    expect(name).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(await receiptScanId(client(1), companyId, parseEkasaCode(ID.toLowerCase())!)).toBe(name);
+    expect(await receiptScanId(client(2), companyId, code)).not.toBe(name);
+    expect(await receiptScanId(client(1), 'company-b', code)).not.toBe(name);
+  });
+
+  it('gives each photo of an expense its own id, the same one when saving is repeated', () => {
+    const [first, second] = [new File(['x'], 'receipt.jpg'), new File(['x'], 'receipt.jpg')];
+    expect(receiptAttachmentId('expense', first)).toBe(receiptAttachmentId('expense', first));
+    expect(receiptAttachmentId('expense', first)).not.toBe(receiptAttachmentId('expense', second));
+    expect(receiptAttachmentId('expense', first)).not.toBe(receiptAttachmentId('other', first));
   });
 
   it('points at a similar expense and at the invoice a receipt pays, in this company only', async () => {

@@ -2,7 +2,7 @@
 title: Skenování účtenek
 category: invoicing
 order: 14
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Skenování účtenek
@@ -36,7 +36,7 @@ Stránku v počítači můžete během skenování zavřít. Účtenky na vás p
 
 Náklad se uloží jako uhrazený dnem nákupu, v eurech a s identifikátorem účtenky jako číslem dokladu. IČO, DIČ, IČ DPH, rozpis DPH a položky najdete v interní poznámce. Pokud jste platili kartou, bankovní pohyb později přiřadíte v **Platbách**, viz [Kontrola úhrad](/documentation/expense-payment-review).
 
-Účtenka uložená mezi náklady firmy se podruhé nepřidá. Na náklad se stejným dodavatelem, datem a částkou stránka upozorní.
+Účtenka uložená mezi náklady firmy se podruhé nepřidá. Na náklad se stejným názvem, datem a částkou stránka upozorní.
 
 - **Úhrada faktury:** účtenka, kterou jste zaplatili fakturu, není předem vybraná. Přidejte ji, jen pokud fakturu nemáte mezi náklady, jinak by se částka započítala dvakrát.
 - **eKasa účtenku nezná nebo neodpovídá:** doplňte údaje ručně. Účtenka z pokladny bez připojení se v eKasa může objevit až později; datum a částku má přímo v kódu.
@@ -44,14 +44,14 @@ Náklad se uloží jako uhrazený dnem nákupu, v eurech a s identifikátorem ú
 
 ## Fotka účtenky
 
-Fotka se ukládá jen tehdy, když údaje nejsou potvrzené: eKasa účtenku nenašla, neodpověděla nebo jste změnili datum či částku. K nákladu se pak uloží zmenšená verze nahrané fotky; pokud jste kód naskenovali kamerou, fotku můžete přiložit. Fotka účtenky, která se shoduje s eKasa, se neukládá. Zda k uchování dokladu stačí údaje z eKasa, si ověřte u účetního.
+Fotka se ukládá jen tehdy, když údaje nejsou potvrzené: eKasa účtenku nenašla, neodpověděla nebo jste změnili datum či částku. K nákladu se pak uloží zmenšená verze nahrané fotky; pokud jste kód naskenovali kamerou, fotku můžete přiložit. Pokud se fotka neuložila, například proto, že jste stránku zavřeli, naskenujte účtenku znovu a stránka nabídne její doplnění. Fotka účtenky, která se shoduje s eKasa, se neukládá. Zda k uchování dokladu stačí údaje z eKasa, si ověřte u účetního.
 
 ## Limit vytěžení
 
-Každá účtenka s údaji z eKasa, kterou přidáte do nákladů, použije jedno vytěžení ze stejného limitu jako čtení údajů ze souborů ISDOC a PDF. Zobrazení naskenované účtenky, její odstranění ani ruční vyplnění se nepočítá. Stránka zobrazuje počet zbývajících vytěžení; Enterprise limit nemá. Až vytěžení dojdou, zadejte účtenku jako běžný náklad.
+Každá účtenka s údaji z eKasa, kterou přidáte do nákladů, použije jedno vytěžení ze stejného limitu jako čtení údajů ze souborů ISDOC a PDF. Každá účtenka se započítá jednou, i když její náklad stornujete a přidáte ji znovu. Zobrazení naskenované účtenky, její odstranění ani ruční vyplnění se nepočítá. Stránka zobrazuje počet zbývajících vytěžení; Enterprise limit nemá. Až vytěžení dojdou, zadejte účtenku jako běžný náklad.
 
 ## Soukromí
 
-Kód účtenky posílá k ověření váš prohlížeč přímo Finanční správě SR, ne přes Satflux. Satflux dostane jen náhodné číslo k započítání skenu, nikdy ne kód účtenky ani její údaje. QR kód na fotce čte váš prohlížeč. Účtenky z telefonu včetně fotek se zašifrují v telefonu a přečtou je jen vaše zařízení s obnovovací frází. Satflux je uchovává zašifrované, dokud je nepřidáte nebo neodstraníte, nejvýše 7 dní. Uložený náklad i fotka patří mezi vaše šifrované údaje.
+Kód účtenky posílá k ověření váš prohlížeč přímo Finanční správě SR, ne přes Satflux. Satflux dostane jen číslo, podle kterého se účtenka započítá jednou, nikdy ne kód účtenky ani její údaje. Číslo vzniká s vaším klíčem, proto Satflux neví, ke které účtence patří. QR kód na fotce čte váš prohlížeč. Účtenky z telefonu včetně fotek se zašifrují v telefonu a přečtou je jen vaše zařízení s obnovovací frází. Satflux je uchovává zašifrované, dokud je nepřidáte nebo neodstraníte, nejvýše 7 dní. Uložený náklad i fotka patří mezi vaše šifrované údaje.
 
 Skenování je dostupné při lokální fakturaci. Účtenky z jiných zemí přidejte jako běžný náklad.

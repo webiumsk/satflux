@@ -577,7 +577,7 @@
     "receipt_scan_status_photo_failed": "Náklad je pridaný, ale fotka sa neuložila.",
     "receipt_scan_already_saved": "Tento bloček už je uložený ako náklad",
     "receipt_scan_pays_expense": "Pravdepodobne uhrádza náklad",
-    "receipt_scan_similar": "Existuje náklad s rovnakým dodávateľom, dátumom a sumou:",
+    "receipt_scan_similar": "Existuje náklad s rovnakým názvom, dátumom a sumou:",
     "receipt_scan_duplicate": "Tento bloček bol medzitým pridaný.",
     "receipt_scan_quota": "Zostávajúce vyťaženia: {count}",
     "receipt_scan_quota_exceeded": "Nemáte zostávajúce vyťaženia. Bloček sa nepridal; môžete ho zadať ako bežný náklad.",

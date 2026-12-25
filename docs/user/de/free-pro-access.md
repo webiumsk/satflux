@@ -3,7 +3,7 @@ title: Vorübergehend kostenloser PRO-Zugang
 category: reference
 order: 2
 meta_description: Voraussetzungen, PRO-Limits und pausierte Käufe während des vorübergehend kostenlosen PRO-Zugangs.
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Vorübergehend kostenloser PRO-Zugang
@@ -32,7 +32,7 @@ Die Aktion verwendet die üblichen PRO-Limits:
 | Ticketveranstaltungen | 3 pro Shop |
 | Eigene Firmen für die Rechnungsstellung | 2, zuzüglich vorhandener zusätzlicher Firmenplätze oder geltender Kontofreigaben |
 | Gehostete Lightning-Adressen und Verlosungen | Kein PRO-Limit für die Anzahl |
-| ISDOC-Extraktionen | Insgesamt 500 pro Konto, solange dieser Modus aktiv ist (sonst 20), zuzüglich zuvor gekaufter Guthaben. [Gescannte Belege](/documentation/scan-receipts) nutzen dasselbe Kontingent |
+| ISDOC-Extraktionen | Standardmäßig insgesamt 500 pro Konto, solange dieser Modus aktiv ist, sonst 20, zuzüglich zuvor gekaufter Guthaben. [Gescannte Belege](/documentation/scan-receipts) nutzen dasselbe Kontingent |
 
 Prüfe das tatsächliche Kontingent in deinem Konto und auf der jeweiligen Funktionsseite. Die Aktion setzt genutzte ISDOC-Extraktionen nicht zurück und gewährt keine unbegrenzte Extraktion. Mit dir geteilte Firmen zählen nicht als eigene Firmen.
 

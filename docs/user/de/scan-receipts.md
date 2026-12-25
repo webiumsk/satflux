@@ -2,7 +2,7 @@
 title: Belege scannen
 category: invoicing
 order: 14
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Belege scannen
@@ -36,7 +36,7 @@ Die Seite am Computer können Sie während des Scannens schließen. Die Belege w
 
 Die Ausgabe wird als am Kauftag bezahlt gespeichert, in Euro und mit der Belegkennung als Belegnummer. Unternehmens-, Steuer- und USt-Nummer, die Steueraufstellung und die Positionen stehen in der internen Notiz. Bei Kartenzahlung können Sie die Bankbuchung später unter **Zahlungen** zuordnen, siehe [Zahlungen von Ausgaben prüfen](/documentation/expense-payment-review).
 
-Ein Beleg, der bereits unter den Ausgaben der Firma ist, wird nicht erneut hinzugefügt. Auf eine Ausgabe mit gleichem Lieferanten, Datum und Betrag weist die Seite hin.
+Ein Beleg, der bereits unter den Ausgaben der Firma ist, wird nicht erneut hinzugefügt. Auf eine Ausgabe mit gleicher Bezeichnung, gleichem Datum und Betrag weist die Seite hin.
 
 - **Zahlung einer Rechnung:** Ein solcher Beleg ist nicht vorausgewählt. Fügen Sie ihn nur hinzu, wenn die Rechnung nicht unter Ihren Ausgaben ist, sonst zählt der Betrag doppelt.
 - **eKasa kennt den Beleg nicht oder antwortet nicht:** Ergänzen Sie die Angaben von Hand. Ein Beleg einer Kasse ohne Verbindung kann später in eKasa erscheinen; sein Code enthält Datum und Betrag.
@@ -44,14 +44,14 @@ Ein Beleg, der bereits unter den Ausgaben der Firma ist, wird nicht erneut hinzu
 
 ## Foto des Belegs
 
-Ein Foto wird nur gespeichert, wenn die Angaben nicht bestätigt sind: eKasa hat den Beleg nicht gefunden, nicht geantwortet, oder Sie haben Datum oder Betrag geändert. Dann wird eine verkleinerte Version des hochgeladenen Fotos zur Ausgabe gespeichert; wenn Sie den Code mit der Kamera gescannt haben, können Sie ein Foto anhängen. Das Foto eines Belegs, der mit eKasa übereinstimmt, wird nicht gespeichert. Fragen Sie Ihre Buchhaltung, ob die Angaben aus eKasa zur Aufbewahrung genügen.
+Ein Foto wird nur gespeichert, wenn die Angaben nicht bestätigt sind: eKasa hat den Beleg nicht gefunden, nicht geantwortet, oder Sie haben Datum oder Betrag geändert. Dann wird eine verkleinerte Version des hochgeladenen Fotos zur Ausgabe gespeichert; wenn Sie den Code mit der Kamera gescannt haben, können Sie ein Foto anhängen. Wurde das Foto nicht gespeichert, etwa weil Sie die Seite geschlossen haben, scannen Sie den Beleg erneut, und die Seite bietet an, es hinzuzufügen. Das Foto eines Belegs, der mit eKasa übereinstimmt, wird nicht gespeichert. Fragen Sie Ihre Buchhaltung, ob die Angaben aus eKasa zur Aufbewahrung genügen.
 
 ## Limit für Auslesungen
 
-Jeder Beleg mit Angaben aus eKasa, den Sie zu den Ausgaben hinzufügen, verbraucht eine Auslesung aus demselben Limit wie das Auslesen von ISDOC- und PDF-Dateien. Einen gescannten Beleg anzusehen, zu entfernen oder von Hand auszufüllen verbraucht keine. Die Seite zeigt die verbleibenden Auslesungen; Enterprise hat kein Limit. Wenn keine mehr übrig sind, erfassen Sie den Beleg als normale Ausgabe.
+Jeder Beleg mit Angaben aus eKasa, den Sie zu den Ausgaben hinzufügen, verbraucht eine Auslesung aus demselben Limit wie das Auslesen von ISDOC- und PDF-Dateien. Jeder Beleg zählt einmal, auch wenn Sie seine Ausgabe stornieren und ihn erneut hinzufügen. Einen gescannten Beleg anzusehen, zu entfernen oder von Hand auszufüllen verbraucht keine. Die Seite zeigt die verbleibenden Auslesungen; Enterprise hat kein Limit. Wenn keine mehr übrig sind, erfassen Sie den Beleg als normale Ausgabe.
 
 ## Datenschutz
 
-Ihr Browser sendet den Belegcode direkt an die slowakische Finanzverwaltung, nicht über Satflux. Satflux erhält nur eine Zufallszahl, um den Scan zu zählen, nie den Belegcode oder dessen Angaben. Den QR-Code auf einem Foto liest Ihr Browser. Belege vom Telefon einschließlich der Fotos werden auf dem Telefon verschlüsselt, und nur Ihre Geräte mit der Wiederherstellungsphrase können sie lesen. Satflux speichert sie verschlüsselt, bis Sie sie hinzufügen oder entfernen, höchstens 7 Tage. Die gespeicherte Ausgabe und das Foto gehören zu Ihren verschlüsselten Daten.
+Ihr Browser sendet den Belegcode direkt an die slowakische Finanzverwaltung, nicht über Satflux. Satflux erhält nur eine Nummer, mit der der Beleg einmal gezählt wird, nie den Belegcode oder dessen Angaben. Sie entsteht mit Ihrem Schlüssel, daher erkennt Satflux nicht, für welchen Beleg sie steht. Den QR-Code auf einem Foto liest Ihr Browser. Belege vom Telefon einschließlich der Fotos werden auf dem Telefon verschlüsselt, und nur Ihre Geräte mit der Wiederherstellungsphrase können sie lesen. Satflux speichert sie verschlüsselt, bis Sie sie hinzufügen oder entfernen, höchstens 7 Tage. Die gespeicherte Ausgabe und das Foto gehören zu Ihren verschlüsselten Daten.
 
 Das Scannen ist bei lokaler Rechnungsstellung verfügbar. Belege aus anderen Ländern fügen Sie als normale Ausgabe hinzu.

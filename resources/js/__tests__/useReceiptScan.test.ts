@@ -65,7 +65,6 @@ describe('scanned receipts', () => {
     expect(receiptNeedsPhoto(payment!)).toBe(false);
     expect(unknown).toMatchObject({ selected: false, issueDate: '' });
     expect(receiptNeedsPhoto(unknown!)).toBe(true);
-    expect(unknown!.scanId).not.toBe(payment!.scanId);
     expect(receiptReady(unknown!)).toBe(false);
   });
 
