@@ -51,7 +51,7 @@ export async function receiptScanId(evolu: Evolu<InvoicingLocalSchema>, companyI
     return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("").replace(/^(.{8})(.{4})(.{4})(.{4})/, "$1-$2-$3-$4-");
 }
 
-const live = (row: EvoluExpenseRow, companyId: string) => row.companyId === companyId && row.status !== "cancelled"
+export const isLiveExpense = (row: EvoluExpenseRow, companyId: string) => row.companyId === companyId && row.status !== "cancelled"
     && !row.cancelledAt && Reflect.get(row, "isDeleted") !== 1;
 
 /** The live expense saved from this receipt, or the id for a new one. Also finds it when its document number changed. */
@@ -59,7 +59,7 @@ function receiptSlot(companyId: string, code: EkasaCode, find: (id: string) => E
     for (let replaced = 0; ; replaced++) {
         const id = receiptExpenseId(companyId, code, replaced);
         const row = find(id);
-        if (!row || live(row, companyId)) return { id, row: row ?? null };
+        if (!row || isLiveExpense(row, companyId)) return { id, row: row ?? null };
     }
 }
 
@@ -77,12 +77,12 @@ export function findReceiptExpense(
 ): EvoluExpenseRow | null {
     const numbers = receiptNumbers.map(normalizedExpenseNumber).filter(Boolean);
     return findScannedExpense(rows, companyId, code)
-        ?? rows.find((row) => live(row, companyId) && numbers.includes(normalizedExpenseNumber(row.externalNumber))) ?? null;
+        ?? rows.find((row) => isLiveExpense(row, companyId) && numbers.includes(normalizedExpenseNumber(row.externalNumber))) ?? null;
 }
 
 /** An expense entered another way with the same supplier title, date and amount. Advisory only. */
 export function findSimilarExpense(rows: readonly EvoluExpenseRow[], companyId: string, payload: ExpenseSavePayload): EvoluExpenseRow | null {
-    return rows.find((row) => live(row, companyId) && expenseDuplicateReason({
+    return rows.find((row) => isLiveExpense(row, companyId) && expenseDuplicateReason({
         title: payload.title, issue_date: payload.issue_date, total: payload.total, currency: payload.currency,
     }, row) !== null) ?? null;
 }
@@ -91,7 +91,7 @@ export function findSimilarExpense(rows: readonly EvoluExpenseRow[], companyId: 
 export function findPaidInvoiceExpense(rows: readonly EvoluExpenseRow[], companyId: string, invoiceNumber: string | null): EvoluExpenseRow | null {
     const number = normalizedExpenseNumber(invoiceNumber);
     if (!number) return null;
-    return rows.find((row) => live(row, companyId)
+    return rows.find((row) => isLiveExpense(row, companyId)
         && [row.externalNumber, row.variableSymbol].some((value) => normalizedExpenseNumber(value) === number)) ?? null;
 }
 

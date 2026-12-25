@@ -149,6 +149,17 @@ describe("manual large expense attachments", () => {
         expect(store.state).toEqual(before);
     });
 
+    it("lets the caller refuse an expense cancelled since it was chosen, before anything is written", async () => {
+        const store = fixture();
+        Object.assign(store.state.expense[0], { status: "cancelled", cancelledAt: "2026-12-14" });
+        store.input.assertCurrent.mockImplementation((expense?: { cancelledAt: string | null }) => {
+            if (expense?.cancelledAt) throw new Error("expense_unavailable");
+        });
+        await expect(store.save()).rejects.toThrow("expense_unavailable");
+        expect(store.state.expenseAttachment ?? []).toHaveLength(0);
+        expect(store.state.migrationSource ?? []).toHaveLength(0);
+    });
+
     it("rejects a changed company/owner after a checkpoint and retains the incomplete row for cleanup", async () => {
         const store = fixture();
         store.input.assertCurrent.mockImplementation(() => {

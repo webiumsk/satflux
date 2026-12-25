@@ -128,7 +128,8 @@ import { isInvoicingLocalFirst } from '../../evolu/flags';
 import { hasCompleteExpenseAttachment, saveManualExpenseAttachmentArchive } from '../../evolu/manualExpenseAttachment';
 import { toAppRows } from '../../evolu/queryLoad';
 import {
-  findPaidInvoiceExpense, findReceiptExpense, findSimilarExpense, receiptAttachmentId, receiptScanId, saveReceiptExpense,
+  findPaidInvoiceExpense, findReceiptExpense, findSimilarExpense, isLiveExpense, receiptAttachmentId, receiptScanId,
+  saveReceiptExpense,
 } from '../../evolu/receiptExpenseImport';
 import type { CompanyId, ExpenseId } from '../../evolu/schema';
 import { invoicingApi } from '../../services/api';
@@ -266,13 +267,22 @@ watch(() => entries.value.filter(savedUnconfirmed), (found) => found.forEach(asy
   });
 }));
 
+/** A photo waiting for an expense that was cancelled in the meantime: the receipt is reviewed again, or belongs to its replacement. */
+watch(() => saving.value ? [] : entries.value.filter((entry) => entry.state === 'photo_failed'
+  && rows.value.some((row) => row.id === entry.expenseId && !isLiveExpense(row, companyId.value))), (found) => found.forEach((entry) => {
+  photoChecked.delete(entry);
+  Object.assign(entry, { expenseId: null, state: 'review', errorKey: null });
+}));
+
 async function savePhoto(entry: ScannedReceipt, company: string) {
   if (!entry.photo || !receiptNeedsPhoto(entry)) return void (entry.state = 'saved');
   try {
     const file = await compactReceiptPhoto(entry.photo, `blocek-${entry.issueDate}.jpg`);
     await saveManualExpenseAttachmentArchive(resource.evolu!, {
       companyId: company, expenseId: entry.expenseId as ExpenseId, attachmentId: receiptAttachmentId(entry.expenseId!, entry.photo), file,
-      assertCurrent: () => { if (companyId.value !== company) throw new Error('expense_unavailable'); },
+      assertCurrent: (expense) => {
+        if (companyId.value !== company || (expense && !isLiveExpense(expense, company))) throw new Error('expense_unavailable');
+      },
     });
     entry.state = 'saved';
     entry.errorKey = null;
