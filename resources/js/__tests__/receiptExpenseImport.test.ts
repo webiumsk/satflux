@@ -32,7 +32,7 @@ function adapter() {
 }
 /** Saves the way the page does. */
 const store = (data: ReturnType<typeof adapter>, receipt: ScannedReceipt) =>
-  saveReceiptExpense(data.evolu, companyId, receipt.code, receiptExpensePayload(receipt, t), receiptNumbers(receipt));
+  saveReceiptExpense(data.evolu, companyId, receiptExpensePayload(receipt, t), receiptNumbers(receipt));
 beforeEach(() => installBankLocks());
 afterEach(() => vi.unstubAllGlobals());
 
@@ -67,7 +67,7 @@ describe('scanned receipt as an expense', () => {
 
   it('saves a receipt once', async () => {
     const data = adapter();
-    expect(await store(data, entry())).toEqual({ ok: true, expenseId: receiptExpenseId(companyId, code) });
+    expect(await store(data, entry())).toEqual({ ok: true, expenseId: receiptExpenseId(companyId, ID) });
     expect(data.rows()[0]).toMatchObject({ status: 'paid', paidAt: '2026-12-13', total: '190.30', externalNumber: ID });
     expect(await store(data, entry())).toMatchObject({ ok: false, error: 'duplicate' });
     expect(data.rows()).toHaveLength(1);
@@ -88,11 +88,11 @@ describe('scanned receipt as an expense', () => {
     expect((await store(data, entry())).ok).toBe(true);
     expect(data.rows().map((row) => row.status)).toEqual(['cancelled', 'paid']);
     // Another device makes the same replacement, and the next one is again new.
-    expect(data.rows()[1]!.id).toBe(receiptExpenseId(companyId, code, 1));
+    expect(data.rows()[1]!.id).toBe(receiptExpenseId(companyId, ID, 1));
     expect(await store(data, entry())).toMatchObject({ ok: false, error: 'duplicate' });
     Object.assign(data.rows()[1]!, { isDeleted: 1 });
     expect(await store(data, entry()))
-      .toEqual({ ok: true, expenseId: receiptExpenseId(companyId, code, 2) });
+      .toEqual({ ok: true, expenseId: receiptExpenseId(companyId, ID, 2) });
     expect(new Set(data.rows().map((row) => row.id)).size).toBe(3);
   });
 
@@ -102,7 +102,7 @@ describe('scanned receipt as an expense', () => {
     const unregistered = entry({ code: offline, receipt: null, lookup: 'unavailable' });
     await store(data, unregistered);
     Object.assign(data.rows()[0]!, { status: 'cancelled', cancelledAt: '2026-12-14' });
-    const replacement = receiptExpenseId(companyId, offline, 1);
+    const replacement = receiptExpenseId(companyId, receiptNumbers(unregistered)[0], 1);
     expect(await store(data, unregistered)).toEqual({ ok: true, expenseId: replacement });
     const registered = entry({ code: offline });
     expect(receiptNumbers(registered)).not.toEqual(receiptNumbers(unregistered));
@@ -115,8 +115,28 @@ describe('scanned receipt as an expense', () => {
     await store(data, entry({ code: offline, receipt: null, lookup: 'unavailable' }));
     const registered = entry({ receipt: { ...entry().receipt!, sellerCode: '1A2B3C4D-1A2B3C4D-1A2B3C4D-1A2B3C4D-1A2B3C4D' } });
     expect(registered.code.kind).toBe('online');
-    expect(await store(data, registered)).toEqual({ ok: false, error: 'duplicate', expenseId: receiptExpenseId(companyId, offline) });
+    expect(await store(data, registered)).toEqual({ ok: false, error: 'duplicate', expenseId: receiptExpenseId(companyId, '1A2B3C4D-1A2B3C4D-1A2B3C4D-1A2B3C4D-1A2B3C4D') });
     expect(data.rows()).toHaveLength(1);
+  });
+
+  it('recognizes a receipt by its other code after the user changed the document number', async () => {
+    const okp = '1A2B3C4D-1A2B3C4D-1A2B3C4D-1A2B3C4D-1A2B3C4D';
+    const offline = parseEkasaCode(`${okp}:88812345678900001:261213101500:42:190.30`)!;
+    const receipt = { ...entry().receipt!, sellerCode: okp };
+    const byUid = entry({ receipt });
+    const byOfflineCode = entry({ code: offline, receipt });
+    // The last two were saved while eKasa did not answer.
+    for (const [first, second] of [[byUid, byOfflineCode], [byOfflineCode, byUid],
+      [entry({ receipt: null, lookup: 'unavailable' }), byOfflineCode], [entry({ code: offline, receipt: null, lookup: 'unavailable' }), byUid]] as const) {
+      const data = adapter();
+      const saved = await store(data, first);
+      Object.assign(data.rows()[0]!, { externalNumber: 'changed' });
+      expect(await store(data, second)).toEqual({ ok: false, error: 'duplicate', expenseId: data.rows()[0]!.id });
+      expect(saved.ok).toBe(true);
+    }
+    // Devices that do not see each other's expense give it the same id.
+    const [one, two] = await Promise.all([byUid, byOfflineCode].map((receipt) => store(adapter(), receipt)));
+    expect(one).toEqual(two);
   });
 
   it('names a receipt for the limit the same way on each visit, but only with the key of the user', async () => {

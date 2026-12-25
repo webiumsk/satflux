@@ -2,7 +2,6 @@ import { createIdFromString } from "@evolu/common";
 import { hkdf } from "@noble/hashes/hkdf.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import type { Evolu } from "@evolu/common/local-first";
-import type { EkasaCode } from "@/utils/ekasaReceipt";
 import { normalizedExpenseNumber, expenseDuplicateReason } from "./expenseDuplicateSuggestions";
 import { insertLocalExpenseInReconciliation, type ExpenseSavePayload } from "./expenseCrud";
 import type { EvoluExpenseRow } from "./expenseMap";
@@ -19,9 +18,10 @@ export type ReceiptSaveResult =
 /**
  * The same receipt gets the same expense id on every device and for every member of the company. A cancelled or
  * deleted expense keeps its id, so each replacement has its own, counted by how many expenses it replaces.
+ * Takes the first of `receiptNumbers`.
  */
-export function receiptExpenseId(companyId: string, code: EkasaCode, replaced = 0): ExpenseId {
-    const identity = replaced ? [companyId, code.key, replaced] : [companyId, code.key];
+export function receiptExpenseId(companyId: string, receiptNumber: string, replaced = 0): ExpenseId {
+    const identity = replaced ? [companyId, receiptNumber, replaced] : [companyId, receiptNumber];
     return ExpenseId.orThrow(createIdFromString(`satflux.ekasa-expense.v1.${JSON.stringify(identity)}`));
 }
 
@@ -39,7 +39,7 @@ export function receiptAttachmentId(expenseId: string, photo: File): ExpenseAtta
 
 /**
  * Names a receipt for the extraction limit, so that it counts once in a company even after a reload or in another tab.
- * Takes `receiptCountNumber`, not the scanned code: an offline receipt can later be entered by its UID as well.
+ * Takes the first of `receiptNumbers`, not the scanned code: an offline receipt can later be entered by its UID as well.
  * Derived with the user's own key: the server cannot tell which receipt it stands for.
  */
 export async function receiptScanId(evolu: Evolu<InvoicingLocalSchema>, companyId: string, receiptNumber: string): Promise<string> {
@@ -54,30 +54,32 @@ export async function receiptScanId(evolu: Evolu<InvoicingLocalSchema>, companyI
 export const isLiveExpense = (row: EvoluExpenseRow, companyId: string) => row.companyId === companyId && row.status !== "cancelled"
     && !row.cancelledAt && Reflect.get(row, "isDeleted") !== 1;
 
-/** The live expense saved from this receipt, or the id for a new one. Also finds it when its document number changed. */
-function receiptSlot(companyId: string, code: EkasaCode, find: (id: string) => EvoluExpenseRow | undefined) {
+/** The live expense saved under this number of the receipt, or the id for a new one. */
+function receiptSlot(companyId: string, receiptNumber: string, find: (id: string) => EvoluExpenseRow | undefined) {
     for (let replaced = 0; ; replaced++) {
-        const id = receiptExpenseId(companyId, code, replaced);
+        const id = receiptExpenseId(companyId, receiptNumber, replaced);
         const row = find(id);
         if (!row || isLiveExpense(row, companyId)) return { id, row: row ?? null };
     }
 }
 
 /**
- * For the rows of a page, which leave deleted expenses out. An expense is deleted only together with its whole
- * company, so no live replacement can follow a deleted one there. Saving decides on all rows.
+ * The expense this receipt was already saved as. The user can change its document number, so its id is checked first;
+ * it comes from the UID when eKasa did not answer at that time. A cancelled expense does not block saving again.
+ *
+ * The rows of a page leave deleted expenses out. An expense is deleted only together with its whole company, so no
+ * live replacement can follow a deleted one there. Saving looks the ids up among all rows.
  */
-function findScannedExpense(rows: readonly EvoluExpenseRow[], companyId: string, code: EkasaCode): EvoluExpenseRow | null {
-    return receiptSlot(companyId, code, (id) => rows.find((row) => row.id === id)).row;
-}
-
-/** The expense this receipt was already saved as. A cancelled expense does not block saving the receipt again. */
 export function findReceiptExpense(
-    rows: readonly EvoluExpenseRow[], companyId: string, code: EkasaCode, receiptNumbers: readonly string[],
+    rows: readonly EvoluExpenseRow[], companyId: string, receiptNumbers: readonly string[],
+    find: (id: string) => EvoluExpenseRow | undefined = (id) => rows.find((row) => row.id === id),
 ): EvoluExpenseRow | null {
-    const numbers = receiptNumbers.map(normalizedExpenseNumber).filter(Boolean);
-    return findScannedExpense(rows, companyId, code)
-        ?? rows.find((row) => isLiveExpense(row, companyId) && numbers.includes(normalizedExpenseNumber(row.externalNumber))) ?? null;
+    for (const number of receiptNumbers) {
+        const { row } = receiptSlot(companyId, number, find);
+        if (row) return row;
+    }
+    const numbers = receiptNumbers.map(normalizedExpenseNumber);
+    return rows.find((row) => isLiveExpense(row, companyId) && numbers.includes(normalizedExpenseNumber(row.externalNumber))) ?? null;
 }
 
 /** An expense entered another way with the same supplier title, date and amount. Advisory only. */
@@ -96,16 +98,17 @@ export function findPaidInvoiceExpense(rows: readonly EvoluExpenseRow[], company
 }
 
 export async function saveReceiptExpense(
-    evolu: Evolu<InvoicingLocalSchema>, companyId: CompanyId, code: EkasaCode, payload: ExpenseSavePayload,
-    receiptNumbers: readonly string[],
+    evolu: Evolu<InvoicingLocalSchema>, companyId: CompanyId, payload: ExpenseSavePayload,
+    receiptNumbers: readonly [string, ...string[]],
 ): Promise<ReceiptSaveResult> {
     return withExpenseReconciliation<ReceiptSaveResult>(evolu, (scope) => {
         assertExpenseCompanyOwner(scope, companyId);
         // Decided on fresh rows: another tab or device may have saved the receipt since it was scanned.
         // Deleted expenses count too: their ids are taken.
-        const { id, row } = receiptSlot(companyId, code, (id) => currentExpenseTarget(scope, id));
-        const existing = row ?? findReceiptExpense(scope.context.expenses, companyId, code, receiptNumbers);
+        const find = (id: string) => currentExpenseTarget(scope, id);
+        const existing = findReceiptExpense(scope.context.expenses, companyId, receiptNumbers, find);
         if (existing) return { ok: false, error: "duplicate", expenseId: existing.id };
+        const { id } = receiptSlot(companyId, receiptNumbers[0], find);
         const result = insertLocalExpenseInReconciliation(scope, companyId, payload, { id });
         return result.ok ? { ok: true, expenseId: result.value.id } : { ok: false, error: "invalid" };
     });

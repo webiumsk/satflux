@@ -9,18 +9,13 @@ export function receiptNumber(entry: Pick<ScannedReceipt, "code" | "receipt">): 
     return entry.receipt?.receiptId ?? (entry.code.kind === "online" ? entry.code.receiptId : entry.code.okp);
 }
 
-/** Every number the receipt may have been saved under: its expense keeps the seller's code from before the registration. */
-export function receiptNumbers(entry: Pick<ScannedReceipt, "code" | "receipt">): string[] {
-    const sellerCode = entry.receipt?.sellerCode;
-    return sellerCode ? [receiptNumber(entry), sellerCode] : [receiptNumber(entry)];
-}
-
 /**
- * The number a receipt is counted under. The seller's code comes first: an offline code always contains it and eKasa
- * returns it with the UID, while the answer to an offline code may lack the UID.
+ * Every known number of the receipt. The first one identifies it: the seller's code, because an offline code always
+ * contains it and eKasa returns it with the UID, while the answer to an offline code may lack the UID.
  */
-export function receiptCountNumber(entry: Pick<ScannedReceipt, "code" | "receipt">): string {
-    return entry.code.kind === "offline" ? entry.code.okp : entry.receipt?.sellerCode ?? entry.code.receiptId;
+export function receiptNumbers({ code, receipt }: Pick<ScannedReceipt, "code" | "receipt">): [string, ...string[]] {
+    if (code.kind === "offline") return receipt?.receiptId ? [code.okp, receipt.receiptId] : [code.okp];
+    return receipt?.sellerCode ? [receipt.sellerCode, code.receiptId] : [code.receiptId];
 }
 
 /** An expense has no fields for tax numbers, VAT rates and items, so the note keeps them. */

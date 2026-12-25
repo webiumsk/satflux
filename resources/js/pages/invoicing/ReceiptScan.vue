@@ -143,7 +143,7 @@ import { invoicingApi } from '../../services/api';
 import type { SentReceipt } from '../../services/receiptScanLink';
 import { parseEkasaCode } from '../../utils/ekasaReceipt';
 import { expenseMutationErrorKey, extractionQuotaExceeded } from '../../utils/expenseError';
-import { receiptCountNumber, receiptExpensePayload, receiptNumber, receiptNumbers } from '../../utils/receiptExpensePayload';
+import { receiptExpensePayload, receiptNumber, receiptNumbers } from '../../utils/receiptExpensePayload';
 import { compactReceiptPhoto, readPhotoCodes } from '../../utils/receiptPhoto';
 
 const { t } = useI18n();
@@ -168,7 +168,7 @@ const showTo = (id: string) => ({ name: 'invoicing-expense-show', params: { comp
 const editable = (entry: ScannedReceipt) => !saving.value && entry.lookup !== 'waiting' && (entry.state === 'review' || entry.state === 'failed')
   && entry.receipt?.kind !== 'unusable';
 const savedBefore = (entry: ScannedReceipt) => entry.expenseId ? null
-  : findReceiptExpense(rows.value, companyId.value, entry.code, receiptNumbers(entry));
+  : findReceiptExpense(rows.value, companyId.value, receiptNumbers(entry));
 const canSave = (entry: ScannedReceipt) => editable(entry) && receiptReady(entry) && !savedBefore(entry);
 const chosen = computed(() => entries.value.filter((entry) => entry.selected && canSave(entry)));
 
@@ -337,7 +337,7 @@ async function savePhoto(entry: ScannedReceipt, company: string) {
 async function countScan(entry: ScannedReceipt, company: string): Promise<boolean> {
   if (!entry.receipt) return true;
   try {
-    quota.value = await invoicingApi.expenses.ephemeral.countReceiptScan<ScanQuota>(await receiptScanId(resource.evolu!, company, receiptCountNumber(entry)));
+    quota.value = await invoicingApi.expenses.ephemeral.countReceiptScan<ScanQuota>(await receiptScanId(resource.evolu!, company, receiptNumbers(entry)[0]));
     return true;
   } catch (error) {
     entry.state = 'failed';
@@ -350,7 +350,7 @@ async function countScan(entry: ScannedReceipt, company: string): Promise<boolea
 
 async function saveEntry(entry: ScannedReceipt, company: string) {
   try {
-    const result = await saveReceiptExpense(resource.evolu!, company as CompanyId, entry.code, receiptExpensePayload(entry, t), receiptNumbers(entry));
+    const result = await saveReceiptExpense(resource.evolu!, company as CompanyId, receiptExpensePayload(entry, t), receiptNumbers(entry));
     if (!result.ok) {
       entry.state = 'failed';
       entry.selected = false;

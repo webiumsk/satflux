@@ -98,12 +98,13 @@ verification service of the Financial Administration (`resources/js/utils/ekasaR
 data passes through Satflux. The service is not documented: answers are
 validated, requests run one at a time with two retries, and every receipt can be completed by hand.
 
-- The same receipt has the same stable expense id in a company, and its identifier is the external number,
-  so it is saved once across tabs, devices and members (`resources/js/evolu/receiptExpenseImport.ts`). When its
-  expense was cancelled or deleted, the replacement gets the next id in a fixed order, not a random one.
-  A receipt saved before its registration keeps the seller's code (OKP) as its number. The service returns that
-  code with the UID, so the receipt is recognized by either of them. This needs the first expense on the device:
-  two devices that save the same receipt at once, one by its offline code and one by its UID, create two expenses.
+- The same receipt has the same stable expense id in a company, so it is saved once across tabs, devices and
+  members (`resources/js/evolu/receiptExpenseImport.ts`). The id comes from the seller's code (OKP), which every
+  offline code contains and the service returns with the UID, so it does not matter which code was scanned or
+  whether the user changed the document number. When the expense was cancelled or deleted, the replacement gets the
+  next id in a fixed order, not a random one.
+  Without an answer from the service, a receipt entered by its UID gets its id from the UID. It is then not linked
+  to an expense saved by the offline code until the service answers.
 - A receipt is saved as paid on its date. Document types other than a purchase (`PD`) or an invoice
   payment (`UF`) are refused; an invoice payment is never selected in advance.
 - VAT comes from `vatSummary`. The older `vatRateBasic` and `taxBase*` fields are empty or state a former rate.
@@ -119,7 +120,8 @@ validated, requests run one at a time with two retries, and every receipt can be
   the receipt again finds the expense without a complete attachment and offers to add the photo. The offer needs
   an answer from eKasa that does not confirm the expense; otherwise the photo can be added on the expense itself.
   A photo that waits for an expense cancelled in the meantime is not stored there: the page returns the receipt to
-  review, or offers the photo for the expense that replaced it.
+  review, or offers the photo for the expense that replaced it. This covers cancellations this device knows about;
+  one made on another device and not synchronized yet does not stop the photo.
   An incomplete attachment stays on the expense until the user deletes it: another device may still be sending it.
 - The camera policy belongs to the document response. A camera route needs `meta.camera` in the router and
   its path in the `$satflux_camera_allowlist` map of `docker/nginx/prod.conf` and `standalone.conf`.
