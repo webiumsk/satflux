@@ -89,7 +89,7 @@
                     <input type="file" class="sr-only" accept="image/*" @change="onEntryPhoto(entry, $event)" />
                   </label>
                 </template>
-                <button v-if="entry.state === 'photo_failed'" type="button" class="invoicing-btn-secondary" :disabled="saving" @click="retryPhoto(entry)">
+                <button v-if="entry.state === 'photo_failed' && entry.photo" type="button" class="invoicing-btn-secondary" :disabled="saving" @click="retryPhoto(entry)">
                   {{ t('common.retry') }}
                 </button>
                 <RouterLink v-if="entry.expenseId" :to="showTo(entry.expenseId)" target="_blank" rel="noopener noreferrer" class="invoicing-link">
@@ -114,7 +114,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRouter } from 'vue-router';
 import InvoicingAppHeader from '../../components/invoicing/InvoicingAppHeader.vue';
@@ -125,9 +125,11 @@ import { useInvoicingLayout } from '../../composables/useInvoicingLayout';
 import { receiptEdited, receiptNeedsPhoto, receiptReady, useReceiptScan, type ScannedReceipt } from '../../composables/useReceiptScan';
 import type { EvoluExpenseRow } from '../../evolu/expenseMap';
 import { isInvoicingLocalFirst } from '../../evolu/flags';
-import { saveManualExpenseAttachmentArchive } from '../../evolu/manualExpenseAttachment';
+import { hasCompleteExpenseAttachment, saveManualExpenseAttachmentArchive } from '../../evolu/manualExpenseAttachment';
 import { toAppRows } from '../../evolu/queryLoad';
-import { findPaidInvoiceExpense, findReceiptExpense, findSimilarExpense, receiptAttachmentId, saveReceiptExpense } from '../../evolu/receiptExpenseImport';
+import {
+  findPaidInvoiceExpense, findReceiptExpense, findScannedExpense, findSimilarExpense, receiptAttachmentId, receiptScanId, saveReceiptExpense,
+} from '../../evolu/receiptExpenseImport';
 import type { CompanyId, ExpenseId } from '../../evolu/schema';
 import { invoicingApi } from '../../services/api';
 import { parseEkasaCode } from '../../utils/ekasaReceipt';
@@ -231,15 +233,45 @@ async function onPhotos(event: Event) {
 
 function onEntryPhoto(entry: ScannedReceipt, event: Event) {
   const [file] = takeFiles(event);
-  if (file) entry.photo = file;
+  if (!file) return;
+  entry.photo = file;
+  if (entry.state === 'photo_failed') void retryPhoto(entry);
 }
+
+/** An expense saved from this receipt in an earlier visit, when eKasa does not confirm what it states. */
+function savedUnconfirmed(entry: ScannedReceipt): EvoluExpenseRow | null {
+  if (entry.expenseId || (entry.state !== 'review' && entry.state !== 'failed')) return null;
+  const row = findScannedExpense(rows.value, companyId.value, entry.code);
+  if (!row || entry.lookup === 'not_found') return row;
+  // Without an answer from eKasa it is not known whether the photo is needed.
+  return entry.receipt && (row.issueDate !== entry.receipt.issueDate || Number(row.total) !== Number(entry.receipt.total)) ? row : null;
+}
+
+/** The visit that saved the expense may have ended before its photo was stored, so scanning the receipt again offers to add it. */
+const photoChecked = new WeakSet<ScannedReceipt>();
+watch(() => entries.value.filter(savedUnconfirmed), (found) => found.forEach(async (entry) => {
+  if (photoChecked.has(entry)) return;
+  photoChecked.add(entry);
+  const company = companyId.value;
+  const row = savedUnconfirmed(entry)!;
+  try {
+    if (await hasCompleteExpenseAttachment(resource.evolu!, company, row.id)) return;
+  } catch {
+    return;
+  }
+  if (companyId.value !== company || savedUnconfirmed(entry)?.id !== row.id) return;
+  Object.assign(entry, {
+    expenseId: row.id, supplierName: row.supplierName ?? '', issueDate: row.issueDate ?? '', total: row.total ?? '',
+    selected: false, state: 'photo_failed', errorKey: null,
+  });
+}));
 
 async function savePhoto(entry: ScannedReceipt, company: string) {
   if (!entry.photo || !receiptNeedsPhoto(entry)) return void (entry.state = 'saved');
   try {
     const file = await compactReceiptPhoto(entry.photo, `blocek-${entry.issueDate}.jpg`);
     await saveManualExpenseAttachmentArchive(resource.evolu!, {
-      companyId: company, expenseId: entry.expenseId as ExpenseId, attachmentId: receiptAttachmentId(entry.expenseId!), file,
+      companyId: company, expenseId: entry.expenseId as ExpenseId, attachmentId: receiptAttachmentId(entry.expenseId!, entry.photo), file,
       assertCurrent: () => { if (companyId.value !== company) throw new Error('expense_unavailable'); },
     });
     entry.state = 'saved';
@@ -251,17 +283,17 @@ async function savePhoto(entry: ScannedReceipt, company: string) {
 }
 
 /** Details that eKasa filled in use one extraction, exactly like details read from a file. */
-async function countScan(entry: ScannedReceipt): Promise<'counted' | 'exhausted' | 'failed'> {
-  if (!entry.receipt) return 'counted';
+async function countScan(entry: ScannedReceipt, company: string): Promise<boolean> {
+  if (!entry.receipt) return true;
   try {
-    quota.value = await invoicingApi.expenses.ephemeral.countReceiptScan<ScanQuota>(entry.scanId);
-    return 'counted';
+    quota.value = await invoicingApi.expenses.ephemeral.countReceiptScan<ScanQuota>(await receiptScanId(resource.evolu!, company, entry.code));
+    return true;
   } catch (error) {
     entry.state = 'failed';
     const exhausted = extractionQuotaExceeded(error);
     if (exhausted) quota.value = { unlimited: false, free_remaining: 0, purchased_credits: 0, can_extract: false };
     entry.errorKey = exhausted ? 'invoicing.receipt_scan_quota_exceeded' : 'invoicing.receipt_scan_count_failed';
-    return exhausted ? 'exhausted' : 'failed';
+    return false;
   }
 }
 
@@ -292,15 +324,12 @@ async function saveChosen() {
   saving.value = true;
   notice.value = null;
   try {
-    let exhausted = false;
+    // An exhausted limit does not end the batch: receipts filled in by hand need no extraction, and only the
+    // server knows which of the others were already counted.
     for (const entry of batch) {
-      // Receipts filled in by hand need no extraction, so they are still saved.
-      if (exhausted && entry.receipt) continue;
       entry.state = 'saving';
       entry.errorKey = null;
-      const outcome = await countScan(entry);
-      if (outcome === 'counted') await saveEntry(entry, company);
-      exhausted ||= outcome === 'exhausted';
+      if (await countScan(entry, company)) await saveEntry(entry, company);
     }
     const count = batch.filter((entry) => entry.expenseId).length;
     if (count) notice.value = { text: t('invoicing.receipt_scan_saved', { count }), warning: false };
@@ -318,7 +347,7 @@ async function retryPhoto(entry: ScannedReceipt) {
 
 // Scanned receipts live only on this page. Leaving it loads a new document, which would ask a second time.
 let leaving = false;
-const wouldLose = () => unsaved.value.some((entry) => entry.state === 'photo_failed' || !savedBefore(entry));
+const wouldLose = () => unsaved.value.some((entry) => entry.state === 'photo_failed' ? entry.photo !== null : !savedBefore(entry));
 function onBeforeUnload(event: BeforeUnloadEvent) {
   if (!leaving && wouldLose()) event.preventDefault();
 }

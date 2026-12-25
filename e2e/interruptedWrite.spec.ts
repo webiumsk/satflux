@@ -107,6 +107,10 @@ test.describe('interrupted write of the local database', () => {
     test('still needs the build plugin', async ({ page }) => {
         await open(page, []);
         expect(await step(page, 'interrupt')).toBe('writing');
-        expect(await reopen(page)).not.toEqual(RECOVERED);
+        // The unfinished transaction stays in the file and breaks it. An error of the worker is not this result.
+        expect(await reopen(page)).toEqual({
+            integrity: [expect.stringContaining('*** in database main ***')],
+            rows: expect.arrayContaining([{ state: 'unsaved', count: expect.any(Number) }]),
+        });
     });
 });

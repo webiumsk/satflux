@@ -1,8 +1,11 @@
 import type { Evolu } from "@evolu/common/local-first";
 import { sqliteTrue } from "@evolu/common";
+import { allExpenseAttachmentsQuery } from "./client";
+import type { EvoluExpenseAttachmentRow } from "./expenseAttachmentCrud";
 import { retainExpenseOriginalArchive, readVerifiedExpenseAttachment } from "./expenseOriginalArchive";
 import { encodeExpenseOriginalReference, EXPENSE_ORIGINAL_MAX_BYTES } from "./expenseOriginalReference";
 import { assertExpenseCompanyOwner, currentExpenseTarget, withExpenseReconciliation } from "./expenseReconciliation";
+import { toAppRows } from "./queryLoad";
 import type { ExpenseAttachmentId, ExpenseId, InvoicingLocalSchema } from "./schema";
 
 /** Preserve the caller's stable pending-file identity through known failures and retries. */
@@ -40,5 +43,21 @@ export async function saveManualExpenseAttachmentArchive(evolu: Evolu<InvoicingL
             contentBase64: encodeExpenseOriginalReference(ref),
         }, { expectedOwnerId: ownerId });
         assertCurrent();
+    }, undefined, ["allExpenseAttachmentsQuery"]);
+}
+
+/** Whether the expense has at least one attachment whose complete content is stored here. */
+export async function hasCompleteExpenseAttachment(evolu: Evolu<InvoicingLocalSchema>, companyId: string, expenseId: string): Promise<boolean> {
+    return withExpenseReconciliation(evolu, async scope => {
+        const rows = toAppRows<EvoluExpenseAttachmentRow>(await scope.evolu.loadQuery(allExpenseAttachmentsQuery));
+        for (const row of rows.filter(row => row.expenseId === expenseId)) {
+            try {
+                await readVerifiedExpenseAttachment(scope.evolu, companyId, row);
+                return true;
+            } catch (error) {
+                if (!(error instanceof Error && error.message === "original_unverified")) throw error;
+            }
+        }
+        return false;
     }, undefined, ["allExpenseAttachmentsQuery"]);
 }

@@ -99,16 +99,20 @@ data passes through Satflux. The service is not documented: answers are
 validated, requests run one at a time with two retries, and every receipt can be completed by hand.
 
 - The same receipt has the same stable expense id in a company, and its identifier is the external number,
-  so it is saved once across tabs, devices and members (`resources/js/evolu/receiptExpenseImport.ts`).
+  so it is saved once across tabs, devices and members (`resources/js/evolu/receiptExpenseImport.ts`). When its
+  expense was cancelled or deleted, the replacement gets the next id in a fixed order, not a random one.
 - A receipt is saved as paid on its date. Document types other than a purchase (`PD`) or an invoice
   payment (`UF`) are refused; an invoice payment is never selected in advance.
 - VAT comes from `vatSummary`. The older `vatRateBasic` and `taxBase*` fields are empty or state a former rate.
 - Tax numbers, VAT rows and items are kept in the note, because expenses have no fields for them.
-- Saving a receipt with details from eKasa uses one unit of the extraction quota. The page sends only a random
-  id to `POST /api/invoicing/ephemeral/expenses/receipt-scans`, before the expense is written; the same id
-  counts once. Receipts filled in by hand are not counted.
+- Saving a receipt with details from eKasa uses one unit of the extraction quota. Before the expense is
+  written, the page sends an id to `POST /api/invoicing/ephemeral/expenses/receipt-scans`. The id is derived from
+  the receipt with the key of the user (`receiptScanId`), so one receipt counts once across tabs, reloads and
+  devices, and the server cannot tell which receipt it is. Receipts filled in by hand are not counted.
 - A photo is stored only when eKasa does not confirm the receipt or the user changed its date or amount; the
-  note then states the values of eKasa.
+  note then states the values of eKasa. The photo is written after the expense. If that was interrupted, scanning
+  the receipt again finds the expense without a complete attachment and offers to add the photo.
+  An incomplete attachment stays on the expense until the user deletes it: another device may still be sending it.
 - The camera policy belongs to the document response. A camera route needs `meta.camera` in the router and
   its path in the `$satflux_camera_allowlist` map of `docker/nginx/prod.conf` and `standalone.conf`.
 

@@ -62,8 +62,8 @@ class BusinessExpenseIsdocQuotaService
     }
 
     /**
-     * Count a cash register receipt that the browser read itself. The random scan id makes a repeated
-     * request count once, also when the first one used the last extraction.
+     * Count a cash register receipt that the browser read itself. The scan id stands for one receipt
+     * of the user, so the receipt counts once, also when it used the last extraction and is saved again later.
      */
     public function recordReceiptScan(User $user, string $scanId): void
     {

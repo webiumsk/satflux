@@ -577,7 +577,7 @@
     "receipt_scan_status_photo_failed": "Náklad je přidán, ale fotka se neuložila.",
     "receipt_scan_already_saved": "Tato účtenka už je uložena jako náklad",
     "receipt_scan_pays_expense": "Pravděpodobně hradí náklad",
-    "receipt_scan_similar": "Existuje náklad se stejným dodavatelem, datem a částkou:",
+    "receipt_scan_similar": "Existuje náklad se stejným názvem, datem a částkou:",
     "receipt_scan_duplicate": "Tato účtenka byla mezitím přidána.",
     "receipt_scan_quota": "Zbývající vytěžení: {count}",
     "receipt_scan_quota_exceeded": "Nemáte žádná zbývající vytěžení. Účtenka se nepřidala; můžete ji zadat jako běžný náklad.",

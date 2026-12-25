@@ -15,11 +15,14 @@ does not confirm the receipt or the reviewed date or amount differs from it. Sca
 expenses. Scans count toward the extraction quota.
 
 Implementation choices: receipts are saved with one click after a review, not automatically. The quota is
-used when a receipt with details from eKasa is saved, not when it is scanned, and the server learns only a
-random id of the scan. Receipts filled in by hand are not counted.
+used when a receipt with details from eKasa is saved, not when it is scanned, and the server learns only an
+id that stands for the receipt and is derived with the key of the user. The id is the same after a reload, in
+another tab and on another device, so a receipt whose saving was interrupted or that is saved again counts once.
+Receipts filled in by hand are not counted.
 
 The owner sets the included extractions to 500 per account during free access (2026-12-24), because packs
-cannot be bought then. The limit returns to 20 when `FREE_PRO_ENABLED` is turned off.
+cannot be bought then. Without `FREE_PRO_ENABLED` the default is 20. A limit set in
+`INVOICING_EXPENSE_ISDOC_FREE_LIMIT` applies in both cases.
 
 ## Bitcoin invoices in a separate number series - 2026-12-14
 

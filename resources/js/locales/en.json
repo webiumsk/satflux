@@ -577,7 +577,7 @@
     "receipt_scan_status_photo_failed": "The expense was added, but its photo was not saved.",
     "receipt_scan_already_saved": "This receipt is already saved as expense",
     "receipt_scan_pays_expense": "It probably pays expense",
-    "receipt_scan_similar": "An expense with the same supplier, date and amount exists:",
+    "receipt_scan_similar": "An expense with the same title, date and amount exists:",
     "receipt_scan_duplicate": "This receipt was added in the meantime.",
     "receipt_scan_quota": "Extractions left: {count}",
     "receipt_scan_quota_exceeded": "You have no extractions left. The receipt was not added; you can enter it as an ordinary expense.",

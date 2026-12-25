@@ -3638,7 +3638,7 @@
     "receipt_scan_status_photo_failed": "El gasto se añadió, pero la foto no se guardó.",
     "receipt_scan_already_saved": "Este recibo ya está guardado como gasto",
     "receipt_scan_pays_expense": "Probablemente paga el gasto",
-    "receipt_scan_similar": "Ya existe un gasto con el mismo proveedor, fecha e importe:",
+    "receipt_scan_similar": "Ya existe un gasto con el mismo título, fecha e importe:",
     "receipt_scan_duplicate": "Este recibo se añadió mientras tanto.",
     "receipt_scan_quota": "Extracciones restantes: {count}",
     "receipt_scan_quota_exceeded": "No le quedan extracciones. El recibo no se añadió; puede introducirlo como un gasto normal.",

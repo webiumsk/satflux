@@ -13,8 +13,6 @@ export type ScannedReceipt = {
     total: string;
     selected: boolean;
     photo: File | null;
-    /** Random, tells the extraction limit apart from a repeated request. Says nothing about the receipt. */
-    scanId: string;
     state: "review" | "saving" | "saved" | "photo_failed" | "failed";
     expenseId: string | null;
     errorKey: string | null;
@@ -64,7 +62,7 @@ export function useReceiptScan() {
         entries.value.unshift({
             key: code.key, code, lookup: "waiting", receipt: null, supplierName: "",
             issueDate: code.kind === "offline" ? code.issueDate : "", total: code.kind === "offline" ? code.total : "",
-            selected: false, photo, scanId: crypto.randomUUID(), state: "review", expenseId: null, errorKey: null,
+            selected: false, photo, state: "review", expenseId: null, errorKey: null,
         });
         const entry = entries.value[0]!;
         void lookUp(entry);
