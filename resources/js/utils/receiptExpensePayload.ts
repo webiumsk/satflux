@@ -9,6 +9,12 @@ export function receiptNumber(entry: Pick<ScannedReceipt, "code" | "receipt">): 
     return entry.receipt?.receiptId ?? (entry.code.kind === "online" ? entry.code.receiptId : entry.code.okp);
 }
 
+/** Every number the receipt may have been saved under: its expense keeps the seller's code from before the registration. */
+export function receiptNumbers(entry: Pick<ScannedReceipt, "code" | "receipt">): string[] {
+    const sellerCode = entry.receipt?.sellerCode;
+    return sellerCode ? [receiptNumber(entry), sellerCode] : [receiptNumber(entry)];
+}
+
 /** An expense has no fields for tax numbers, VAT rates and items, so the note keeps them. */
 function receiptNote(entry: ScannedReceipt, t: Translate): string {
     const receipt = entry.receipt;

@@ -5,7 +5,7 @@ import { findPaidInvoiceExpense, findSimilarExpense, receiptAttachmentId, receip
 import type { EvoluExpenseRow } from '@/evolu/expenseMap';
 import type { CompanyId, InvoicingLocalSchema } from '@/evolu/schema';
 import { parseEkasaCode } from '@/utils/ekasaReceipt';
-import { receiptExpensePayload } from '@/utils/receiptExpensePayload';
+import { receiptExpensePayload, receiptNumbers } from '@/utils/receiptExpensePayload';
 import en from '@/locales/en.json';
 import { installBankLocks } from './bankReconciliationTestSupport';
 import { createExpenseWriterTestAdapter } from './expenseReconciliationTestSupport';
@@ -20,7 +20,7 @@ const entry = (changes: Partial<ScannedReceipt> = {}): ScannedReceipt => ({
   key: ID, code, lookup: 'found', supplierName: ' Synthetic Shop ', issueDate: '2026-12-13', total: '190.3', selected: true,
   photo: null, sentIds: [], state: 'review', expenseId: null, errorKey: null,
   receipt: {
-    receiptId: ID, kind: 'purchase', issueDate: '2026-12-13', total: '190.30', supplierName: 'Synthetic Shop', registrationNumber: '99999999',
+    receiptId: ID, sellerCode: null, kind: 'purchase', issueDate: '2026-12-13', total: '190.30', supplierName: 'Synthetic Shop', registrationNumber: '99999999',
     taxId: '9999999999', vatId: null, invoiceNumber: null, vat: [{ rate: '23', base: '77.48', vat: '17.82' }],
     items: [{ name: 'Lens', quantity: '2', price: '630.00' }],
   },
@@ -30,6 +30,9 @@ function adapter() {
   const data = createExpenseWriterTestAdapter();
   return { ...data, evolu: data.evolu as unknown as Evolu<InvoicingLocalSchema>, rows: () => data.state.expense as unknown as EvoluExpenseRow[] };
 }
+/** Saves the way the page does. */
+const store = (data: ReturnType<typeof adapter>, receipt: ScannedReceipt) =>
+  saveReceiptExpense(data.evolu, companyId, receipt.code, receiptExpensePayload(receipt, t), receiptNumbers(receipt));
 beforeEach(() => installBankLocks());
 afterEach(() => vi.unstubAllGlobals());
 
@@ -64,32 +67,31 @@ describe('scanned receipt as an expense', () => {
 
   it('saves a receipt once', async () => {
     const data = adapter();
-    const payload = receiptExpensePayload(entry(), t);
-    expect(await saveReceiptExpense(data.evolu, companyId, code, payload)).toEqual({ ok: true, expenseId: receiptExpenseId(companyId, code) });
+    expect(await store(data, entry())).toEqual({ ok: true, expenseId: receiptExpenseId(companyId, code) });
     expect(data.rows()[0]).toMatchObject({ status: 'paid', paidAt: '2026-12-13', total: '190.30', externalNumber: ID });
-    expect(await saveReceiptExpense(data.evolu, companyId, code, payload)).toMatchObject({ ok: false, error: 'duplicate' });
+    expect(await store(data, entry())).toMatchObject({ ok: false, error: 'duplicate' });
     expect(data.rows()).toHaveLength(1);
   });
 
   it('recognizes a receipt entered by hand under the same number', async () => {
     const data = adapter();
-    await saveReceiptExpense(data.evolu, companyId, code, receiptExpensePayload(entry(), t));
+    await store(data, entry());
     Object.assign(data.rows()[0]!, { id: 'typed-by-hand', externalNumber: ID.toLowerCase() });
-    expect(await saveReceiptExpense(data.evolu, companyId, code, receiptExpensePayload(entry(), t)))
+    expect(await store(data, entry()))
       .toEqual({ ok: false, error: 'duplicate', expenseId: 'typed-by-hand' });
   });
 
   it('saves a receipt again after its expense was cancelled', async () => {
     const data = adapter();
-    await saveReceiptExpense(data.evolu, companyId, code, receiptExpensePayload(entry(), t));
+    await store(data, entry());
     Object.assign(data.rows()[0]!, { status: 'cancelled', cancelledAt: '2026-12-14' });
-    expect((await saveReceiptExpense(data.evolu, companyId, code, receiptExpensePayload(entry(), t))).ok).toBe(true);
+    expect((await store(data, entry())).ok).toBe(true);
     expect(data.rows().map((row) => row.status)).toEqual(['cancelled', 'paid']);
     // Another device makes the same replacement, and the next one is again new.
     expect(data.rows()[1]!.id).toBe(receiptExpenseId(companyId, code, 1));
-    expect(await saveReceiptExpense(data.evolu, companyId, code, receiptExpensePayload(entry(), t))).toMatchObject({ ok: false, error: 'duplicate' });
+    expect(await store(data, entry())).toMatchObject({ ok: false, error: 'duplicate' });
     Object.assign(data.rows()[1]!, { isDeleted: 1 });
-    expect(await saveReceiptExpense(data.evolu, companyId, code, receiptExpensePayload(entry(), t)))
+    expect(await store(data, entry()))
       .toEqual({ ok: true, expenseId: receiptExpenseId(companyId, code, 2) });
     expect(new Set(data.rows().map((row) => row.id)).size).toBe(3);
   });
@@ -97,15 +99,24 @@ describe('scanned receipt as an expense', () => {
   it('recognizes the replacement of an offline receipt after eKasa gave it another number', async () => {
     const data = adapter();
     const offline = parseEkasaCode('1A2B3C4D-1A2B3C4D-1A2B3C4D-1A2B3C4D-1A2B3C4D:88812345678900001:261213101500:42:190.30')!;
-    const unregistered = receiptExpensePayload(entry({ code: offline, receipt: null, lookup: 'unavailable' }), t);
-    await saveReceiptExpense(data.evolu, companyId, offline, unregistered);
+    const unregistered = entry({ code: offline, receipt: null, lookup: 'unavailable' });
+    await store(data, unregistered);
     Object.assign(data.rows()[0]!, { status: 'cancelled', cancelledAt: '2026-12-14' });
     const replacement = receiptExpenseId(companyId, offline, 1);
-    expect(await saveReceiptExpense(data.evolu, companyId, offline, unregistered)).toEqual({ ok: true, expenseId: replacement });
-    const registered = receiptExpensePayload(entry({ code: offline }), t);
-    expect(registered.external_number).not.toBe(unregistered.external_number);
-    expect(await saveReceiptExpense(data.evolu, companyId, offline, registered))
-      .toEqual({ ok: false, error: 'duplicate', expenseId: replacement });
+    expect(await store(data, unregistered)).toEqual({ ok: true, expenseId: replacement });
+    const registered = entry({ code: offline });
+    expect(receiptNumbers(registered)).not.toEqual(receiptNumbers(unregistered));
+    expect(await store(data, registered)).toEqual({ ok: false, error: 'duplicate', expenseId: replacement });
+  });
+
+  it('recognizes an offline receipt that is later entered by its registered number', async () => {
+    const data = adapter();
+    const offline = parseEkasaCode('1A2B3C4D-1A2B3C4D-1A2B3C4D-1A2B3C4D-1A2B3C4D:88812345678900001:261213101500:42:190.30')!;
+    await store(data, entry({ code: offline, receipt: null, lookup: 'unavailable' }));
+    const registered = entry({ receipt: { ...entry().receipt!, sellerCode: '1A2B3C4D-1A2B3C4D-1A2B3C4D-1A2B3C4D-1A2B3C4D' } });
+    expect(registered.code.kind).toBe('online');
+    expect(await store(data, registered)).toEqual({ ok: false, error: 'duplicate', expenseId: receiptExpenseId(companyId, offline) });
+    expect(data.rows()).toHaveLength(1);
   });
 
   it('names a receipt for the limit the same way on each visit, but only with the key of the user', async () => {
@@ -127,7 +138,7 @@ describe('scanned receipt as an expense', () => {
   it('points at a similar expense and at the invoice a receipt pays, in this company only', async () => {
     const data = adapter();
     const payload = receiptExpensePayload(entry(), t);
-    await saveReceiptExpense(data.evolu, companyId, code, payload);
+    await store(data, entry());
     Object.assign(data.rows()[0]!, { externalNumber: '2026001' });
     expect(findSimilarExpense(data.rows(), companyId, payload)).toBe(data.rows()[0]);
     expect(findSimilarExpense(data.rows(), companyId, { ...payload, total: '1.00' })).toBeNull();

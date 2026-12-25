@@ -27,6 +27,8 @@ export type EkasaVatRow = { rate: string; base: string; vat: string };
 export type EkasaReceiptKind = "purchase" | "invoice_payment" | "unusable";
 export type EkasaReceipt = {
     receiptId: string | null;
+    /** The seller's code (OKP), all that an offline receipt has until it is registered. */
+    sellerCode: string | null;
     kind: EkasaReceiptKind;
     issueDate: string;
     total: string;
@@ -106,7 +108,9 @@ export function readEkasaReceipt(value: unknown): EkasaReceipt | null {
     // PD is a purchase and UF an invoice payment. The other types are invalid documents and cash deposits or withdrawals.
     const kind = receipt.type === "UF" || (receipt.type === "PD" && invoiceNumber) ? "invoice_payment"
         : receipt.type === "PD" ? "purchase" : "unusable";
+    const sellerCode = text(receipt.okp, 64);
     return {
+        sellerCode: sellerCode && /^[0-9A-F]{8}(?:-[0-9A-F]{8}){4}$/i.test(sellerCode) ? sellerCode.toUpperCase() : null,
         receiptId: text(receipt.receiptId, 64), kind, issueDate, total, invoiceNumber,
         supplierName: text(organization?.name, 255),
         registrationNumber: text(receipt.ico, 20) ?? text(organization?.ico, 20),

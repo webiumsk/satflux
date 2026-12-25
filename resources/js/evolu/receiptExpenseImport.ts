@@ -62,17 +62,21 @@ function receiptSlot(companyId: string, code: EkasaCode, find: (id: string) => E
     }
 }
 
+/**
+ * For the rows of a page, which leave deleted expenses out. An expense is deleted only together with its whole
+ * company, so no live replacement can follow a deleted one there. Saving decides on all rows.
+ */
 export function findScannedExpense(rows: readonly EvoluExpenseRow[], companyId: string, code: EkasaCode): EvoluExpenseRow | null {
     return receiptSlot(companyId, code, (id) => rows.find((row) => row.id === id)).row;
 }
 
 /** The expense this receipt was already saved as. A cancelled expense does not block saving the receipt again. */
 export function findReceiptExpense(
-    rows: readonly EvoluExpenseRow[], companyId: string, code: EkasaCode, externalNumber: string | null,
+    rows: readonly EvoluExpenseRow[], companyId: string, code: EkasaCode, receiptNumbers: readonly string[],
 ): EvoluExpenseRow | null {
-    const number = normalizedExpenseNumber(externalNumber);
+    const numbers = receiptNumbers.map(normalizedExpenseNumber).filter(Boolean);
     return findScannedExpense(rows, companyId, code)
-        ?? rows.find((row) => live(row, companyId) && number !== "" && normalizedExpenseNumber(row.externalNumber) === number) ?? null;
+        ?? rows.find((row) => live(row, companyId) && numbers.includes(normalizedExpenseNumber(row.externalNumber))) ?? null;
 }
 
 /** An expense entered another way with the same supplier title, date and amount. Advisory only. */
@@ -92,13 +96,14 @@ export function findPaidInvoiceExpense(rows: readonly EvoluExpenseRow[], company
 
 export async function saveReceiptExpense(
     evolu: Evolu<InvoicingLocalSchema>, companyId: CompanyId, code: EkasaCode, payload: ExpenseSavePayload,
+    receiptNumbers: readonly string[],
 ): Promise<ReceiptSaveResult> {
     return withExpenseReconciliation<ReceiptSaveResult>(evolu, (scope) => {
         assertExpenseCompanyOwner(scope, companyId);
         // Decided on fresh rows: another tab or device may have saved the receipt since it was scanned.
         // Deleted expenses count too: their ids are taken.
         const { id, row } = receiptSlot(companyId, code, (id) => currentExpenseTarget(scope, id));
-        const existing = row ?? findReceiptExpense(scope.context.expenses, companyId, code, payload.external_number ?? null);
+        const existing = row ?? findReceiptExpense(scope.context.expenses, companyId, code, receiptNumbers);
         if (existing) return { ok: false, error: "duplicate", expenseId: existing.id };
         const result = insertLocalExpenseInReconciliation(scope, companyId, payload, { id });
         return result.ok ? { ok: true, expenseId: result.value.id } : { ok: false, error: "invalid" };
