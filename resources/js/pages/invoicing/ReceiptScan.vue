@@ -135,7 +135,7 @@ import { isInvoicingLocalFirst } from '../../evolu/flags';
 import { hasCompleteExpenseAttachment, saveManualExpenseAttachmentArchive } from '../../evolu/manualExpenseAttachment';
 import { toAppRows } from '../../evolu/queryLoad';
 import {
-  findPaidInvoiceExpense, findReceiptExpense, findScannedExpense, findSimilarExpense, receiptAttachmentId, receiptScanId, saveReceiptExpense,
+  findPaidInvoiceExpense, findReceiptExpense, findSimilarExpense, receiptAttachmentId, receiptScanId, saveReceiptExpense,
 } from '../../evolu/receiptExpenseImport';
 import type { CompanyId, ExpenseId } from '../../evolu/schema';
 import { invoicingApi } from '../../services/api';
@@ -275,8 +275,8 @@ function onEntryPhoto(entry: ScannedReceipt, event: Event) {
 
 /** An expense saved from this receipt in an earlier visit, when eKasa does not confirm what it states. */
 function savedUnconfirmed(entry: ScannedReceipt): EvoluExpenseRow | null {
-  if (entry.expenseId || (entry.state !== 'review' && entry.state !== 'failed')) return null;
-  const row = findScannedExpense(rows.value, companyId.value, entry.code);
+  if (entry.state !== 'review' && entry.state !== 'failed') return null;
+  const row = savedBefore(entry);
   if (!row || entry.lookup === 'not_found') return row;
   // Without an answer from eKasa it is not known whether the photo is needed.
   return entry.receipt && (row.issueDate !== entry.receipt.issueDate || Number(row.total) !== Number(entry.receipt.total)) ? row : null;
@@ -327,7 +327,7 @@ async function savePhoto(entry: ScannedReceipt, company: string) {
 async function countScan(entry: ScannedReceipt, company: string): Promise<boolean> {
   if (!entry.receipt) return true;
   try {
-    quota.value = await invoicingApi.expenses.ephemeral.countReceiptScan<ScanQuota>(await receiptScanId(resource.evolu!, company, entry.code));
+    quota.value = await invoicingApi.expenses.ephemeral.countReceiptScan<ScanQuota>(await receiptScanId(resource.evolu!, company, receiptNumber(entry)));
     return true;
   } catch (error) {
     entry.state = 'failed';

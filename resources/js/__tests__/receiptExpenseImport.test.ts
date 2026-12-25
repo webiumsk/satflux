@@ -121,11 +121,11 @@ describe('scanned receipt as an expense', () => {
 
   it('names a receipt for the limit the same way on each visit, but only with the key of the user', async () => {
     const client = (fill: number) => ({ appOwner: Promise.resolve({ encryptionKey: new Uint8Array(32).fill(fill) }) }) as unknown as Evolu<InvoicingLocalSchema>;
-    const name = await receiptScanId(client(1), companyId, code);
+    const name = await receiptScanId(client(1), companyId, ID);
     expect(name).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
-    expect(await receiptScanId(client(1), companyId, parseEkasaCode(ID.toLowerCase())!)).toBe(name);
-    expect(await receiptScanId(client(2), companyId, code)).not.toBe(name);
-    expect(await receiptScanId(client(1), 'company-b', code)).not.toBe(name);
+    expect(await receiptScanId(client(1), companyId, ID)).toBe(name);
+    expect(await receiptScanId(client(2), companyId, ID)).not.toBe(name);
+    expect(await receiptScanId(client(1), 'company-b', ID)).not.toBe(name);
   });
 
   it('gives each photo of an expense its own id, the same one when saving is repeated', () => {
