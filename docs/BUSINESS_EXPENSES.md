@@ -102,19 +102,22 @@ validated, requests run one at a time with two retries, and every receipt can be
   so it is saved once across tabs, devices and members (`resources/js/evolu/receiptExpenseImport.ts`). When its
   expense was cancelled or deleted, the replacement gets the next id in a fixed order, not a random one.
   A receipt saved before its registration keeps the seller's code (OKP) as its number. The service returns that
-  code with the UID, so the receipt is recognized by either of them.
+  code with the UID, so the receipt is recognized by either of them. This needs the first expense on the device:
+  two devices that save the same receipt at once, one by its offline code and one by its UID, create two expenses.
 - A receipt is saved as paid on its date. Document types other than a purchase (`PD`) or an invoice
   payment (`UF`) are refused; an invoice payment is never selected in advance.
 - VAT comes from `vatSummary`. The older `vatRateBasic` and `taxBase*` fields are empty or state a former rate.
 - Tax numbers, VAT rows and items are kept in the note, because expenses have no fields for them.
 - Saving a receipt with details from eKasa uses one unit of the extraction quota. Before the expense is
   written, the page sends an id to `POST /api/invoicing/ephemeral/expenses/receipt-scans`. The id is derived from
-  the registered number with the key of the user (`receiptScanId`), so one receipt counts once across tabs, reloads
-  and devices, by its offline code or its UID, and the server cannot tell which receipt it is. Receipts filled in
-  by hand are not counted.
+  the company and the seller's code (the UID when eKasa returns no code) with the key of the user (`receiptScanId`).
+  Within a company, one receipt counts once across tabs, reloads and devices, by its offline code or its UID;
+  saved in two companies, it counts once in each. The server cannot tell which receipt it is. Receipts filled in by
+  hand are not counted.
 - A photo is stored only when eKasa does not confirm the receipt or the user changed its date or amount; the
   note then states the values of eKasa. The photo is written after the expense. If that was interrupted, scanning
-  the receipt again finds the expense without a complete attachment and offers to add the photo.
+  the receipt again finds the expense without a complete attachment and offers to add the photo. The offer needs
+  an answer from eKasa that does not confirm the expense; otherwise the photo can be added on the expense itself.
   An incomplete attachment stays on the expense until the user deletes it: another device may still be sending it.
 - The camera policy belongs to the document response. A camera route needs `meta.camera` in the router and
   its path in the `$satflux_camera_allowlist` map of `docker/nginx/prod.conf` and `standalone.conf`.

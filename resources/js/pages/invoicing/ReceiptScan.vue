@@ -142,7 +142,7 @@ import { invoicingApi } from '../../services/api';
 import type { SentReceipt } from '../../services/receiptScanLink';
 import { parseEkasaCode } from '../../utils/ekasaReceipt';
 import { expenseMutationErrorKey, extractionQuotaExceeded } from '../../utils/expenseError';
-import { receiptExpensePayload, receiptNumber, receiptNumbers } from '../../utils/receiptExpensePayload';
+import { receiptCountNumber, receiptExpensePayload, receiptNumber, receiptNumbers } from '../../utils/receiptExpensePayload';
 import { compactReceiptPhoto, readPhotoCodes } from '../../utils/receiptPhoto';
 
 const { t } = useI18n();
@@ -327,7 +327,7 @@ async function savePhoto(entry: ScannedReceipt, company: string) {
 async function countScan(entry: ScannedReceipt, company: string): Promise<boolean> {
   if (!entry.receipt) return true;
   try {
-    quota.value = await invoicingApi.expenses.ephemeral.countReceiptScan<ScanQuota>(await receiptScanId(resource.evolu!, company, receiptNumber(entry)));
+    quota.value = await invoicingApi.expenses.ephemeral.countReceiptScan<ScanQuota>(await receiptScanId(resource.evolu!, company, receiptCountNumber(entry)));
     return true;
   } catch (error) {
     entry.state = 'failed';

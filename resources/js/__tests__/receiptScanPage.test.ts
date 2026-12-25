@@ -172,8 +172,11 @@ describe('receipt scanning page', () => {
       await flushPromises();
       return page;
     };
-    for (const text of [offline, id(1)]) await save(await enter(text));
-    expect(mocks.count.mock.calls).toEqual([[`scan company-a ${id(1)}`], [`scan company-a ${id(1)}`]]);
+    const { receipt } = await mocks.lookup();
+    // The answer to an offline code may lack either number.
+    mocks.lookup.mockResolvedValueOnce({ status: 'found', receipt: { ...receipt, receiptId: null, sellerCode: null } });
+    for (const text of [offline, offline, id(1)]) await save(await enter(text));
+    expect(mocks.count.mock.calls).toEqual(Array(3).fill([`scan company-a ${okp}`]));
 
     // Saved with another amount before the registration, without its photo.
     rows.value = [{ id: receiptExpenseId('company-a', parseEkasaCode(offline)!), companyId: 'company-a', status: 'paid', cancelledAt: null,
