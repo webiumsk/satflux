@@ -189,6 +189,36 @@ describe('receipt scanning page', () => {
     expect(mocks.photo.mock.calls.map((call) => call[1].expenseId)).toEqual([rows.value[0]!.id]);
   });
 
+  it('moves a photo that waits for a cancelled expense to its replacement', async () => {
+    const saved = (replaced: number, changes = {}) => ({ id: receiptExpenseId('company-a', parseEkasaCode(id(9))!, replaced), companyId: 'company-a',
+      status: 'paid', cancelledAt: null, internalNumber: `N${replaced}`, externalNumber: id(9), supplierName: 'Shop', title: 'Shop',
+      issueDate: '2026-12-09', total: '10.00', currency: 'EUR', ...changes });
+    rows.value = [saved(0)];
+    mocks.complete.mockResolvedValue(false);
+    mocks.photo.mockRejectedValueOnce(new Error('damaged'));
+    const page = await scan(9);
+    await attach(page.get('article input[type=file]'));
+    await flushPromises();
+    const [, { expenseId, assertCurrent }] = mocks.photo.mock.calls[0]!;
+    expect(expenseId).toBe(saved(0).id);
+    expect(() => assertCurrent(saved(0))).not.toThrow();
+    const cancelled = saved(0, { status: 'cancelled', cancelledAt: '2026-12-14' });
+    expect(() => assertCurrent(cancelled)).toThrow('expense_unavailable');
+
+    // Cancelled in another tab: the receipt can be saved again.
+    rows.value = [cancelled];
+    await flushPromises();
+    expect(page.get('article').text()).toContain('receipt_scan_status_not_found');
+    expect(page.get('article input[type=checkbox]').attributes('disabled')).toBeUndefined();
+
+    rows.value = [cancelled, saved(1)];
+    await flushPromises();
+    await page.findAll('button').find((button) => button.text() === 'common.retry')!.trigger('click');
+    await flushPromises();
+    expect(mocks.photo.mock.calls.map((call) => call[1].expenseId)).toEqual([saved(0).id, saved(1).id]);
+    expect(page.text()).toContain('receipt_scan_status_saved');
+  });
+
   it('never carries receipts over to another company', async () => {
     const page = await scan(1);
     const guard = mocks.update.mock.calls[0]![0] as (to: unknown, from: unknown) => boolean;

@@ -118,6 +118,8 @@ validated, requests run one at a time with two retries, and every receipt can be
   note then states the values of eKasa. The photo is written after the expense. If that was interrupted, scanning
   the receipt again finds the expense without a complete attachment and offers to add the photo. The offer needs
   an answer from eKasa that does not confirm the expense; otherwise the photo can be added on the expense itself.
+  A photo that waits for an expense cancelled in the meantime is not stored there: the page returns the receipt to
+  review, or offers the photo for the expense that replaced it.
   An incomplete attachment stays on the expense until the user deletes it: another device may still be sending it.
 - The camera policy belongs to the document response. A camera route needs `meta.camera` in the router and
   its path in the `$satflux_camera_allowlist` map of `docker/nginx/prod.conf` and `standalone.conf`.
