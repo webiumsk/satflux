@@ -20,17 +20,18 @@ export function localeTagFor(locale: string): string {
     return localeTags[locale as SupportedLocale] ?? localeTags[defaultLocale];
 }
 
+/** On a first visit a link may name the language, as the one for scanning receipts by phone does. */
+function linkedLocale(): SupportedLocale | null {
+    const linked = new URLSearchParams(window.location.search).get('lang');
+    return supportedLocales.includes(linked as SupportedLocale) ? linked as SupportedLocale : null;
+}
+
 function getLocale(): SupportedLocale {
     const stored = localStorage.getItem('locale');
     if (stored && supportedLocales.includes(stored as SupportedLocale)) {
         return stored as SupportedLocale;
     }
-    // On a first visit a link may name the language, as the one for scanning receipts by phone does.
-    const linked = new URLSearchParams(window.location.search).get('lang');
-    if (linked && supportedLocales.includes(linked as SupportedLocale)) {
-        return linked as SupportedLocale;
-    }
-    return defaultLocale;
+    return linkedLocale() ?? defaultLocale;
 }
 
 async function loadLocaleMessages(locale: SupportedLocale): Promise<Record<string, unknown>> {
@@ -54,7 +55,8 @@ export async function initLocaleFromBackend(): Promise<void> {
     try {
         const localStorageLocale = getLocale();
 
-        if (localStorageLocale && localStorageLocale !== defaultLocale) {
+        // The default is not a choice, unless a link names it.
+        if (localStorageLocale !== defaultLocale || linkedLocale()) {
             try {
                 await api.post('/locale', { locale: localStorageLocale });
             } catch (error) {

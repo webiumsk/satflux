@@ -268,6 +268,26 @@ describe('receipt scanning page', () => {
       expect(mocks.deleteItem.mock.calls).toEqual([[1], [2]]);
     });
 
+    it('stores a photo that arrives while another receipt is being saved once that is done', async () => {
+      rows.value = [{ id: receiptExpenseId('company-a', parseEkasaCode(id(9))!), companyId: 'company-a', status: 'paid', cancelledAt: null,
+        internalNumber: 'N9', externalNumber: id(9), supplierName: 'Shop', title: 'Shop', issueDate: '2026-12-20', total: '5.00', currency: 'EUR' }];
+      let checked = (_complete: boolean) => {};
+      mocks.complete.mockReturnValue(new Promise((resolve) => { checked = resolve; }));
+      inbox([await sent(1, 1), await sent(2, 9), await sent(3, 9, { photo: true })]);
+      const page = await visit(2);
+      await vi.waitFor(() => expect(page.text()).toContain('receipt_scan_photo_kept'));
+      let finish = (_value: unknown) => {};
+      mocks.save.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+      await save(page);
+      checked(false);
+      await flushPromises();
+      expect(mocks.photo).not.toHaveBeenCalled();
+      finish({ ok: true, expenseId: 'expense' });
+      await flushPromises();
+      expect(mocks.photo).toHaveBeenCalledTimes(1);
+      expect(mocks.deleteItem.mock.calls.flat().sort()).toEqual([1, 2, 3]);
+    });
+
     it('asks for nothing after the page was left while the QR code was being created', async () => {
       const page = await scan();
       let answer = (_value: unknown) => {};

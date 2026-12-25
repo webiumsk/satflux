@@ -377,13 +377,27 @@ async function saveChosen() {
   } finally {
     saving.value = false;
   }
+  await savePhotos();
 }
 
 async function retryPhoto(entry: ScannedReceipt) {
+  waitingPhotos.add(entry);
+  await savePhotos();
+}
+
+/** One save at a time: a photo that a phone sends in the meantime waits for its turn. */
+const waitingPhotos = new Set<ScannedReceipt>();
+async function savePhotos() {
   if (saving.value) return;
   saving.value = true;
-  try { await savePhoto(entry, companyId.value); }
-  finally { saving.value = false; }
+  try {
+    for (const entry of waitingPhotos) {
+      waitingPhotos.delete(entry);
+      if (entries.value.includes(entry) && entry.state === 'photo_failed') await savePhoto(entry, companyId.value);
+    }
+  } finally {
+    saving.value = false;
+  }
 }
 
 // Scanned receipts live only on this page. Leaving it loads a new document, which would ask a second time.

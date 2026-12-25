@@ -137,7 +137,7 @@ class SecurityHeadersTest extends TestCase
             $allowed = fn (string $uri): bool => array_filter($rules[1], fn (string $rule) => preg_match('#'.$rule.'#i', $uri) === 1) !== [];
 
             foreach (["/stores/{$uuid}/ticket-check-in/event_1", '/invoicing/companies/f60eLX4bok7g-_x/expenses/scan',
-                '/invoicing/companies/f60eLX4bok7g/expenses/scan/?from=list', '/receipt-scan', '/receipt-scan/'] as $uri) {
+                '/invoicing/companies/f60eLX4bok7g/expenses/scan/?from=list', '/receipt-scan', '/receipt-scan/', '/receipt-scan?lang=sk'] as $uri) {
                 $this->assertTrue($allowed($uri), "{$name}: {$uri}");
             }
             foreach (['/', '/invoicing/companies/a/expenses', '/invoicing/companies/a/expenses/scanner', '/invoicing/companies/a/b/expenses/scan',
