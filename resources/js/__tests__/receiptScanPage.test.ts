@@ -18,7 +18,7 @@ vi.mock('@/composables/useInvoicingExpenses', () => ({ useInvoicingExpenses: () 
 vi.mock('@/evolu/manualExpenseAttachment', () => ({ saveManualExpenseAttachmentArchive: mocks.photo, hasCompleteExpenseAttachment: mocks.complete }));
 vi.mock('@/evolu/receiptExpenseImport', async (original) => ({
   ...(await original<typeof import('@/evolu/receiptExpenseImport')>()), saveReceiptExpense: mocks.save,
-  receiptScanId: async (_evolu: unknown, company: string, code: EkasaCode) => `scan ${company} ${code.key}`,
+  receiptScanId: async (_evolu: unknown, company: string, number: string) => `scan ${company} ${number}`,
 }));
 vi.mock('@/evolu/client', async () => ({ ...(await import('./expenseReconciliationTestSupport')).expenseTestQueryExports(), allContactsQuery: 'ui:contact' }));
 vi.mock('@/services/api', () => ({ invoicingApi: { expenses: { ephemeral: { countReceiptScan: mocks.count, isdocQuota: mocks.quota } } } }));
@@ -149,6 +149,32 @@ describe('receipt scanning page', () => {
     page.unmount();
     mocks.complete.mockResolvedValue(true);
     expect((await scan(9)).text()).toContain('receipt_scan_already_saved');
+  });
+
+  it('knows an offline receipt entered by its registered number: its photo is still offered and it counts once', async () => {
+    const okp = '1A2B3C4D-1A2B3C4D-1A2B3C4D-1A2B3C4D-1A2B3C4D';
+    const offline = `${okp}:88812345678900001:261201101500:42:10.00`;
+    mocks.lookup.mockResolvedValue({ status: 'found', receipt: { receiptId: id(1), sellerCode: okp, kind: 'purchase', issueDate: '2026-12-01', total: '10.00',
+      supplierName: 'Shop', registrationNumber: null, taxId: null, vatId: null, invoiceNumber: null, vat: [], items: [] } });
+    const enter = async (text: string) => {
+      const page = await scan();
+      await page.get('#receipt-code').setValue(text);
+      await page.get('form').trigger('submit');
+      await flushPromises();
+      return page;
+    };
+    for (const text of [offline, id(1)]) await save(await enter(text));
+    expect(mocks.count.mock.calls).toEqual([[`scan company-a ${id(1)}`], [`scan company-a ${id(1)}`]]);
+
+    // Saved with another amount before the registration, without its photo.
+    rows.value = [{ id: receiptExpenseId('company-a', parseEkasaCode(offline)!), companyId: 'company-a', status: 'paid', cancelledAt: null,
+      internalNumber: 'N1', externalNumber: okp, supplierName: 'Shop', title: 'Shop', issueDate: '2026-12-01', total: '11.00', currency: 'EUR' }];
+    mocks.complete.mockResolvedValue(false);
+    const page = await enter(id(1));
+    expect(page.get('article').text()).toContain('receipt_scan_status_photo_failed');
+    await attach(page.get('article input[type=file]'));
+    await flushPromises();
+    expect(mocks.photo.mock.calls.map((call) => call[1].expenseId)).toEqual([rows.value[0]!.id]);
   });
 
   it('never carries receipts over to another company', async () => {

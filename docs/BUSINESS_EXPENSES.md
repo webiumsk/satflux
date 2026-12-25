@@ -109,8 +109,9 @@ validated, requests run one at a time with two retries, and every receipt can be
 - Tax numbers, VAT rows and items are kept in the note, because expenses have no fields for them.
 - Saving a receipt with details from eKasa uses one unit of the extraction quota. Before the expense is
   written, the page sends an id to `POST /api/invoicing/ephemeral/expenses/receipt-scans`. The id is derived from
-  the receipt with the key of the user (`receiptScanId`), so one receipt counts once across tabs, reloads and
-  devices, and the server cannot tell which receipt it is. Receipts filled in by hand are not counted.
+  the registered number with the key of the user (`receiptScanId`), so one receipt counts once across tabs, reloads
+  and devices, by its offline code or its UID, and the server cannot tell which receipt it is. Receipts filled in
+  by hand are not counted.
 - A photo is stored only when eKasa does not confirm the receipt or the user changed its date or amount; the
   note then states the values of eKasa. The photo is written after the expense. If that was interrupted, scanning
   the receipt again finds the expense without a complete attachment and offers to add the photo.

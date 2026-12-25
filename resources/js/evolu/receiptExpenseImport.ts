@@ -38,12 +38,13 @@ export function receiptAttachmentId(expenseId: string, photo: File): ExpenseAtta
 }
 
 /**
- * Names a receipt for the extraction limit, so that it counts once even after a reload or in another tab.
+ * Names a receipt for the extraction limit, so that it counts once even after a reload or in another tab. Takes the
+ * number eKasa registered, not the scanned code: an offline receipt can later be entered by its UID as well.
  * Derived with the user's own key: the server cannot tell which receipt it stands for.
  */
-export async function receiptScanId(evolu: Evolu<InvoicingLocalSchema>, companyId: string, code: EkasaCode): Promise<string> {
+export async function receiptScanId(evolu: Evolu<InvoicingLocalSchema>, companyId: string, receiptNumber: string): Promise<string> {
     const { encryptionKey } = await evolu.appOwner;
-    const info = new TextEncoder().encode(`satflux.ekasa-scan.v1.${JSON.stringify([companyId, code.key])}`);
+    const info = new TextEncoder().encode(`satflux.ekasa-scan.v1.${JSON.stringify([companyId, receiptNumber])}`);
     const bytes = hkdf(sha256, encryptionKey, new Uint8Array(0), info, 16);
     bytes[6] = (bytes[6]! & 0x0f) | 0x80;
     bytes[8] = (bytes[8]! & 0x3f) | 0x80;
@@ -66,7 +67,7 @@ function receiptSlot(companyId: string, code: EkasaCode, find: (id: string) => E
  * For the rows of a page, which leave deleted expenses out. An expense is deleted only together with its whole
  * company, so no live replacement can follow a deleted one there. Saving decides on all rows.
  */
-export function findScannedExpense(rows: readonly EvoluExpenseRow[], companyId: string, code: EkasaCode): EvoluExpenseRow | null {
+function findScannedExpense(rows: readonly EvoluExpenseRow[], companyId: string, code: EkasaCode): EvoluExpenseRow | null {
     return receiptSlot(companyId, code, (id) => rows.find((row) => row.id === id)).row;
 }
 
