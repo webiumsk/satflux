@@ -6,7 +6,7 @@ const OKP = '01234567-89ABCDEF-01234567-89ABCDEF-01234567';
 const OFFLINE = `${OKP}:99999999999990001:261213185128:97:190.30`;
 /** The shape of a real answer with synthetic values, including its unreliable older VAT fields. */
 const answer = (changes: Record<string, unknown> = {}) => ({
-  receiptId: ID, ico: '99999999', dic: '9999999999', icDph: 'SK9999999999', issueDate: '13.12.2026 18:51:28', type: 'PD',
+  receiptId: ID, okp: OKP, ico: '99999999', dic: '9999999999', icDph: 'SK9999999999', issueDate: '13.12.2026 18:51:28', type: 'PD',
   invoiceNumber: null, totalPrice: 190.3, vatRateBasic: 20, taxBaseBasic: 77.48,
   organization: { name: 'Synthetic  Optics, s. r. o.' },
   items: [{ name: '9015      Lens\r\nLens      ', quantity: 2, price: 630 }, { name: 'Discount', quantity: 1, price: -439.7 }],
@@ -45,11 +45,15 @@ describe('eKasa receipt codes', () => {
 describe('eKasa receipt data', () => {
   it('takes the registered values and the VAT summary', () => {
     expect(readEkasaReceipt(answer())).toEqual({
-      receiptId: ID, kind: 'purchase', issueDate: '2026-12-13', total: '190.30', invoiceNumber: null,
+      receiptId: ID, sellerCode: OKP, kind: 'purchase', issueDate: '2026-12-13', total: '190.30', invoiceNumber: null,
       supplierName: 'Synthetic Optics, s. r. o.', registrationNumber: '99999999', taxId: '9999999999', vatId: 'SK9999999999',
       vat: [{ rate: '5', base: '90.48', vat: '4.52' }, { rate: '23', base: '77.48', vat: '17.82' }],
       items: [{ name: '9015 Lens Lens', quantity: '2', price: '630.00' }, { name: 'Discount', quantity: '1', price: '-439.70' }],
     });
+  });
+
+  it.each([null, 'unknown', 97])('accepts a receipt without a usable seller code', (okp) => {
+    expect(readEkasaReceipt(answer({ okp }))).toMatchObject({ receiptId: ID, sellerCode: null });
   });
 
   it('tells purchases from invoice payments and other documents', () => {

@@ -101,6 +101,8 @@ validated, requests run one at a time with two retries, and every receipt can be
 - The same receipt has the same stable expense id in a company, and its identifier is the external number,
   so it is saved once across tabs, devices and members (`resources/js/evolu/receiptExpenseImport.ts`). When its
   expense was cancelled or deleted, the replacement gets the next id in a fixed order, not a random one.
+  A receipt saved before its registration keeps the seller's code (OKP) as its number. The service returns that
+  code with the UID, so the receipt is recognized by either of them.
 - A receipt is saved as paid on its date. Document types other than a purchase (`PD`) or an invoice
   payment (`UF`) are refused; an invoice payment is never selected in advance.
 - VAT comes from `vatSummary`. The older `vatRateBasic` and `taxBase*` fields are empty or state a former rate.
