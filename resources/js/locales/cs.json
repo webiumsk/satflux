@@ -589,6 +589,7 @@
     "receipt_phone_qr_hint": "Naskenujte tento kód fotoaparátem telefonu a otevřete odkaz. Účtenky, které tam naskenujete, se zobrazí na této stránce. Kód ukažte jen tomu, kdo může účtenky přidávat.",
     "receipt_phone_stop": "Ukončit skenování telefonem",
     "receipt_phone_failed": "QR kód se nepodařilo vytvořit. Zkuste to znovu.",
+    "receipt_phone_stop_failed": "Skenování telefonem se nepodařilo ukončit. Telefon může účtenky dál posílat. Zkuste to znovu.",
     "receipt_phone_elsewhere": "Účtenky z telefonu, které patří jiné firmě: {count}. Najdete je na stránce skenování dané firmy.",
     "receipt_phone_received": "Z telefonu přišla účtenka.",
     "receipt_phone_no_code": "Tuto stránku otevřete naskenováním QR kódu z Nákladů v počítači: Skenovat účtenky, potom Skenovat telefonem.",

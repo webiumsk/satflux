@@ -589,6 +589,7 @@
     "receipt_phone_qr_hint": "Scannen Sie diesen Code mit der Kamera Ihres Telefons und öffnen Sie den Link. Dort gescannte Belege erscheinen auf dieser Seite. Zeigen Sie den Code nur Personen, die Belege hinzufügen dürfen.",
     "receipt_phone_stop": "Scannen mit dem Telefon beenden",
     "receipt_phone_failed": "Der QR-Code konnte nicht erstellt werden. Versuchen Sie es erneut.",
+    "receipt_phone_stop_failed": "Das Scannen mit dem Telefon konnte nicht beendet werden. Das Telefon kann weiterhin Belege senden. Versuchen Sie es erneut.",
     "receipt_phone_elsewhere": "Belege vom Telefon, die zu einer anderen Firma gehören: {count}. Sie finden sie auf der Scan-Seite dieser Firma.",
     "receipt_phone_received": "Ein Beleg vom Telefon ist eingetroffen.",
     "receipt_phone_no_code": "Öffnen Sie diese Seite, indem Sie den QR-Code unter Ausgaben am Computer scannen: Belege scannen, dann Mit dem Telefon scannen.",

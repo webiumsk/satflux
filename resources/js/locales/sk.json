@@ -589,6 +589,7 @@
     "receipt_phone_qr_hint": "Naskenujte tento kód fotoaparátom telefónu a otvorte odkaz. Bločky, ktoré tam naskenujete, sa zobrazia na tejto stránke. Kód ukážte iba tomu, kto môže bločky pridávať.",
     "receipt_phone_stop": "Ukončiť skenovanie telefónom",
     "receipt_phone_failed": "QR kód sa nepodarilo vytvoriť. Skúste to znova.",
+    "receipt_phone_stop_failed": "Skenovanie telefónom sa nepodarilo ukončiť. Telefón môže bločky ďalej posielať. Skúste to znova.",
     "receipt_phone_elsewhere": "Bločky z telefónu, ktoré patria inej firme: {count}. Nájdete ich na stránke skenovania danej firmy.",
     "receipt_phone_received": "Z telefónu prišiel bloček.",
     "receipt_phone_no_code": "Túto stránku otvorte naskenovaním QR kódu z Nákladov v počítači: Skenovať bločky, potom Skenovať telefónom.",

@@ -589,6 +589,7 @@
     "receipt_phone_qr_hint": "Scan this code with the camera of your phone and open the link. Receipts you scan there appear on this page. Show the code only to people who may add receipts.",
     "receipt_phone_stop": "Stop scanning by phone",
     "receipt_phone_failed": "The QR code could not be created. Try again.",
+    "receipt_phone_stop_failed": "Scanning by phone could not be stopped. The phone can still send receipts. Try again.",
     "receipt_phone_elsewhere": "Receipts from the phone that belong to another company: {count}. You will find them on the scanning page of that company.",
     "receipt_phone_received": "A receipt arrived from the phone.",
     "receipt_phone_no_code": "Open this page by scanning the QR code from Expenses on your computer: Scan receipts, then Scan by phone.",

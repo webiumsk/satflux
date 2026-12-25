@@ -42,6 +42,7 @@ export function useReceiptUpload(target: ReceiptScanTarget | null) {
                     next.photo = null;
                     offline.value = false;
                 } catch (error) {
+                    offline.value = false;
                     if (handle(error)) break;
                     const status = (error as { response?: { status?: number } })?.response?.status;
                     const temporary = (error as { isAxiosError?: boolean })?.isAxiosError && (!status || status === 429 || status >= 500);

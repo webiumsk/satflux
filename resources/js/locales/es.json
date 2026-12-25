@@ -3650,6 +3650,7 @@
     "receipt_phone_qr_hint": "Escanee este código con la cámara del teléfono y abra el enlace. Los recibos que escanee allí aparecerán en esta página. Muestre el código solo a quien pueda añadir recibos.",
     "receipt_phone_stop": "Terminar el escaneo con el teléfono",
     "receipt_phone_failed": "No se pudo crear el código QR. Inténtelo de nuevo.",
+    "receipt_phone_stop_failed": "No se pudo terminar el escaneo con el teléfono. El teléfono aún puede enviar recibos. Inténtelo de nuevo.",
     "receipt_phone_elsewhere": "Recibos del teléfono que pertenecen a otra empresa: {count}. Los encontrará en la página de escaneo de esa empresa.",
     "receipt_phone_received": "Ha llegado un recibo del teléfono.",
     "receipt_phone_no_code": "Abra esta página escaneando el código QR de Gastos en el ordenador: Escanear recibos y después Escanear con el teléfono.",

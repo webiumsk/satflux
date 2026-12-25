@@ -79,6 +79,15 @@ describe('scanning page on the phone', () => {
     expect(page.text()).not.toContain('receipt_phone_offline');
   });
 
+  it('no longer reports a lost connection once the server refused a receipt', async () => {
+    mocks.addItem.mockRejectedValueOnce(Object.assign(new Error('Network Error'), { isAxiosError: true })).mockRejectedValueOnce(refused(400));
+    const page = open();
+    await scan(page, CODE);
+    await vi.waitFor(() => expect(page.text()).toContain('receipt_phone_offline'));
+    await vi.waitFor(() => expect(page.text()).not.toContain('receipt_phone_offline'), 8_000);
+    expect(mocks.addItem).toHaveBeenCalledTimes(2);
+  });
+
   it('says when the code expired or the computer has to act first', async () => {
     mocks.addItem.mockRejectedValueOnce(refused(409));
     const page = open();

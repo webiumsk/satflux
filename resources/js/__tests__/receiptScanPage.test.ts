@@ -251,10 +251,17 @@ describe('receipt scanning page', () => {
       const button = (name: string) => page.findAll('button').find((item) => item.text() === name);
       await button('receipt_phone_start')!.trigger('click');
       await vi.waitFor(() => expect(page.find('img').attributes('src')).toMatch(/^data:image/));
+      mocks.closeLink.mockRejectedValueOnce(new Error('Network Error'));
       await button('receipt_phone_stop')!.trigger('click');
       await flushPromises();
-      expect(mocks.closeLink).toHaveBeenCalledTimes(1);
+      // The phone can still send, so the code and the button stay.
+      expect(page.text()).toContain('receipt_phone_stop_failed');
+      expect(page.find('img').exists()).toBe(true);
+      await button('receipt_phone_stop')!.trigger('click');
+      await flushPromises();
+      expect(mocks.closeLink).toHaveBeenCalledTimes(2);
       expect(page.find('img').exists()).toBe(false);
+      expect(page.text()).not.toContain('failed');
       page.unmount();
     });
   });

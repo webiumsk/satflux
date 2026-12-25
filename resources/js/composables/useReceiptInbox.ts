@@ -27,6 +27,13 @@ export function useReceiptInbox(companyId: Ref<string>, receive: (receipt: SentR
         return secretKey ??= deriveReceiptScanSecretKey(mnemonic);
     }
 
+    /** The link has ended, and a failed attempt to stop it with it. A failure to open one stays visible. */
+    function hide(ended: string | null) {
+        if (!ended || url.value !== ended) return;
+        url.value = null;
+        failed.value = false;
+    }
+
     async function poll() {
         clearTimeout(timer);
         const current = ++run;
@@ -45,7 +52,7 @@ export function useReceiptInbox(companyId: Ref<string>, receive: (receipt: SentR
                 more = page.more;
                 active = page.link_active;
             }
-            if (!active) url.value = null;
+            if (!active) hide(url.value);
         } catch { /* Without a connection the next round tries again. */ }
         if (current === run && active) timer = setTimeout(poll, POLL_MS);
     }
@@ -68,18 +75,22 @@ export function useReceiptInbox(companyId: Ref<string>, receive: (receipt: SentR
         }
     }
 
+    /** The code stays shown until the server confirms, because a phone can send receipts until then. */
     async function close() {
-        url.value = null;
+        const closing = url.value;
+        failed.value = false;
         try {
             await receiptScanApi.closeLink();
+            hide(closing);
         } catch {
-            // The link ends by itself within an hour.
+            if (url.value === closing) failed.value = true;
         }
     }
 
     // Start over for another company. The shown link still names the previous one.
     watch(companyId, () => {
         url.value = null;
+        failed.value = false;
         elsewhere.value = 0;
         after = 0;
         void poll();

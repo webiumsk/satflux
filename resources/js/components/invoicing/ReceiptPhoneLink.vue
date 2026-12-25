@@ -11,7 +11,7 @@
       </button>
       <p class="mt-1 text-xs text-gray-500">{{ t('invoicing.receipt_phone_start_hint') }}</p>
     </template>
-    <p v-if="failed" role="alert" class="mt-2 text-sm text-red-700">{{ t('invoicing.receipt_phone_failed') }}</p>
+    <p v-if="failed" role="alert" class="mt-2 text-sm text-red-700">{{ t(url ? 'invoicing.receipt_phone_stop_failed' : 'invoicing.receipt_phone_failed') }}</p>
   </div>
 </template>
 
