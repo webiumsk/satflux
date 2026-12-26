@@ -118,8 +118,8 @@ Satflux Reverb (`wss://your-domain/...`) is separate from Evolu relay.
 
 ## Rollback
 
-Before the rollback, users should add receipts sent by phone to their expenses, and an operator should run
-`delete from receipt_scan_links;`. Without local-first the scanning page is closed, but a QR code shown earlier would
+Before the rollback, an operator should first run `delete from receipt_scan_links;`, so that phones cannot send more
+receipts. Those already sent stay readable, and users should then add them to their expenses. Without local-first the scanning page is closed, but a QR code shown earlier would
 accept receipts for up to 12 hours, and waiting receipts are deleted after 7 days. Do not roll back their tables.
 
 1. Set `VITE_INVOICING_LOCAL_FIRST=false` and `INVOICING_LOCAL_FIRST=false` in `.env.standalone`.

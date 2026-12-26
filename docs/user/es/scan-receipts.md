@@ -30,7 +30,7 @@ Si la cámara del ordenador no enfoca un código QR pequeño, escanee los recibo
 
 El código QR funciona durante una hora y cada recibo enviado lo prolonga, hasta un máximo de 12 horas. Un código QR nuevo o **Terminar el escaneo con el teléfono** anula el anterior. Quien tenga el código puede enviarle recibos, pero no ve sus gastos. Los recibos pertenecen a la empresa en cuya página se mostró el código. Las páginas de otras empresas solo muestran cuántos recibos no pueden abrir y permiten eliminarlos, por ejemplo si alguien le envió recibos no deseados.
 
-Puede cerrar la página del ordenador mientras escanea. Los recibos le esperan durante 7 días. Si el teléfono pierde la conexión, mantenga abierta su página hasta que los recibos aparezcan como enviados. Una foto que llega después de añadir su recibo se guarda cuando selecciona **Guardar foto**.
+Puede cerrar la página del ordenador mientras escanea. Los recibos le esperan durante 7 días. Si el teléfono pierde la conexión, mantenga abierta su página hasta que los recibos aparezcan como enviados. Si eKasa no confirmó un recibo y su foto llega después de añadirlo, seleccione **Guardar foto** para guardarla.
 
 ## Qué se guarda
 
