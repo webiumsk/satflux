@@ -54,6 +54,7 @@ export function useReceiptInbox(companyId: Ref<string>, receive: (receipt: SentR
     }
 
     async function poll() {
+        if (disposed) return;
         clearTimeout(timer);
         const current = ++run;
         let wait = POLL_MS;

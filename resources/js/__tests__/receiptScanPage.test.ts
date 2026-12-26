@@ -525,6 +525,20 @@ describe('receipt scanning page', () => {
       expect(page.text()).not.toMatch(/receipt_phone_(stop|hidden)|failed/);
     });
 
+    it('asks for nothing after the page was left while the link was being stopped', async () => {
+      mocks.items.mockResolvedValue({ data: [], more: false, link: LINK });
+      const page = await scan();
+      await vi.waitFor(() => expect(page.text()).toContain('receipt_phone_hidden'));
+      let ended = () => {};
+      mocks.closeLink.mockReturnValueOnce(new Promise<void>((resolve) => { ended = resolve; }));
+      await button(page, 'receipt_phone_stop').trigger('click');
+      page.unmount();
+      mocks.items.mockClear();
+      ended();
+      await flushPromises();
+      expect(mocks.items).not.toHaveBeenCalled();
+    });
+
     it('shows the QR code until the phone may no longer send', async () => {
       const page = await scan();
       mocks.openLink.mockResolvedValue({ id: LINK, token: 'a'.repeat(40), expires_at: '' });
