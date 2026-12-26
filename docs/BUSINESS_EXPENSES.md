@@ -104,10 +104,15 @@ validated, requests run one at a time with two retries, and a receipt with an of
   whether the user changed the document number. When the expense was cancelled or deleted, the replacement gets the
   next id in a fixed order, not a random one.
   A UID alone does not tell the seller's code. A receipt entered by its UID is therefore not saved until the service
-  answers with the code; the user can wait or enter an ordinary expense with the UID as its document number.
+  answers with the code. The ordinary form does not know the relation of the two codes, so the page does not offer it
+  as a substitute and the user guide asks to look for the date and amount first.
 - A cancellation stays, even when a device that has not received it saves the same receipt later. That device writes
   the same row, but not its `cancelledAt` and `bankPaymentClaimJson`, and an expense with `cancelledAt` is read as
   cancelled whatever its `status` says (`expenseStatus` in `resources/js/evolu/client.ts`, `currentExpenseTarget`).
+- The document number is the one the scanned code states, with or without an answer from the service; the UID of an
+  offline receipt goes to the note. Devices that save the same scan without seeing each other so write the same number
+  and amount, and a link to a bank payment stays valid. When the reviewed amounts differ or one device scanned the
+  offline code and the other entered the UID, the later values win and the link is kept but marked for review.
 - A receipt is saved as paid on its date. Document types other than a purchase (`PD`) or an invoice
   payment (`UF`) are refused; an invoice payment is never selected in advance.
 - VAT comes from `vatSummary`. The older `vatRateBasic` and `taxBase*` fields are empty or state a former rate.

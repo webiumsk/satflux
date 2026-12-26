@@ -28,7 +28,7 @@ Náklad se uloží jako uhrazený dnem nákupu, v eurech a s identifikátorem ú
 Účtenka uložená mezi náklady firmy se podruhé nepřidá. Na náklad se stejným názvem, datem a částkou stránka upozorní.
 
 - **Úhrada faktury:** účtenka, kterou jste zaplatili fakturu, není předem vybraná. Přidejte ji, jen pokud fakturu nemáte mezi náklady, jinak by se částka započítala dvakrát.
-- **eKasa účtenku nezná nebo neodpovídá:** účtenka z pokladny bez připojení se v eKasa může objevit až později a datum s částkou má přímo v kódu. Zkontrolujte je, doplňte dodavatele a účtenku přidejte. Ostatní účtenky mají v kódu jen UID a přidat je lze, až když je eKasa potvrdí, jinak by stránka nepoznala, zda je už nemáte. Zkuste to později, nebo zadejte běžný náklad s UID jako číslem dokladu; stránka podle něj účtenku později pozná.
+- **eKasa účtenku nezná nebo neodpovídá:** účtenka z pokladny bez připojení se v eKasa může objevit až později a datum s částkou má přímo v kódu. Zkontrolujte je, doplňte dodavatele a účtenku přidejte. Ostatní účtenky mají v kódu jen UID a přidat je lze, až když je eKasa potvrdí, jinak by stránka nepoznala, zda je už nemáte. Zkontrolujte UID, nebo to zkuste později. Pokud takovou účtenku přesto zadáte jako běžný náklad, nejprve její datum a částku vyhledejte mezi náklady: formulář nepozná účtenku uloženou pod jejím druhým kódem. Jako číslo dokladu použijte UID, aby stránka skenování náklad později našla.
 - **Neplatné doklady, vklady a výběry** přidat nelze.
 
 ## Fotka účtenky
