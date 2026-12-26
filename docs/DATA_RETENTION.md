@@ -18,7 +18,7 @@ Customer erasure requests should normally be handled by the merchant; satflux pr
 | Customer contacts | `company_contacts` | Anonymized if issued documents exist; else hard delete |
 | Issued invoice buyer | `business_documents.buyer_snapshot` | Frozen at **issue**; survives contact anonymization |
 | BTCPay webhooks | `webhook_events.payload` | Purged after processing + retention days |
-| Audit trail | `audit_logs` | Email addresses stored as hashes for `email_sent`; rows purged by age |
+| Audit trail | `audit_logs` | Email addresses stored as hashes for `email_sent`; rows purged by age, except counted receipt scans of existing accounts: they prove that a receipt was already charged and stay without IP address and user agent |
 | Store exports | `storage/app/exports` | File TTL via retention job |
 | Public BTC pay link | `payment_token` | Cleared when document marked paid (configurable) |
 
@@ -44,7 +44,7 @@ Requires `DATA_RETENTION_ENABLED=true` in `.env` (or `--force` for manual runs).
 | Setting | Default | Action |
 |---------|---------|--------|
 | `DATA_RETENTION_WEBHOOK_EVENTS_DAYS` | 90 | Delete processed `webhook_events` |
-| `DATA_RETENTION_AUDIT_LOGS_DAYS` | 730 | Delete old `audit_logs` |
+| `DATA_RETENTION_AUDIT_LOGS_DAYS` | 730 | Delete old `audit_logs`; clear IP address and user agent of counted receipt scans |
 | `DATA_RETENTION_EXPORT_FILES_DAYS` | 30 | Delete export files + clear paths |
 | `DATA_RETENTION_DRAFT_DOCUMENTS_DAYS` | 365 | Delete stale draft invoices |
 | `DATA_RETENTION_SOFT_DELETED_COMPANIES_DAYS` | 30 | `forceDelete` companies in trash |

@@ -109,8 +109,8 @@ validated, requests run one at a time with two retries, and a receipt with an of
 - A cancellation stays, even when a device that has not received it saves the same receipt later. That device writes
   the same row, but not its `cancelledAt` and `bankPaymentClaimJson`, and an expense with `cancelledAt` is read as
   cancelled whatever its `status` says (`expenseStatus` in `resources/js/evolu/client.ts`, `currentExpenseTarget`).
-- The document number is the one the scanned code states, with or without an answer from the service; the UID of an
-  offline receipt goes to the note. Devices that save the same scan without seeing each other so write the same number
+- The document number is the one the scanned code states, with or without an answer from the service. A lookup of an
+  offline receipt may find nothing, or a receipt without a UID; the UID goes to the note only when the service returns it. Devices that save the same scan without seeing each other so write the same number
   and amount, and a link to a bank payment stays valid. When the reviewed amounts differ or one device scanned the
   offline code and the other entered the UID, the later values win and the link is kept but marked for review.
 - A receipt is saved as paid on its date. Document types other than a purchase (`PD`) or an invoice
@@ -121,8 +121,9 @@ validated, requests run one at a time with two retries, and a receipt with an of
   written, the page sends an id to `POST /api/invoicing/ephemeral/expenses/receipt-scans`. The id is derived from
   the company and the seller's code with the key of the user (`receiptScanId`).
   Within a company, one receipt counts once across tabs, reloads and devices, by its offline code or its UID;
-  saved in two companies, it counts once in each. The server cannot tell which receipt it is. Receipts filled in by
-  hand are not counted.
+  saved in two companies, it counts once in each. The server cannot tell which receipt it is. The audit row
+  that holds the id is kept when old audit rows are purged ([DATA_RETENTION.md](DATA_RETENTION.md)), so the receipt
+  is not charged again later. Receipts filled in by hand are not counted.
 - A photo is stored only when eKasa does not confirm the receipt or the user changed its date or amount; the
   note then states the values of eKasa. The photo is written after the expense. If that was interrupted, scanning
   the receipt again finds the expense without a complete attachment and offers to add the photo. The offer needs
