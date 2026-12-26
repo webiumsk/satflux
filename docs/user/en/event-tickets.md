@@ -2,12 +2,22 @@
 title: Event tickets and display order
 category: payments
 order: 20
-updated: 2026-10-22
+updated: 2026-12-04
 ---
 
 # Event tickets and display order
 
 Create and edit events in your existing Tickets app. The title, rich description, physical or virtual type, location, dates, image, currency and capacity settings define the public offer.
+
+## Family tickets and accommodation
+
+Expand an event in Satflux and open **Family tickets and accommodation**. With Satflux Tickets 2.4.0 installed on BTCPay, you can configure offers, child ages, stay dates, rooms and beds here. Set the base price of each ticket in **Ticket types**. If the tab only shows saved rules and a sample order, check the plugin version on the connected BTCPay server.
+
+For a **Meetup/Concert**, set the event capacity and ticket prices. To include one child for free, assign both ticket types to the same offer. Select the **Adult** and **Child** roles, enter the maximum child age and allow one free child per booking with a paying adult. An age limit of 12 includes children who are 12 on the first day of the event.
+
+Enter quantities and try the draft before saving. At €85 per adult and €60 per child, one adult with two children pays **€145** (85 + 0 + 60). Two adults with one child pay **€170**. The sample uses the draft rules and configured capacity of an empty venue, so you can test before sales open. Once the price is right, save the rules to apply them to new orders, including bookings through WooCommerce.
+
+For an overnight event, create an offer for each stay. Specify rooms, bed counts and the ticket types that include accommodation. A free child still uses one admission and any bed included in the ticket. For a conference with optional accommodation, also offer an admission-only ticket.
 
 ## Order your ticket types
 
