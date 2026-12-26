@@ -570,7 +570,7 @@
     "receipt_scan_status_edited": "Weicht von eKasa ab",
     "receipt_scan_status_not_found": "eKasa kennt diesen Beleg noch nicht. Ergänzen Sie die Angaben von Hand.",
     "receipt_scan_status_unavailable": "eKasa antwortet nicht. Versuchen Sie es erneut oder ergänzen Sie die Angaben von Hand.",
-    "receipt_scan_status_unidentified": "eKasa hat diesen Beleg nicht bestätigt, daher kann er noch nicht hinzugefügt werden. Versuchen Sie es später erneut, oder erfassen Sie eine normale Ausgabe mit der UID als Belegnummer.",
+    "receipt_scan_status_unidentified": "eKasa hat diesen Beleg nicht bestätigt, daher kann er noch nicht hinzugefügt werden. Prüfen Sie die UID, oder versuchen Sie es später erneut.",
     "receipt_scan_status_unusable": "Dieser Beleg ist kein Kauf und kann nicht hinzugefügt werden.",
     "receipt_scan_status_invoice_payment": "Zahlung einer Rechnung. Nur hinzufügen, wenn die Rechnung nicht unter Ihren Ausgaben ist.",
     "receipt_scan_status_saving": "Wird gespeichert…",

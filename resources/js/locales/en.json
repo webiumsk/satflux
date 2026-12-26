@@ -570,7 +570,7 @@
     "receipt_scan_status_edited": "Differs from eKasa",
     "receipt_scan_status_not_found": "eKasa does not know this receipt yet. Fill in the details by hand.",
     "receipt_scan_status_unavailable": "eKasa is not responding. Try again, or fill in the details by hand.",
-    "receipt_scan_status_unidentified": "eKasa has not confirmed this receipt, so it cannot be added yet. Try again later, or enter an ordinary expense with the UID as its document number.",
+    "receipt_scan_status_unidentified": "eKasa has not confirmed this receipt, so it cannot be added yet. Check the UID, or try again later.",
     "receipt_scan_status_unusable": "This document is not a purchase and cannot be added.",
     "receipt_scan_status_invoice_payment": "Payment of an invoice. Add it only if the invoice is not among your expenses.",
     "receipt_scan_status_saving": "Saving…",

@@ -47,6 +47,12 @@ describe('scanned receipt as an expense', () => {
     });
   });
 
+  it('numbers a receipt by its scanned code whether or not eKasa answered, and keeps the UID in the note', () => {
+    const offline = parseEkasaCode(`${OKP}:88812345678900001:261213101500:42:190.30`)!;
+    expect(receiptExpensePayload(entry({ code: offline, receipt: null, lookup: 'unavailable' }), t).external_number).toBe(OKP);
+    expect(receiptExpensePayload(entry({ code: offline }), t)).toMatchObject({ external_number: OKP, internal_note: expect.stringContaining(`\nUID: ${ID}\n`) });
+  });
+
   it('keeps the note of a long receipt within its limit and its lines whole', () => {
     const receipt = { ...entry().receipt!, items: Array.from({ length: 500 }, () => ({ name: 'N'.repeat(120), quantity: '1', price: '1.00' })) };
     const note = receiptExpensePayload(entry({ receipt }), t).internal_note!;

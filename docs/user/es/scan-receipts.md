@@ -39,7 +39,7 @@ El gasto se guarda como pagado el día de la compra, en euros y con el identific
 Un recibo que ya está entre los gastos de la empresa no se añade otra vez. La página avisa de un gasto con el mismo título, fecha e importe.
 
 - **Pago de una factura:** un recibo así no aparece seleccionado. Añádalo solo si la factura no está entre sus gastos; de lo contrario, el importe contaría dos veces.
-- **eKasa no conoce el recibo o no responde:** un recibo de una caja sin conexión puede aparecer más tarde en eKasa, y su código contiene la fecha y el importe. Compruébelos, complete el proveedor y añada el recibo. Los demás recibos solo llevan el UID en el código y no se pueden añadir hasta que eKasa los confirme, porque la página no sabría si ya los tiene. Inténtelo más tarde o introduzca un gasto normal con el UID como número de documento; la página reconocerá después el recibo por él.
+- **eKasa no conoce el recibo o no responde:** un recibo de una caja sin conexión puede aparecer más tarde en eKasa, y su código contiene la fecha y el importe. Compruébelos, complete el proveedor y añada el recibo. Los demás recibos solo llevan el UID en el código y no se pueden añadir hasta que eKasa los confirme, porque la página no sabría si ya los tiene. Compruebe el UID o inténtelo más tarde. Si aun así introduce ese recibo como un gasto normal, busque primero su fecha e importe entre sus gastos: el formulario no reconoce un recibo guardado con su otro código. Use el UID como número de documento para que la página de escaneo encuentre después el gasto.
 - **Los documentos no válidos, ingresos y retiradas de efectivo** no se pueden añadir.
 
 ## Foto del recibo

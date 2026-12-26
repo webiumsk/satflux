@@ -4,9 +4,12 @@ import type { ExpenseSavePayload } from "@/evolu/expenseCrud";
 const NOTE_LIMIT = 4_000;
 type Translate = (key: string, values?: Record<string, unknown>) => string;
 
-/** The receipt's own identifier; an offline receipt that is not registered yet has only the seller's code. */
-export function receiptNumber(entry: Pick<ScannedReceipt, "code" | "receipt">): string {
-    return entry.receipt?.receiptId ?? (entry.code.kind === "online" ? entry.code.receiptId : entry.code.okp);
+/**
+ * The number that the scanned code itself states. It does not depend on an answer from eKasa: devices that save the
+ * same receipt must write the same document number, because the link to a bank payment is valid only for that one.
+ */
+export function receiptNumber({ code }: Pick<ScannedReceipt, "code">): string {
+    return code.kind === "online" ? code.receiptId : code.okp;
 }
 
 /**
@@ -25,6 +28,7 @@ function receiptNote(entry: ScannedReceipt, t: Translate): string {
     if (!receipt) return t("invoicing.receipt_scan_note_unverified");
     const lines = [t("invoicing.receipt_scan_note_source")];
     if (receiptEdited(entry)) lines.push(t("invoicing.receipt_scan_note_edited", { date: receipt.issueDate, total: receipt.total }));
+    if (receipt.receiptId && receipt.receiptId !== receiptNumber(entry)) lines.push(`UID: ${receipt.receiptId}`);
     const ids = [["receipt_scan_note_ico", receipt.registrationNumber], ["receipt_scan_note_dic", receipt.taxId],
         ["receipt_scan_note_vat_id", receipt.vatId]] as const;
     const known = ids.flatMap(([key, value]) => value ? [`${t(`invoicing.${key}`)}: ${value}`] : []);
