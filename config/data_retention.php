@@ -19,7 +19,7 @@ return [
     /** Processed BTCPay webhook_events older than this are deleted. */
     'webhook_events_days' => (int) env('DATA_RETENTION_WEBHOOK_EVENTS_DAYS', 90),
 
-    /** audit_logs rows older than this are deleted. */
+    /** audit_logs rows older than this are deleted; counted receipt scans only lose IP address and user agent. */
     'audit_logs_days' => (int) env('DATA_RETENTION_AUDIT_LOGS_DAYS', 730),
 
     /** Export files on exports disk + finished Export rows past expires_at or age. */

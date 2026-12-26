@@ -28,6 +28,9 @@
           />
         </template>
         <template #mobile-actions>
+          <RouterLink v-if="localFirst" :to="receiptScanTo" class="invoicing-btn-secondary w-full text-center">
+            {{ t('invoicing.receipt_scan_action') }}
+          </RouterLink>
           <button type="button" class="invoicing-btn-secondary w-full" @click="openImport('excel')">
             {{ t('invoicing.expense_import_action') }}
           </button>
@@ -69,6 +72,9 @@
             <button v-if="hasAnyFilters" type="button" class="invoicing-btn-secondary" @click="onMobileFilterClear">
               {{ t('invoicing.filter_clear') }}
             </button>
+            <RouterLink v-if="localFirst" :to="receiptScanTo" class="invoicing-btn-secondary shrink-0">
+              {{ t('invoicing.receipt_scan_action') }}
+            </RouterLink>
             <div class="relative">
               <button
                 type="button"
@@ -243,6 +249,7 @@ const router = useRouter();
 const { rememberCompany } = useInvoicingLayout();
 const { companyName } = useInvoicingCompanySummary();
 const companyId = computed(() => route.params.companyId as string);
+const receiptScanTo = computed(() => ({ name: 'invoicing-expense-scan', params: { companyId: companyId.value } }));
 const invoicingExpenses = useInvoicingExpenses(companyId);
 const bridgeNoticeKey = ref<string | null>(null);
 const showImportModal = ref(false);

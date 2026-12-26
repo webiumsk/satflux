@@ -3,7 +3,7 @@ import { createUseEvolu } from "@evolu/vue";
 import { registerEvoluRelayOwner } from "./relayPreferenceLifecycle";
 import { withCompanyOwnerScoping } from "./ownerScope";
 import { createEvoluWebDepsWithReloadGuard } from "./reloadGuard";
-import { EVOLU_APP_NAME, InvoicingLocalSchema, type CompanyId, type ExpenseId, type MigrationSourceId } from "./schema";
+import { EVOLU_APP_NAME, InvoicingLocalSchema, type CompanyId, type ExpenseId, type ExpenseStatus, type MigrationSourceId } from "./schema";
 import { EXPENSE_ORIGINAL_SOURCE_KINDS } from "./expenseOriginalReference";
 
 const rawEvolu = createEvolu(createEvoluWebDepsWithReloadGuard())(InvoicingLocalSchema, {
@@ -285,7 +285,6 @@ const expenseColumns = [
     "paymentReviewRequired",
     "bankPaymentClaimJson",
     "companyId",
-    "status",
     "internalNumber",
     "externalNumber",
     "title",
@@ -302,10 +301,16 @@ const expenseColumns = [
     "internalNote",
 ] as const;
 
+/**
+ * A cancellation is final. A device that had not seen it may later have written another status to the same expense,
+ * so the date of the cancellation decides. `currentExpenseTarget` reads the status the same way.
+ */
+const expenseStatus = kysely.sql<ExpenseStatus | null>`case when "cancelledAt" is not null then 'cancelled' else "status" end`.as("status");
+
 export const allExpensesQuery = evolu.createQuery((db) =>
     db
         .selectFrom("expense")
-        .select(expenseColumns)
+        .select(expenseColumns).select(expenseStatus)
         .where("isDeleted", "is not", sqliteTrue)
         .where("internalNumber", "is not", null)
         .$narrowType<{ internalNumber: kysely.NotNull }>()
@@ -316,7 +321,7 @@ export const allExpensesQuery = evolu.createQuery((db) =>
 export function expenseByIdIncludingDeletedQuery(id: ExpenseId) {
     return evolu.createQuery((db) => db
         .selectFrom("expense")
-        .select([...expenseColumns, "isDeleted"])
+        .select([...expenseColumns, "isDeleted"]).select(expenseStatus)
         .where("id", "=", id));
 }
 
@@ -597,7 +602,7 @@ export const bankReconciliationDocumentsQuery = evolu.createQuery((db) => db
     .selectFrom("document").select(documentColumns)
     .where("isDeleted", "is not", sqliteTrue).where("id", "is not", null).orderBy("createdAt"));
 export const bankReconciliationExpensesQuery = evolu.createQuery((db) => db
-    .selectFrom("expense").select(expenseColumns)
+    .selectFrom("expense").select(expenseColumns).select(expenseStatus)
     .where("isDeleted", "is not", sqliteTrue).where("internalNumber", "is not", null)
     .$narrowType<{ internalNumber: kysely.NotNull }>()
     .where("id", "is not", null).orderBy("createdAt"));

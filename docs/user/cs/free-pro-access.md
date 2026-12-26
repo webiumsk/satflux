@@ -3,7 +3,7 @@ title: Dočasný PRO přístup zdarma
 category: reference
 order: 2
 meta_description: Podmínky přístupu, PRO limity a pozastavené nákupy během dočasného PRO zdarma.
-updated: 2026-10-14
+updated: 2026-12-25
 ---
 
 # Dočasný PRO přístup zdarma
@@ -32,7 +32,7 @@ Akce používá běžné PRO limity:
 | Vstupenkové události | 3 na obchod |
 | Vlastněné fakturační firmy | 2, plus existující dodatečné sloty nebo platné výjimky účtu |
 | Hostované Lightning adresy a tomboly | Bez PRO limitu počtu |
-| Extrakce ISDOC | Existující základní limit 20 na účet, plus dříve zakoupené kredity |
+| Extrakce ISDOC | Ve výchozím nastavení celkem 500 na účet, dokud je tento režim zapnutý, jinak 20, plus dříve zakoupené kredity. Stejný limit používají i [naskenované účtenky](/documentation/scan-receipts) |
 
 Aktuální limit zkontrolujte v účtu a na stránce dané funkce. Akce neresetuje použité extrakce ISDOC ani nepřidává neomezenou extrakci. Firmy sdílené s vámi se nepočítají mezi firmy, které vlastníte.
 

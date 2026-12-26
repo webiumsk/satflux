@@ -92,7 +92,7 @@ All new flags in `config/access.php` and `.env.example` default to false:
 
 | Flag | Purpose |
 | --- | --- |
-| `FREE_PRO_ENABLED` | Apply promotional access to eligible accounts |
+| `FREE_PRO_ENABLED` | Apply promotional access to eligible accounts; by default includes 500 expense extractions per account instead of 20 |
 | `PRO_PURCHASES_ENABLED` | Permit new PRO checkout and credit funding |
 | `COMPANY_SLOT_PURCHASES_ENABLED` | Permit new company-slot purchases |
 | `ISDOC_PACK_PURCHASES_ENABLED` | Permit new ISDOC pack purchases |

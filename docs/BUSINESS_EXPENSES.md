@@ -72,7 +72,7 @@ calculated or accepted as a core amount/date.
 3. If found, UI asks whether to extract (modal).
 4. On confirm, `POST .../expenses/extract` - fills draft fields; counts against free allowance.
 
-**Quota:** `INVOICING_EXPENSE_ISDOC_FREE_LIMIT` (default **20**) per user. Enterprise: **unlimited** (`expense_isdoc_extract_unlimited`). After free tier: **purchased credits** from packs.
+**Quota:** `INVOICING_EXPENSE_ISDOC_FREE_LIMIT` (default **20**, or **500** while `FREE_PRO_ENABLED` is on) per user, in total. Enterprise: **unlimited** (`expense_isdoc_extract_unlimited`). After free tier: **purchased credits** from packs.
 
 **Packs (EUR incl. VAT, SuperFaktúra-aligned)** in `config/invoicing.php`:
 
@@ -89,6 +89,51 @@ calculated or accepted as a core amount/date.
 - `POST .../expenses/isdoc-packs/purchase` - `{ credits: 25|50|100|500 }` → `checkoutLink`
 
 Parser: [`BusinessExpenseIsdocImportService`](../app/Services/Invoicing/BusinessExpenseIsdocImportService.php). Quota: [`BusinessExpenseIsdocQuotaService`](../app/Services/Invoicing/BusinessExpenseIsdocQuotaService.php). Packs: [`BusinessExpenseIsdocPackService`](../app/Services/Invoicing/BusinessExpenseIsdocPackService.php).
+
+## Scanned cash register receipts (eKasa)
+
+`/invoicing/companies/:companyId/expenses/scan` (local-first only) reads the QR codes of Slovak
+receipts from a camera, photos or a handheld reader. The browser looks each receipt up at the public
+verification service of the Financial Administration (`resources/js/utils/ekasaReceipt.ts`); no receipt
+data passes through Satflux. The service is not documented: answers are
+validated, requests run one at a time with two retries, and a receipt with an offline code can be completed by hand.
+
+- The same receipt has the same stable expense id in a company, so it is saved once across tabs, devices and
+  members (`resources/js/evolu/receiptExpenseImport.ts`). The id comes from the seller's code (OKP), which every
+  offline code contains and the service returns with the UID, so it does not matter which code was scanned or
+  whether the user changed the document number. When the expense was cancelled or deleted, the replacement gets the
+  next id in a fixed order, not a random one.
+  A UID alone does not tell the seller's code. A receipt entered by its UID is therefore not saved until the service
+  answers with the code. The ordinary form does not know the relation of the two codes, so the page does not offer it
+  as a substitute and the user guide asks to look for the date and amount first.
+- A cancellation stays, even when a device that has not received it saves the same receipt later. That device writes
+  the same row, but not its `cancelledAt` and `bankPaymentClaimJson`, and an expense with `cancelledAt` is read as
+  cancelled whatever its `status` says (`expenseStatus` in `resources/js/evolu/client.ts`, `currentExpenseTarget`).
+- The document number is the one the scanned code states, with or without an answer from the service. A lookup of an
+  offline receipt may find nothing, or a receipt without a UID; the UID goes to the note only when the service returns it. Devices that save the same scan without seeing each other so write the same number
+  and amount, and a link to a bank payment stays valid. When the reviewed amounts differ or one device scanned the
+  offline code and the other entered the UID, the later values win and the link is kept but marked for review.
+- A receipt is saved as paid on its date. Document types other than a purchase (`PD`) or an invoice
+  payment (`UF`) are refused; an invoice payment is never selected in advance.
+- VAT comes from `vatSummary`. The older `vatRateBasic` and `taxBase*` fields are empty or state a former rate.
+- Tax numbers, VAT rows and items are kept in the note, because expenses have no fields for them.
+- Saving a receipt with details from eKasa uses one unit of the extraction quota. Before the expense is
+  written, the page sends an id to `POST /api/invoicing/ephemeral/expenses/receipt-scans`. The id is derived from
+  the company and the seller's code with the key of the user (`receiptScanId`).
+  Within a company, one receipt counts once across tabs, reloads and devices, by its offline code or its UID;
+  saved in two companies, it counts once in each. The server cannot tell which receipt it is. The audit row
+  that holds the id is kept when old audit rows are purged ([DATA_RETENTION.md](DATA_RETENTION.md)), so the receipt
+  is not charged again later. Receipts filled in by hand are not counted.
+- A photo is stored only when eKasa does not confirm the receipt or the user changed its date or amount; the
+  note then states the values of eKasa. The photo is written after the expense. If that was interrupted, scanning
+  the receipt again finds the expense without a complete attachment and offers to add the photo. The offer needs
+  an answer from eKasa that does not confirm the expense; otherwise the photo can be added on the expense itself.
+  A photo that waits for an expense cancelled in the meantime is not stored there: the page returns the receipt to
+  review, or offers the photo for the expense that replaced it. This covers cancellations this device knows about;
+  one made on another device and not synchronized yet does not stop the photo.
+  An incomplete attachment stays on the expense until the user deletes it: another device may still be sending it.
+- The camera policy belongs to the document response. A camera route needs `meta.camera` in the router and
+  its path in the `$satflux_camera_allowlist` map of `docker/nginx/prod.conf` and `standalone.conf`.
 
 ## Later
 

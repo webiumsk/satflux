@@ -179,7 +179,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useBusinessInvoicing } from '../../composables/useBusinessInvoicing';
+import { useEffectiveAccess } from '../../composables/useEffectiveAccess';
 import { useCurrentPlan } from '../../composables/useCurrentPlan';
 import {
   INVOICING_COMPARE_ROWS,
@@ -189,7 +189,10 @@ import InvoicingCompareCell from './InvoicingCompareCell.vue';
 import { usePricing } from '../../composables/usePricing';
 
 const { t } = useI18n();
-const { canUse: canUseInvoicing } = useBusinessInvoicing();
+// Not useBusinessInvoicing: the build puts it into the app.ts entry, and importing that entry here
+// would mount a second application over the public one and leave the homepage empty.
+const { hasFeature } = useEffectiveAccess();
+const canUseInvoicing = computed(() => hasFeature('business_invoicing'));
 const { canUpgradeToPro } = useCurrentPlan();
 const { pricing, load: loadPricing, promotionActive } = usePricing();
 // Fetch the real trial_days (module-level cache - a no-op when another

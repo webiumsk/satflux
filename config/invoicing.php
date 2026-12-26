@@ -86,11 +86,12 @@ return [
     |--------------------------------------------------------------------------
     | Expense ISDOC extract (paid feature, free trial)
     |--------------------------------------------------------------------------
-    | Number of ISDOC extractions included per user. Enterprise plan feature
-    | expense_isdoc_extract_unlimited removes the cap.
+    | Number of extractions (ISDOC, PDF, scanned receipts) included per user, in
+    | total. Packs cannot be bought during free PRO access, so it includes more.
+    | Enterprise plan feature expense_isdoc_extract_unlimited removes the cap.
     */
 
-    'expense_isdoc_extract_free_limit' => (int) env('INVOICING_EXPENSE_ISDOC_FREE_LIMIT', 20),
+    'expense_isdoc_extract_free_limit' => (int) env('INVOICING_EXPENSE_ISDOC_FREE_LIMIT', env('FREE_PRO_ENABLED', false) ? 500 : 20),
 
     /*
     |--------------------------------------------------------------------------

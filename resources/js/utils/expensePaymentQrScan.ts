@@ -14,7 +14,7 @@ const SCAN_BUDGET_MS = 20_000;
 // code in twenty more, and tripled the wait for the many documents that carry no code.
 const RESOLUTION = 150;
 
-function grayscale(rgba: Uint8ClampedArray, pixels: number): Uint8ClampedArray {
+export function grayscale(rgba: Uint8ClampedArray, pixels: number): Uint8ClampedArray {
     const luminance = new Uint8ClampedArray(pixels);
     for (let pixel = 0, offset = 0; pixel < pixels; pixel++, offset += 4) {
         // Transparent areas of a page are paper.

@@ -9,6 +9,11 @@ function serverValidationErrors(error: unknown): Record<string, unknown> | null 
         ? current as Record<string, unknown> : null;
 }
 
+/** The server refused because the user has no document extractions left. */
+export function extractionQuotaExceeded(error: unknown): boolean {
+    return serverValidationErrors(error)?.quota !== undefined;
+}
+
 /** Known local or server write outcomes use localized recovery guidance. */
 export function expenseMutationErrorKey(error: unknown): string | null {
     const errors = serverValidationErrors(error);
