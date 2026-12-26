@@ -6,15 +6,18 @@ use App\Enums\BusinessDocumentStatus;
 use App\Enums\BusinessExpenseStatus;
 use App\Enums\CompanyJurisdiction;
 use App\Enums\IntegrationDocumentInboxStatus;
+use App\Models\AuditLog;
 use App\Models\BusinessDocument;
 use App\Models\BusinessExpense;
 use App\Models\BusinessExpenseAttachment;
 use App\Models\Company;
+use App\Models\ExpenseIsdocCreditBalance;
 use App\Models\IntegrationDocumentInbox;
 use App\Models\Store;
 use App\Models\StoreIntegration;
 use App\Models\User;
 use App\Services\DataRetentionService;
+use App\Services\Invoicing\BusinessExpenseIsdocQuotaService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -50,6 +53,33 @@ class DataRetentionTest extends TestCase
 
         $this->assertGreaterThanOrEqual(1, $stats['webhook_events_deleted']);
         $this->assertSame(0, DB::table('webhook_events')->count());
+    }
+
+    #[Test]
+    public function a_counted_receipt_scan_is_not_charged_again_after_the_audit_purge(): void
+    {
+        config(['data_retention.audit_logs_days' => 730, 'invoicing.expense_isdoc_extract_free_limit' => 0]);
+        $user = User::factory()->create();
+        $balance = ExpenseIsdocCreditBalance::create(['user_id' => $user->id, 'balance' => 1]);
+        $quota = app(BusinessExpenseIsdocQuotaService::class);
+        $quota->recordReceiptScan($user, 'scan');
+        $scan = AuditLog::query()->sole();
+        AuditLog::log(BusinessExpenseIsdocQuotaService::EXTRACT_ACTION, 'business_expense', null, ['billing' => 'free'], $user->id);
+        AuditLog::log('store.created', userId: $user->id);
+        AuditLog::log(BusinessExpenseIsdocQuotaService::EXTRACT_ACTION, metadata: ['receipt_scan' => 'deleted account']);
+        AuditLog::query()->update(['created_at' => now()->subDays(731)]);
+
+        $this->assertSame(3, app(DataRetentionService::class)->run(dryRun: true)['audit_logs_deleted']);
+        $this->assertNotNull($scan->refresh()->ip_address);
+        $this->assertSame(3, app(DataRetentionService::class)->run(dryRun: false)['audit_logs_deleted']);
+
+        $kept = AuditLog::query()->sole();
+        $this->assertTrue($kept->is($scan));
+        $this->assertNull($kept->ip_address);
+        $this->assertNull($kept->user_agent);
+        $quota->recordReceiptScan($user, 'scan');
+        $this->assertDatabaseCount('audit_logs', 1);
+        $this->assertSame(0, $balance->refresh()->balance);
     }
 
     #[Test]

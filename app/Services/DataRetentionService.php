@@ -88,7 +88,15 @@ class DataRetentionService
         $days = max(1, (int) config('data_retention.audit_logs_days', 730));
         $cutoff = Carbon::now()->subDays($days);
 
-        $query = AuditLog::query()->where('created_at', '<', $cutoff);
+        $expired = AuditLog::query()->where('created_at', '<', $cutoff);
+        // The row of a counted receipt scan is the only proof that the receipt was charged, so it stays with the
+        // account, without the request data (BusinessExpenseIsdocQuotaService::recordReceiptScan).
+        $query = (clone $expired)->where(fn ($q) => $q->whereNull('metadata->receipt_scan')->orWhereNull('user_id'));
+        if (! $dryRun) {
+            (clone $expired)->whereNotNull('metadata->receipt_scan')->whereNotNull('user_id')
+                ->where(fn ($q) => $q->whereNotNull('ip_address')->orWhereNotNull('user_agent'))
+                ->update(['ip_address' => null, 'user_agent' => null]);
+        }
         $count = (clone $query)->count();
 
         if ($count === 0 || $dryRun) {
