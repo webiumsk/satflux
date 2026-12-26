@@ -30,7 +30,7 @@ Pokud kamera počítače nezaostří na malý QR kód, naskenujte účtenky tele
 
 QR kód platí hodinu a každá odeslaná účtenka platnost prodlouží, nejvýše na 12 hodin. Nový QR kód nebo **Ukončit skenování telefonem** ukončí platnost předchozího. Kdo má kód, může vám posílat účtenky, ale vaše náklady nevidí. Účtenky patří firmě, na jejíž stránce se kód zobrazil. Stránky jiných firem zobrazí jen počet účtenek, které neumějí otevřít, a umožní je smazat, například když vám někdo poslal nechtěné.
 
-Stránku v počítači můžete během skenování zavřít. Účtenky na vás počkají 7 dní. Pokud telefon ztratí připojení, nechte jeho stránku otevřenou, dokud účtenky nebudou označené jako odeslané.
+Stránku v počítači můžete během skenování zavřít. Účtenky na vás počkají 7 dní. Pokud telefon ztratí připojení, nechte jeho stránku otevřenou, dokud účtenky nebudou označené jako odeslané. Fotka, která přijde až po přidání účtenky, se uloží, když kliknete na **Uložit fotku**.
 
 ## Co se uloží
 

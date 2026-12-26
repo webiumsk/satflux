@@ -30,7 +30,7 @@ Wenn die Kamera des Computers einen kleinen QR-Code nicht scharf stellt, scannen
 
 Der QR-Code gilt eine Stunde, und jeder gesendete Beleg verlängert ihn, höchstens auf 12 Stunden. Ein neuer QR-Code oder **Scannen mit dem Telefon beenden** beendet den vorherigen. Wer den Code hat, kann Ihnen Belege senden, sieht aber Ihre Ausgaben nicht. Die Belege gehören zu der Firma, auf deren Seite der Code angezeigt wurde. Die Seiten anderer Firmen zeigen nur, wie viele Belege sie nicht öffnen können, und Sie können diese dort löschen, zum Beispiel wenn Ihnen jemand unerwünschte gesendet hat.
 
-Die Seite am Computer können Sie während des Scannens schließen. Die Belege warten 7 Tage auf Sie. Verliert das Telefon die Verbindung, lassen Sie seine Seite geöffnet, bis die Belege als gesendet markiert sind.
+Die Seite am Computer können Sie während des Scannens schließen. Die Belege warten 7 Tage auf Sie. Verliert das Telefon die Verbindung, lassen Sie seine Seite geöffnet, bis die Belege als gesendet markiert sind. Ein Foto, das erst nach dem Hinzufügen des Belegs eintrifft, wird gespeichert, wenn Sie **Foto speichern** wählen.
 
 ## Was gespeichert wird
 

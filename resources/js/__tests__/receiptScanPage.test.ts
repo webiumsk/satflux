@@ -134,7 +134,7 @@ describe('receipt scanning page', () => {
     await save(page);
     expect(page.text()).toContain('receipt_scan_status_photo_failed');
     expect(page.find('article input[type=file]').exists()).toBe(true);
-    await page.findAll('button').find((button) => button.text() === 'common.retry')!.trigger('click');
+    await page.findAll('button').find((button) => button.text() === 'receipt_scan_save_photo')!.trigger('click');
     await flushPromises();
     expect(mocks.save).toHaveBeenCalledTimes(1);
     expect(mocks.photo).toHaveBeenCalledTimes(2);
@@ -154,7 +154,7 @@ describe('receipt scanning page', () => {
     expect(confirmed!.text()).toContain('receipt_scan_already_saved');
     for (const article of [unknown!, edited!]) {
       expect(article.text()).toContain('receipt_scan_status_photo_failed');
-      expect(article.text()).not.toContain('common.retry');
+      expect(article.text()).not.toContain('receipt_scan_save_photo');
       await attach(article.get('input[type=file]'));
       await flushPromises();
       expect(article.text()).toContain('receipt_scan_status_saved');
@@ -231,7 +231,7 @@ describe('receipt scanning page', () => {
 
     rows.value = [cancelled, saved(1)];
     await flushPromises();
-    await page.findAll('button').find((button) => button.text() === 'common.retry')!.trigger('click');
+    await page.findAll('button').find((button) => button.text() === 'receipt_scan_save_photo')!.trigger('click');
     await flushPromises();
     expect(mocks.photo.mock.calls.map((call) => call[1].expenseId)).toEqual([saved(0).id, saved(1).id]);
     expect(page.text()).toContain('receipt_scan_status_saved');
@@ -315,6 +315,10 @@ describe('receipt scanning page', () => {
         await vi.waitFor(() => expect(page.text()).toContain('receipt_scan_photo_kept'));
         checked(false);
       }
+      // Whoever has the QR code can send a photo, so it is not added to a saved expense by itself.
+      await vi.waitFor(() => expect(page.text()).toContain('receipt_scan_save_photo'));
+      expect(mocks.photo).not.toHaveBeenCalled();
+      await page.findAll('button').find((item) => item.text() === 'receipt_scan_save_photo')!.trigger('click');
       await vi.waitFor(() => expect(page.text()).toContain('receipt_scan_status_saved'));
       expect(mocks.photo.mock.calls.map((call) => call[1].expenseId)).toEqual([rows.value[0]!.id]);
       expect(mocks.save).not.toHaveBeenCalled();
@@ -345,7 +349,7 @@ describe('receipt scanning page', () => {
       expect(mocks.deleteItem.mock.calls).toEqual([[1], [2]]);
     });
 
-    it('stores a photo that arrives while another receipt is being saved once that is done', async () => {
+    it('offers to store a photo that arrives while another receipt is being saved', async () => {
       rows.value = [{ id: receiptExpenseId('company-a', okp(9)), companyId: 'company-a', status: 'paid', cancelledAt: null,
         internalNumber: 'N9', externalNumber: okp(9), supplierName: 'Shop', title: 'Shop', issueDate: '2026-12-20', total: '5.00', currency: 'EUR' }];
       let checked = (_complete: boolean) => {};
@@ -358,8 +362,10 @@ describe('receipt scanning page', () => {
       await save(page);
       checked(false);
       await flushPromises();
-      expect(mocks.photo).not.toHaveBeenCalled();
       finish({ ok: true, expenseId: 'expense' });
+      await flushPromises();
+      expect(mocks.photo).not.toHaveBeenCalled();
+      await page.findAll('button').find((item) => item.text() === 'receipt_scan_save_photo')!.trigger('click');
       await flushPromises();
       expect(mocks.photo).toHaveBeenCalledTimes(1);
       expect(mocks.deleteItem.mock.calls.flat().sort()).toEqual([1, 2, 3]);
@@ -395,8 +401,9 @@ describe('receipt scanning page', () => {
       expect(mocks.deleteItem.mock.calls).toEqual([[3], [3]]);
       confirm.mockRestore();
       mocks.items.mockClear();
+      inbox([await sent(3, 3, { companyId: 'company-b' })]);
       company.value = 'company-b';
-      await flushPromises();
+      await vi.waitFor(() => expect(page.text()).toContain(id(3)));
       expect(mocks.items).toHaveBeenCalledWith(0);
       expect(page.text()).not.toContain('receipt_phone_elsewhere');
     });

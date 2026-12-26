@@ -95,8 +95,8 @@
                     <input type="file" class="sr-only" accept="image/*" @change="onEntryPhoto(entry, $event)" />
                   </label>
                 </template>
-                <button v-if="entry.state === 'photo_failed' && entry.photo" type="button" class="invoicing-btn-secondary" :disabled="saving" @click="retryPhoto(entry)">
-                  {{ t('common.retry') }}
+                <button v-if="entry.state === 'photo_failed' && entry.photo" type="button" class="invoicing-btn-secondary" :disabled="saving || removing.has(entry)" @click="retryPhoto(entry)">
+                  {{ t('invoicing.receipt_scan_save_photo') }}
                 </button>
                 <RouterLink v-if="entry.expenseId" :to="showTo(entry.expenseId)" target="_blank" rel="noopener noreferrer" class="invoicing-link">
                   {{ t('invoicing.receipt_scan_open_expense') }}
@@ -218,10 +218,9 @@ function onSent({ code, photo }: SentReceipt, id: number) {
   entry.sentIds.push(id);
   if (outcome.status === 'added') return void (notice.value = { text: t('invoicing.receipt_phone_received'), warning: false });
   if (file && !entry.photo && entry.expenseId && receiptNeedsPhoto(entry)) {
-    // The expense was saved before its photo arrived.
+    // The expense was saved before its photo arrived. Whoever has the QR code can send one, so the user decides.
     entry.photo = file;
     entry.state = 'photo_failed';
-    void retryPhoto(entry);
   } else if (entry.state === 'saved') settle(entry);
 }
 
@@ -323,8 +322,6 @@ watch(() => entries.value.filter(savedUnconfirmed), (found) => found.forEach(asy
     expenseId: row.id, supplierName: row.supplierName ?? '', issueDate: row.issueDate ?? '', total: row.total ?? '',
     selected: false, state: 'photo_failed', errorKey: null,
   });
-  // The phone already sent the photo, whether it arrived before this check or comes after it.
-  if (entry.photo && entry.sentIds.length) void retryPhoto(entry);
 }));
 
 /** A photo waiting for an expense that was cancelled in the meantime: the receipt is reviewed again, or belongs to its replacement. */
@@ -410,27 +407,13 @@ async function saveChosen() {
   } finally {
     saving.value = false;
   }
-  await savePhotos();
 }
 
 async function retryPhoto(entry: ScannedReceipt) {
-  waitingPhotos.add(entry);
-  await savePhotos();
-}
-
-/** One save at a time: a photo that a phone sends in the meantime waits for its turn. */
-const waitingPhotos = new Set<ScannedReceipt>();
-async function savePhotos() {
   if (saving.value) return;
   saving.value = true;
-  try {
-    for (const entry of waitingPhotos) {
-      waitingPhotos.delete(entry);
-      if (entries.value.includes(entry) && entry.state === 'photo_failed') await savePhoto(entry, companyId.value);
-    }
-  } finally {
-    saving.value = false;
-  }
+  try { await savePhoto(entry, companyId.value); }
+  finally { saving.value = false; }
 }
 
 // Scanned receipts live only on this page. Leaving it loads a new document, which would ask a second time.

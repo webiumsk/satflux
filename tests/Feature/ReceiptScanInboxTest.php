@@ -78,9 +78,9 @@ class ReceiptScanInboxTest extends TestCase
         $other = $this->customer();
         $this->actingAs($other)->getJson(self::COMPUTER.'items')->assertOk()->assertJsonCount(0, 'data')->assertJsonPath('link', null);
         $this->deleteJson(self::COMPUTER.'items/'.$item)->assertNoContent();
-        $this->assertDatabaseCount('receipt_scan_items', 1);
+        $this->actingAs($this->user)->getJson(self::COMPUTER.'items')->assertJsonPath('data.0.sealed.ctB64', 'c2VhbGVk');
 
-        $this->actingAs($this->user)->deleteJson(self::COMPUTER.'items/'.$item)->assertNoContent();
+        $this->deleteJson(self::COMPUTER.'items/'.$item)->assertNoContent();
         // The phone missed the answer to its upload: the receipt does not come back.
         $this->send($token, ['id' => $id])->assertCreated();
         $this->getJson(self::COMPUTER.'items')->assertOk()->assertJsonCount(0, 'data');

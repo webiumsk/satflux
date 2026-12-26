@@ -559,6 +559,7 @@
     "receipt_scan_photo_kept": "Fotka {file} se uloží k nákladu.",
     "receipt_scan_attach_photo": "Přiložit fotku",
     "receipt_scan_change_photo": "Změnit fotku",
+    "receipt_scan_save_photo": "Uložit fotku",
     "receipt_scan_open_expense": "Otevřít náklad",
     "receipt_scan_save": "Přidat do nákladů ({count})",
     "receipt_scan_saved": "Přidáno do nákladů: {count}",
