@@ -406,6 +406,24 @@ describe('receipt scanning page', () => {
       expect(mocks.deleteItem.mock.calls).toEqual([[7], [7]]);
     });
 
+    it('keeps a removed receipt listed when a copy that arrives meanwhile cannot be deleted', async () => {
+      inbox([await sent(7, 1)]);
+      const page = await visit(1);
+      let deleted = () => {};
+      mocks.deleteItem.mockReturnValueOnce(new Promise<void>((resolve) => { deleted = resolve; })).mockRejectedValueOnce(new Error('Network Error'));
+      await button(page, 'receipt_scan_remove').trigger('click');
+      mocks.openLink.mockResolvedValue({ id: LINK, token: 'a'.repeat(40), expires_at: '' });
+      inbox([await sent(8, 1, { photo: true })]);
+      await button(page, 'receipt_phone_start').trigger('click');
+      await vi.waitFor(() => expect(page.text()).toContain('receipt_phone_stop'));
+      // The QR code goes away once everything the phone sent was read.
+      await vi.waitFor(() => expect(page.text()).not.toContain('receipt_phone_stop'));
+      deleted();
+      await flushPromises();
+      expect(mocks.deleteItem.mock.calls).toEqual([[7], [8]]);
+      expect(page.get('article').text()).toContain('receipt_phone_remove_failed');
+    });
+
     it('warns before leaving only when something was changed on the computer', async () => {
       inbox([await sent(7, 1)]);
       const page = await visit(1);
@@ -432,7 +450,7 @@ describe('receipt scanning page', () => {
         mocks.items.mockReset();
         mocks.items.mockResolvedValueOnce({ data: [await sent(7, 1)], more: true, link: null }).mockRejectedValueOnce(new Error('Network Error'))
           .mockResolvedValue({ data: [], more: false, link: null });
-        const page = await scan();
+        await scan();
         await vi.waitFor(() => expect(mocks.items).toHaveBeenCalledTimes(2));
         await flushPromises();
         await vi.advanceTimersByTimeAsync(4_000);

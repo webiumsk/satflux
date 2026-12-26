@@ -405,7 +405,7 @@ Route::middleware(['auth:sanctum', RequireVerifiedEmail::class, 'throttle:api-us
         Route::get('/ephemeral/btcpay-payment-links', [EphemeralBusinessDocumentController::class, 'paymentLinks']);
         Route::post('/ephemeral/btcpay-payment-links/{intentId}/state', [EphemeralBusinessDocumentController::class, 'paymentLinkState'])->whereUuid('intentId');
         Route::get('/ephemeral/btcpay-payment-link-status', [EphemeralBusinessDocumentController::class, 'paymentLinkStatus']);
-        // Receipts that a phone already sent can be taken over and its permission ended, also without the plan.
+        // Receipts that a phone already sent stay readable and its permission can be ended, also without the plan.
         Route::delete('/ephemeral/receipt-scan/link/{link}', [ReceiptScanInboxController::class, 'closeLink'])->whereUuid('link');
         Route::get('/ephemeral/receipt-scan/items', [ReceiptScanInboxController::class, 'items']);
         Route::delete('/ephemeral/receipt-scan/items/{item}', [ReceiptScanInboxController::class, 'deleteItem'])->whereNumber('item');
@@ -458,7 +458,7 @@ Route::middleware(['auth:sanctum', RequireVerifiedEmail::class, 'throttle:api-us
             // Own prefix: scanning a pile of receipts must not use up the limit of file extraction.
             Route::post('/ephemeral/expenses/receipt-scans', [EphemeralBusinessExpenseController::class, 'receiptScan'])
                 ->middleware('throttle:120,1,receipt-scans');
-            // Lets a phone send receipts. Taking them over needs no plan, see above.
+            // Lets a phone send receipts. Reading and deleting them needs no plan, see above.
             Route::post('/ephemeral/receipt-scan/link', [ReceiptScanInboxController::class, 'openLink'])
                 ->middleware('throttle:20,1,receipt-scan-link');
             Route::get('/ephemeral/expenses/isdoc-extract-quota', [EphemeralBusinessExpenseController::class, 'quota'])

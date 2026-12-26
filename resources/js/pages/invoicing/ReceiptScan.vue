@@ -229,6 +229,8 @@ function onSent({ code, photo }: SentReceipt, id: number) {
  * back on the next visit as a receipt that is already saved.
  */
 function settle(entry: ScannedReceipt) {
+  // A removal in progress deletes them itself and reports a failure.
+  if (removing.value.has(entry)) return;
   void inbox.discard(entry.sentIds.splice(0));
 }
 
