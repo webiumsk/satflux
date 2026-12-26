@@ -70,29 +70,53 @@ class ReceiptScanInboxTest extends TestCase
         $this->assertDatabaseMissing('receipt_scan_links', ['token_hash' => $token]);
 
         $item = $this->actingAs($this->user)->getJson(self::COMPUTER.'items')->assertOk()
-            ->assertJsonPath('data.0.sealed.ctB64', 'c2VhbGVk')->assertJsonPath('more', false)->assertJsonPath('link_active', true)->json('data.0.id');
+            ->assertJsonPath('data.0.sealed.ctB64', 'c2VhbGVk')->assertJsonPath('more', false)->json('data.0.id');
+        $link = ReceiptScanLink::query()->sole()->id;
+        $this->getJson(self::COMPUTER.'items')->assertJsonPath('link', $link)->assertJsonPath('data.0.link', $link);
         $this->getJson(self::COMPUTER.'items?after='.$item)->assertOk()->assertJsonCount(0, 'data');
 
         $other = $this->customer();
-        $this->actingAs($other)->getJson(self::COMPUTER.'items')->assertOk()->assertJsonCount(0, 'data')->assertJsonPath('link_active', false);
+        $this->actingAs($other)->getJson(self::COMPUTER.'items')->assertOk()->assertJsonCount(0, 'data')->assertJsonPath('link', null);
         $this->deleteJson(self::COMPUTER.'items/'.$item)->assertNoContent();
         $this->assertDatabaseCount('receipt_scan_items', 1);
 
         $this->actingAs($this->user)->deleteJson(self::COMPUTER.'items/'.$item)->assertNoContent();
-        $this->assertDatabaseCount('receipt_scan_items', 0);
+        // The phone missed the answer to its upload: the receipt does not come back.
+        $this->send($token, ['id' => $id])->assertCreated();
+        $this->getJson(self::COMPUTER.'items')->assertOk()->assertJsonCount(0, 'data');
+        $this->assertSame([[], 0], [ReceiptScanItem::query()->sole()->sealed, ReceiptScanItem::query()->sole()->size]);
+    }
+
+    #[Test]
+    public function received_receipts_can_be_taken_over_and_the_link_ended_without_the_plan(): void
+    {
+        $token = $this->open();
+        $this->send($token)->assertCreated();
+        Subscription::query()->update(['status' => 'expired', 'expires_at' => now()->subYear()]);
+        $user = User::query()->findOrFail($this->user->id);
+
+        $this->actingAs($user)->postJson(self::COMPUTER.'link')->assertForbidden();
+        $page = $this->getJson(self::COMPUTER.'items')->assertOk()->assertJsonCount(1, 'data');
+        $this->deleteJson(self::COMPUTER.'items/'.$page->json('data.0.id'))->assertNoContent();
+        $this->deleteJson(self::COMPUTER.'link/'.$page->json('link'))->assertNoContent();
+        $this->send($token)->assertStatus(410);
     }
 
     #[Test]
     public function only_the_current_link_accepts_receipts(): void
     {
         $old = $this->open();
+        $replaced = ReceiptScanLink::query()->sole()->id;
         $new = $this->open();
+        $current = ReceiptScanLink::query()->sole()->id;
+        $this->actingAs($this->user)->deleteJson(self::COMPUTER.'link/'.$replaced)->assertNoContent();
+        $this->actingAs($this->customer())->deleteJson(self::COMPUTER.'link/'.$current)->assertNoContent();
         $this->send($old)->assertStatus(410);
         $this->send('')->assertStatus(410);
         $this->withHeaders(['X-Receipt-Scan-Token' => $old])->getJson(self::PHONE.'link')->assertStatus(410);
         $this->send($new)->assertCreated();
 
-        $this->actingAs($this->user)->deleteJson(self::COMPUTER.'link')->assertNoContent();
+        $this->actingAs($this->user)->deleteJson(self::COMPUTER.'link/'.$current)->assertNoContent();
         $this->send($new)->assertStatus(410);
         $this->assertDatabaseCount('receipt_scan_items', 1);
     }
@@ -138,5 +162,6 @@ class ReceiptScanInboxTest extends TestCase
         $this->postJson(self::COMPUTER.'link')->assertUnauthorized();
         $this->getJson(self::COMPUTER.'items')->assertUnauthorized();
         $this->deleteJson(self::COMPUTER.'items/1')->assertUnauthorized();
+        $this->deleteJson(self::COMPUTER.'link/'.Str::uuid())->assertUnauthorized();
     }
 }

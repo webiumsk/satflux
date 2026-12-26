@@ -12,6 +12,7 @@ use Illuminate\Support\Carbon;
  *
  * @property int $id
  * @property int $user_id
+ * @property string|null $link_id
  * @property string $client_id
  * @property array{v: int, epkB64: string, ivB64: string, ctB64: string} $sealed
  * @property int $size
@@ -25,9 +26,19 @@ class ReceiptScanItem extends Model
 
     public const KEEP_DAYS = 7;
 
-    protected $fillable = ['user_id', 'client_id', 'sealed', 'size'];
+    protected $fillable = ['user_id', 'link_id', 'client_id', 'sealed', 'size'];
 
     protected $casts = ['sealed' => 'array'];
+
+    /**
+     * Receipts not taken over yet; a taken one leaves an empty row.
+     *
+     * @return Builder<self>
+     */
+    public static function waitingFor(int|string|null $userId): Builder
+    {
+        return self::query()->where('user_id', $userId)->where('size', '>', 0);
+    }
 
     /** @return Builder<self> */
     public function prunable(): Builder

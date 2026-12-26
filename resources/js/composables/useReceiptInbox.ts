@@ -1,4 +1,4 @@
-import { onScopeDispose, ref, watch, type Ref } from "vue";
+import { computed, onScopeDispose, ref, watch, type Ref } from "vue";
 import { getStoredAccountMnemonic } from "@/services/accountSeed";
 import { receiptScanApi } from "@/services/api";
 import { deriveReceiptScanSecretKey, openReceipt, receiptScanUrl, type SentReceipt } from "@/services/receiptScanLink";
@@ -6,55 +6,70 @@ import { deriveReceiptScanSecretKey, openReceipt, receiptScanUrl, type SentRecei
 /** The computer's side of scanning by phone: shows a link for the QR code and takes the sent receipts over. */
 
 const POLL_MS = 4_000;
+/** Without a link nothing is expected, but another device can open one at any time. */
+const IDLE_POLL_MS = 30_000;
 
 export function useReceiptInbox(companyId: Ref<string>, receive: (receipt: SentReceipt, id: number) => void) {
-    /** Address for the QR code. Known only to the page that opened it. */
-    const url = ref<string | null>(null);
+    /** The link opened by this page; only this page knows the address for its QR code. */
+    const link = ref<{ id: string; url: string } | null>(null);
+    const url = computed(() => link.value?.url ?? null);
     const opening = ref(false);
     const failed = ref(false);
     /** Receipts that wait for the scanning page of another company. */
     const elsewhere = ref(0);
 
-    let secretKey: Uint8Array | null = null;
+    /** By link, for the open company. */
+    const keys = new Map<string, Uint8Array>();
     let after = 0;
     let run = 0;
     let disposed = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
 
-    function key(): Uint8Array {
+    function key(linkId: string): Uint8Array {
+        const known = keys.get(linkId);
+        if (known) return known;
         const mnemonic = getStoredAccountMnemonic();
         if (!mnemonic) throw new Error("recovery_phrase_unavailable");
-        return secretKey ??= deriveReceiptScanSecretKey(mnemonic);
+        const derived = deriveReceiptScanSecretKey(mnemonic, companyId.value, linkId);
+        keys.set(linkId, derived);
+        return derived;
+    }
+
+    function forgetKeys() {
+        keys.forEach((secret) => secret.fill(0));
+        keys.clear();
     }
 
     /** The link has ended, and a failed attempt to stop it with it. A failure to open one stays visible. */
-    function hide(ended: string | null) {
-        if (!ended || url.value !== ended) return;
-        url.value = null;
+    function hide(ended: string | undefined) {
+        if (!ended || link.value?.id !== ended) return;
+        link.value = null;
         failed.value = false;
     }
 
     async function poll() {
         clearTimeout(timer);
         const current = ++run;
-        let active = true;
+        let wait = POLL_MS;
+        let active: string | null = null;
         try {
             for (let more = true; more;) {
                 const page = await receiptScanApi.items(after);
                 if (current !== run) return;
                 for (const item of page.data) {
-                    const receipt = await openReceipt(key(), item.sealed);
+                    const receipt = await openReceipt(key(item.link ?? ""), item.sealed);
                     if (current !== run) return;
                     after = item.id;
                     if (receipt?.company === companyId.value) receive(receipt, item.id);
-                    else if (receipt) elsewhere.value++;
+                    else elsewhere.value++;
                 }
                 more = page.more;
-                active = page.link_active;
+                active = page.link;
             }
-            if (!active) hide(url.value);
+            if (link.value?.id !== active) hide(link.value?.id);
+            if (!active) wait = IDLE_POLL_MS;
         } catch { /* Without a connection the next round tries again. */ }
-        if (current === run && active) timer = setTimeout(poll, POLL_MS);
+        if (current === run) timer = setTimeout(poll, wait);
     }
 
     async function open() {
@@ -63,10 +78,9 @@ export function useReceiptInbox(companyId: Ref<string>, receive: (receipt: SentR
         failed.value = false;
         try {
             const company = companyId.value;
-            const address = (token: string) => receiptScanUrl(window.location.origin, token, key(), company, document.documentElement.lang || "en");
-            const { token } = await receiptScanApi.openLink();
+            const { id, token } = await receiptScanApi.openLink();
             if (disposed || company !== companyId.value) return;
-            url.value = address(token);
+            link.value = { id, url: receiptScanUrl(window.location.origin, token, key(id), company, document.documentElement.lang || "en") };
             void poll();
         } catch {
             failed.value = true;
@@ -77,35 +91,38 @@ export function useReceiptInbox(companyId: Ref<string>, receive: (receipt: SentR
 
     /** The code stays shown until the server confirms, because a phone can send receipts until then. */
     async function close() {
-        const closing = url.value;
+        const closing = link.value?.id;
+        if (!closing) return;
         failed.value = false;
         try {
-            await receiptScanApi.closeLink();
+            await receiptScanApi.closeLink(closing);
             hide(closing);
         } catch {
-            if (url.value === closing) failed.value = true;
+            if (link.value?.id === closing) failed.value = true;
         }
     }
 
     // Start over for another company. The shown link still names the previous one.
     watch(companyId, () => {
-        url.value = null;
+        link.value = null;
         failed.value = false;
         elsewhere.value = 0;
         after = 0;
+        forgetKeys();
         void poll();
     });
 
-    /** A copy that could not be deleted comes back on the next visit as a receipt that is already saved. */
-    function discard(ids: number[]) {
-        for (const id of ids) receiptScanApi.deleteItem(id).catch(() => {});
+    /** Deletes the copies on the server and returns those that could not be deleted. */
+    async function discard(ids: number[]): Promise<number[]> {
+        const results = await Promise.allSettled(ids.map((id) => receiptScanApi.deleteItem(id)));
+        return ids.filter((_, index) => results[index]!.status === "rejected");
     }
 
     onScopeDispose(() => {
         disposed = true;
         run++;
         clearTimeout(timer);
-        secretKey?.fill(0);
+        forgetKeys();
     });
 
     return { url, opening, failed, elsewhere, open, close, discard, poll };

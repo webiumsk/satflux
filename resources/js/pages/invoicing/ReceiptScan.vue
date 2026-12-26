@@ -54,7 +54,7 @@
             <div class="min-w-0 flex-1 space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
                 <span class="font-medium" :class="status(entry).class">{{ status(entry).text }}</span>
-                <button v-if="!saving" type="button" class="invoicing-link text-sm" @click="discard(entry)">
+                <button v-if="!saving" type="button" class="invoicing-link text-sm" :disabled="removing.has(entry)" @click="discard(entry)">
                   {{ t('invoicing.receipt_scan_remove') }}
                 </button>
               </div>
@@ -158,6 +158,8 @@ const inbox = useReceiptInbox(companyId, onSent);
 const typed = ref('');
 const readingPhotos = ref(false);
 const saving = ref(false);
+/** Receipts whose copy on the server is being deleted. */
+const removing = ref(new Set<ScannedReceipt>());
 type ScanQuota = { unlimited: boolean; free_remaining: number; purchased_credits: number; can_extract: boolean };
 const quota = ref<ScanQuota | null>(null);
 const notice = ref<{ text: string; warning: boolean } | null>(null);
@@ -165,7 +167,7 @@ const notice = ref<{ text: string; warning: boolean } | null>(null);
 const listTo = computed(() => ({ name: 'invoicing-expenses', params: { companyId: companyId.value } }));
 const showTo = (id: string) => ({ name: 'invoicing-expense-show', params: { companyId: companyId.value, expenseId: id } });
 
-const editable = (entry: ScannedReceipt) => !saving.value && entry.lookup !== 'waiting' && (entry.state === 'review' || entry.state === 'failed')
+const editable = (entry: ScannedReceipt) => !saving.value && !removing.value.has(entry) && entry.lookup !== 'waiting' && (entry.state === 'review' || entry.state === 'failed')
   && entry.receipt?.kind !== 'unusable' && receiptIdentified(entry);
 const savedBefore = (entry: ScannedReceipt) => entry.expenseId ? null
   : findReceiptExpense(rows.value, companyId.value, receiptNumbers(entry));
@@ -210,7 +212,7 @@ function onCode(text: string, photo: File | null = null): boolean {
 function onSent({ code, photo }: SentReceipt, id: number) {
   const file = photo && new File([photo as BlobPart], 'receipt.jpg', { type: 'image/jpeg' });
   const outcome = add(code, file);
-  if (outcome.status === 'unknown') return inbox.discard([id]);
+  if (outcome.status === 'unknown') return void inbox.discard([id]);
   const { entry } = outcome;
   entry.sentIds.push(id);
   if (outcome.status === 'added') return void (notice.value = { text: t('invoicing.receipt_phone_received'), warning: false });
@@ -222,14 +224,26 @@ function onSent({ code, photo }: SentReceipt, id: number) {
   } else if (entry.state === 'saved') settle(entry);
 }
 
-/** The receipt is done, so the copies that a phone sent are no longer needed. */
+/**
+ * The receipt is saved, so the copies that a phone sent are no longer needed. One that could not be deleted comes
+ * back on the next visit as a receipt that is already saved.
+ */
 function settle(entry: ScannedReceipt) {
-  inbox.discard(entry.sentIds.splice(0));
+  void inbox.discard(entry.sentIds.splice(0));
 }
 
-function discard(entry: ScannedReceipt) {
-  settle(entry);
-  remove(entry);
+/** A removed receipt would come back on the next visit, so it stays listed until its copies are deleted. */
+async function discard(entry: ScannedReceipt) {
+  removing.value.add(entry);
+  entry.errorKey = null;
+  // The photo of the receipt can arrive in the meantime.
+  while (entry.sentIds.length && !entry.errorKey) {
+    const failed = await inbox.discard(entry.sentIds.splice(0));
+    entry.sentIds.unshift(...failed);
+    if (failed.length) entry.errorKey = 'invoicing.receipt_phone_remove_failed';
+  }
+  removing.value.delete(entry);
+  if (!entry.errorKey) remove(entry);
 }
 
 function onTyped() {
@@ -414,7 +428,8 @@ async function savePhotos() {
 // Scanned receipts live only on this page. Leaving it loads a new document, which would ask a second time.
 let leaving = false;
 // A receipt from a phone comes back on the next visit, unless something was filled in here.
-const comesBack = (entry: ScannedReceipt) => entry.sentIds.length > 0 && entry.receipt !== null && !receiptEdited(entry);
+const comesBack = (entry: ScannedReceipt) => entry.sentIds.length > 0 && entry.receipt !== null && !receiptEdited(entry)
+  && entry.supplierName === (entry.receipt.supplierName ?? '');
 const wouldLose = () => unsaved.value.some((entry) => entry.state === 'photo_failed' ? entry.photo !== null : !savedBefore(entry) && !comesBack(entry));
 function onBeforeUnload(event: BeforeUnloadEvent) {
   if (!leaving && wouldLose()) event.preventDefault();

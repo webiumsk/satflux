@@ -75,7 +75,9 @@ const sent = {
 function onCode(text: string, photo: File | null = null) {
   const outcome = add(text, photo);
   if (outcome.status === 'unknown') return void (notice.value = { text: t('invoicing.receipt_scan_not_receipt'), warning: true });
-  if (outcome.status === 'repeated') return void (notice.value = { text: t('invoicing.receipt_scan_repeated'), warning: true });
+  // The receipt was scanned by camera first, and this is its first photo.
+  const addsPhoto = outcome.status === 'repeated' && photo !== null && outcome.entry.photo === photo;
+  if (outcome.status === 'repeated' && !addsPhoto) return void (notice.value = { text: t('invoicing.receipt_scan_repeated'), warning: true });
   // The details shown here only inform; the computer verifies the receipt itself.
   codes.set(outcome.entry.key, text);
   send(outcome.entry.key, text, photo);

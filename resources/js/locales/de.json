@@ -592,6 +592,7 @@
     "receipt_phone_failed": "Der QR-Code konnte nicht erstellt werden. Versuchen Sie es erneut.",
     "receipt_phone_stop_failed": "Das Scannen mit dem Telefon konnte nicht beendet werden. Das Telefon kann weiterhin Belege senden. Versuchen Sie es erneut.",
     "receipt_phone_elsewhere": "Belege vom Telefon, die zu einer anderen Firma gehören: {count}. Sie finden sie auf der Scan-Seite dieser Firma.",
+    "receipt_phone_remove_failed": "Der Beleg konnte nicht entfernt werden. Versuchen Sie es erneut.",
     "receipt_phone_received": "Ein Beleg vom Telefon ist eingetroffen.",
     "receipt_phone_no_code": "Öffnen Sie diese Seite, indem Sie den QR-Code unter Ausgaben am Computer scannen: Belege scannen, dann Mit dem Telefon scannen.",
     "receipt_phone_expired": "Dieser QR-Code gilt nicht mehr. Zeigen Sie am Computer einen neuen an und scannen Sie ihn. Als gesendet markierte Belege sind sicher angekommen.",

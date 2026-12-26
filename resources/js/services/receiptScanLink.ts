@@ -35,7 +35,7 @@ export function sealReceipt(target: ReceiptScanTarget, code: string, photo: Uint
     return sealTo(target.publicKey, new TextEncoder().encode(JSON.stringify(message)), INFO);
 }
 
-/** null when the box is damaged or was sealed for another recovery phrase. */
+/** null when the box is damaged or was sealed through a link of another company or for another recovery phrase. */
 export async function openReceipt(secretKey: Uint8Array, sealed: SealedBox): Promise<SentReceipt | null> {
     const plain = await openSealed(secretKey, sealed, INFO);
     if (!plain) return null;

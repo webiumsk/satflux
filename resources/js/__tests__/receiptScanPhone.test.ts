@@ -1,5 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readPhotoCodes } from '@/utils/receiptPhoto';
 import ReceiptScanPhone from '@/pages/ReceiptScanPhone.vue';
 import { deriveReceiptScanSecretKey, openReceipt, parseReceiptScanFragment, receiptScanUrl } from '@/services/receiptScanLink';
 
@@ -10,7 +11,7 @@ vi.mock('@/services/api', () => ({ receiptScanApi: { checkLink: mocks.check, add
 vi.mock('@/utils/receiptPhoto', () => ({ readPhotoCodes: vi.fn(), compactReceiptPhoto: async (file: File) => file }));
 vi.mock('@/utils/ekasaReceipt', async (original) => ({ ...(await original<typeof import('@/utils/ekasaReceipt')>()), lookupEkasaReceipt: mocks.lookup }));
 
-const secret = deriveReceiptScanSecretKey('abandon '.repeat(11) + 'about');
+const secret = deriveReceiptScanSecretKey('abandon '.repeat(11) + 'about', 'company-a', 'link-1');
 const token = 'T'.repeat(40);
 const CODE = `O-${'1'.repeat(32)}`;
 const OFFLINE = '1A2B3C4D-1A2B3C4D-1A2B3C4D-1A2B3C4D-1A2B3C4D:88812345678900001:261220101500:42:12.50';
@@ -53,7 +54,7 @@ describe('scanning page on the phone', () => {
     expect(mocks.addItem.mock.calls[0]![0]).toBe(token);
     expect(JSON.stringify(mocks.addItem.mock.calls[0])).not.toContain(CODE);
     expect(await received()).toEqual([{ company: 'company-a', code: CODE, photo: null }]);
-    expect(await openReceipt(deriveReceiptScanSecretKey('zoo '.repeat(11) + 'wrong'), mocks.addItem.mock.calls[0]![2])).toBeNull();
+    expect(await openReceipt(deriveReceiptScanSecretKey('zoo '.repeat(11) + 'wrong', 'company-a', 'link-1'), mocks.addItem.mock.calls[0]![2])).toBeNull();
     await scan(page, 'https://example.com');
     expect(page.text()).toContain('receipt_scan_not_receipt');
   });
@@ -67,6 +68,25 @@ describe('scanning page on the phone', () => {
     await vi.waitFor(() => expect(mocks.addItem).toHaveBeenCalledTimes(2));
     expect((await received())[1]).toEqual({ company: 'company-a', code: OFFLINE, photo: new Uint8Array([1, 2, 3]) });
     expect(page.find('li input[type=file]').exists()).toBe(false);
+  });
+
+  it('sends the first photo of a receipt that was scanned by camera before', async () => {
+    const page = open();
+    await scan(page, OFFLINE);
+    const upload = async () => {
+      vi.mocked(readPhotoCodes).mockResolvedValueOnce([OFFLINE]);
+      const field = page.get('section input[type=file]');
+      Object.defineProperty(field.element, 'files', { configurable: true, value: [new File([new Uint8Array([1, 2, 3])], 'photo.jpg')] });
+      await field.trigger('change');
+      await flushPromises();
+    };
+    await upload();
+    await vi.waitFor(() => expect(mocks.addItem).toHaveBeenCalledTimes(2));
+    expect((await received())[1]).toEqual({ company: 'company-a', code: OFFLINE, photo: new Uint8Array([1, 2, 3]) });
+    expect(mocks.addItem.mock.calls[0]![1]).not.toBe(mocks.addItem.mock.calls[1]![1]);
+    await upload();
+    expect(page.text()).toContain('receipt_scan_repeated');
+    expect(mocks.addItem).toHaveBeenCalledTimes(2);
   });
 
   it('keeps trying without a connection under the same id', async () => {

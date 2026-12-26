@@ -1,5 +1,5 @@
-import { flushPromises, mount } from '@vue/test-utils';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
 import ReceiptScan from '@/pages/invoicing/ReceiptScan.vue';
 import { receiptExpenseId } from '@/evolu/receiptExpenseImport';
@@ -9,6 +9,7 @@ import { deriveReceiptScanSecretKey, parseReceiptScanFragment, receiptScanUrl, s
 const mocks = vi.hoisted(() => ({ lookup: vi.fn(), count: vi.fn(), quota: vi.fn(), save: vi.fn(), photo: vi.fn(), update: vi.fn(), complete: vi.fn(),
   items: vi.fn(), openLink: vi.fn(), closeLink: vi.fn(), deleteItem: vi.fn() }));
 const PHRASE = 'abandon '.repeat(11) + 'about';
+const LINK = 'link-1';
 const company = ref('company-a');
 const rows = ref<Record<string, unknown>[]>([]);
 vi.mock('vue-i18n', async (original) => ({ ...(await original<typeof import('vue-i18n')>()), useI18n: () => ({ t: (key: string, values?: { count?: number }) => key.replace('invoicing.', '') + (values?.count ?? '') }) }));
@@ -56,10 +57,11 @@ const attach = async (field: ReturnType<Awaited<ReturnType<typeof scan>>['get']>
   await field.trigger('change');
 };
 
+enableAutoUnmount(afterEach);
 beforeEach(() => {
   Object.values(mocks).forEach((mock) => mock.mockReset());
   company.value = 'company-a';
-  mocks.items.mockResolvedValue({ data: [], more: false, link_active: false });
+  mocks.items.mockResolvedValue({ data: [], more: false, link: null });
   mocks.deleteItem.mockResolvedValue(undefined);
   rows.value = [];
   mocks.quota.mockResolvedValue(quota(5));
@@ -261,11 +263,11 @@ describe('receipt scanning page', () => {
 
   describe('with a phone', () => {
     const target = (companyId: string) => parseReceiptScanFragment(new URL(receiptScanUrl('https://app.test', 'a'.repeat(40),
-      deriveReceiptScanSecretKey(PHRASE), companyId, 'sk')).hash)!;
+      deriveReceiptScanSecretKey(PHRASE, companyId, LINK), companyId, 'sk')).hash)!;
     const sent = async (idOnServer: number, digit: number, options: { photo?: boolean; companyId?: string } = {}) => ({
-      id: idOnServer, sealed: await sealReceipt(target(options.companyId ?? 'company-a'), code(digit), options.photo ? new Uint8Array([1, 2]) : null),
+      id: idOnServer, link: LINK, sealed: await sealReceipt(target(options.companyId ?? 'company-a'), code(digit), options.photo ? new Uint8Array([1, 2]) : null),
     });
-    const inbox = (data: unknown[]) => mocks.items.mockResolvedValueOnce({ data, more: false, link_active: false });
+    const inbox = (data: unknown[]) => mocks.items.mockResolvedValueOnce({ data, more: false, link: null });
     /** Opening the page asks for what the phone sent earlier. */
     const visit = async (count: number) => {
       const page = await scan();
@@ -331,11 +333,11 @@ describe('receipt scanning page', () => {
       await save(page);
       let arrive = (_value: unknown) => {};
       mocks.items.mockReturnValueOnce(new Promise((resolve) => { arrive = resolve; }));
-      mocks.openLink.mockResolvedValue({ token: 'a'.repeat(40), expires_at: '' });
+      mocks.openLink.mockResolvedValue({ id: LINK, token: 'a'.repeat(40), expires_at: '' });
       await page.findAll('button').find((button) => button.text() === 'receipt_phone_start')!.trigger('click');
       await vi.waitFor(() => expect(page.text()).toContain('receipt_phone_stop'));
       // The QR code goes away once everything the phone sent was read.
-      arrive({ data: [await sent(2, 9, { photo: true })], more: false, link_active: false });
+      arrive({ data: [await sent(2, 9, { photo: true })], more: false, link: null });
       await vi.waitFor(() => expect(page.text()).not.toContain('receipt_phone_stop'));
       finish({ ok: true, expenseId: 'expense' });
       await flushPromises();
@@ -370,7 +372,7 @@ describe('receipt scanning page', () => {
       await page.findAll('button').find((button) => button.text() === 'receipt_phone_start')!.trigger('click');
       page.unmount();
       mocks.items.mockClear();
-      answer({ token: 'a'.repeat(40), expires_at: '' });
+      answer({ id: LINK, token: 'a'.repeat(40), expires_at: '' });
       await flushPromises();
       expect(mocks.items).not.toHaveBeenCalled();
     });
@@ -387,10 +389,81 @@ describe('receipt scanning page', () => {
       expect(page.text()).not.toContain('receipt_phone_elsewhere');
     });
 
+    const button = (page: Awaited<ReturnType<typeof scan>>, name: string) => page.findAll('button').find((item) => item.text() === name)!;
+
+    it('keeps a removed receipt listed until its copy is deleted', async () => {
+      inbox([await sent(7, 1)]);
+      const page = await visit(1);
+      mocks.deleteItem.mockRejectedValueOnce(new Error('Network Error'));
+      await button(page, 'receipt_scan_remove').trigger('click');
+      expect(button(page, 'receipt_scan_save0').attributes('disabled')).toBeDefined();
+      await flushPromises();
+      expect(page.get('article').text()).toContain('receipt_phone_remove_failed');
+      expect(button(page, 'receipt_scan_save1').attributes('disabled')).toBeUndefined();
+      await button(page, 'receipt_scan_remove').trigger('click');
+      await flushPromises();
+      expect(page.find('article').exists()).toBe(false);
+      expect(mocks.deleteItem.mock.calls).toEqual([[7], [7]]);
+    });
+
+    it('warns before leaving only when something was changed on the computer', async () => {
+      inbox([await sent(7, 1)]);
+      const page = await visit(1);
+      const warns = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+      expect(warns()).toBe(false);
+      await page.get('article input[type=text]').setValue('Corrected name');
+      expect(warns()).toBe(true);
+    });
+
+    it('does not accept a receipt for a company whose link did not admit it', async () => {
+      const forged = { id: 5, link: 'link-2', sealed: await sealReceipt(target('company-a'), code(1), null) };
+      inbox([forged, await sent(6, 2)]);
+      const page = await visit(1);
+      expect(page.text()).not.toContain(id(1));
+      expect(page.text()).toContain('receipt_phone_elsewhere1');
+    });
+
+    describe('while the page stays open', () => {
+      beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }); });
+      afterEach(() => { vi.useRealTimers(); });
+
+      it('continues after a failure where it stopped, and asks less often without a link', async () => {
+        inbox([]);
+        mocks.items.mockReset();
+        mocks.items.mockResolvedValueOnce({ data: [await sent(7, 1)], more: true, link: null }).mockRejectedValueOnce(new Error('Network Error'))
+          .mockResolvedValue({ data: [], more: false, link: null });
+        const page = await scan();
+        await vi.waitFor(() => expect(mocks.items).toHaveBeenCalledTimes(2));
+        await flushPromises();
+        await vi.advanceTimersByTimeAsync(4_000);
+        expect(mocks.items.mock.calls).toEqual([[0], [7], [7]]);
+        await vi.advanceTimersByTimeAsync(29_000);
+        expect(mocks.items).toHaveBeenCalledTimes(3);
+        // Another device may have opened a link meanwhile.
+        await vi.advanceTimersByTimeAsync(1_000);
+        expect(mocks.items).toHaveBeenCalledTimes(4);
+      });
+    });
+
+    it('stops only the shown link and hides one that was replaced elsewhere', async () => {
+      const page = await scan();
+      mocks.openLink.mockResolvedValue({ id: LINK, token: 'a'.repeat(40), expires_at: '' });
+      mocks.items.mockResolvedValueOnce({ data: [], more: false, link: LINK });
+      await button(page, 'receipt_phone_start').trigger('click');
+      await vi.waitFor(() => expect(page.text()).toContain('receipt_phone_stop'));
+      await button(page, 'receipt_phone_stop').trigger('click');
+      await flushPromises();
+      expect(mocks.closeLink.mock.calls).toEqual([[LINK]]);
+      mocks.items.mockResolvedValue({ data: [], more: false, link: 'link-of-another-tab' });
+      await button(page, 'receipt_phone_start').trigger('click');
+      await flushPromises();
+      expect(page.text()).not.toContain('receipt_phone_stop');
+    });
+
     it('shows the QR code until the phone may no longer send', async () => {
       const page = await scan();
-      mocks.openLink.mockResolvedValue({ token: 'a'.repeat(40), expires_at: '' });
-      mocks.items.mockResolvedValue({ data: [], more: false, link_active: true });
+      mocks.openLink.mockResolvedValue({ id: LINK, token: 'a'.repeat(40), expires_at: '' });
+      mocks.items.mockResolvedValue({ data: [], more: false, link: LINK });
       const button = (name: string) => page.findAll('button').find((item) => item.text() === name);
       await button('receipt_phone_start')!.trigger('click');
       await vi.waitFor(() => expect(page.find('img').attributes('src')).toMatch(/^data:image/));
@@ -405,7 +478,6 @@ describe('receipt scanning page', () => {
       expect(mocks.closeLink).toHaveBeenCalledTimes(2);
       expect(page.find('img').exists()).toBe(false);
       expect(page.text()).not.toContain('failed');
-      page.unmount();
     });
   });
 });

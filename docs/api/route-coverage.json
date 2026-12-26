@@ -338,21 +338,19 @@
                 "api",
                 "auth:sanctum",
                 "App\\Http\\Middleware\\RequireVerifiedEmail",
-                "throttle:api-user",
-                "App\\Http\\Middleware\\EnsurePlanAllowsBusinessInvoicing"
+                "throttle:api-user"
             ],
             "status": "excluded",
             "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
         },
         {
-            "route": "DELETE api/invoicing/ephemeral/receipt-scan/link",
+            "route": "DELETE api/invoicing/ephemeral/receipt-scan/link/{link}",
             "action": "App\\Http\\Controllers\\Invoicing\\ReceiptScanInboxController@closeLink",
             "middleware": [
                 "api",
                 "auth:sanctum",
                 "App\\Http\\Middleware\\RequireVerifiedEmail",
-                "throttle:api-user",
-                "App\\Http\\Middleware\\EnsurePlanAllowsBusinessInvoicing"
+                "throttle:api-user"
             ],
             "status": "excluded",
             "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
@@ -2038,8 +2036,7 @@
                 "api",
                 "auth:sanctum",
                 "App\\Http\\Middleware\\RequireVerifiedEmail",
-                "throttle:api-user",
-                "App\\Http\\Middleware\\EnsurePlanAllowsBusinessInvoicing"
+                "throttle:api-user"
             ],
             "status": "excluded",
             "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."

@@ -714,14 +714,15 @@ export interface ContactListParams {
 /** Receipts on their way from a phone to the computer. The server sees only ciphertext. */
 export const receiptScanApi = {
     /** Computer. */
-    async openLink(): Promise<{ token: string; expires_at: string }> {
-        const { data } = await api.post<ApiEnvelope<{ token: string; expires_at: string }>>("/invoicing/ephemeral/receipt-scan/link", {}, { skipErrorFlash: true, timeout: 20_000 });
+    async openLink(): Promise<{ id: string; token: string; expires_at: string }> {
+        const { data } = await api.post<ApiEnvelope<{ id: string; token: string; expires_at: string }>>("/invoicing/ephemeral/receipt-scan/link", {}, { skipErrorFlash: true, timeout: 20_000 });
         return data.data;
     },
-    async closeLink(): Promise<void> {
-        await api.delete("/invoicing/ephemeral/receipt-scan/link", { skipErrorFlash: true, timeout: 20_000 });
+    async closeLink(id: string): Promise<void> {
+        await api.delete(`/invoicing/ephemeral/receipt-scan/link/${id}`, { skipErrorFlash: true, timeout: 20_000 });
     },
-    async items(after: number): Promise<{ data: { id: number; sealed: SealedBox }[]; more: boolean; link_active: boolean }> {
+    /** `link` is the id of the link that works now, whichever device opened it; that of an item admitted the item. */
+    async items(after: number): Promise<{ data: { id: number; link: string | null; sealed: SealedBox }[]; more: boolean; link: string | null }> {
         const { data } = await api.get("/invoicing/ephemeral/receipt-scan/items", { params: { after }, skipErrorFlash: true, timeout: 20_000 });
         return data;
     },

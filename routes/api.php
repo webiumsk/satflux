@@ -400,11 +400,15 @@ Route::middleware(['auth:sanctum', RequireVerifiedEmail::class, 'throttle:api-us
             ->where('token', '[A-Za-z0-9_]{4,64}');
     });
 
-    // Existing payment capabilities remain revocable after plan access is lost. No creation or reopening here.
+    // Existing capabilities remain revocable after plan access is lost. No creation or reopening here.
     Route::prefix('invoicing')->group(function () {
         Route::get('/ephemeral/btcpay-payment-links', [EphemeralBusinessDocumentController::class, 'paymentLinks']);
         Route::post('/ephemeral/btcpay-payment-links/{intentId}/state', [EphemeralBusinessDocumentController::class, 'paymentLinkState'])->whereUuid('intentId');
         Route::get('/ephemeral/btcpay-payment-link-status', [EphemeralBusinessDocumentController::class, 'paymentLinkStatus']);
+        // Receipts that a phone already sent can be taken over and its permission ended, also without the plan.
+        Route::delete('/ephemeral/receipt-scan/link/{link}', [ReceiptScanInboxController::class, 'closeLink'])->whereUuid('link');
+        Route::get('/ephemeral/receipt-scan/items', [ReceiptScanInboxController::class, 'items']);
+        Route::delete('/ephemeral/receipt-scan/items/{item}', [ReceiptScanInboxController::class, 'deleteItem'])->whereNumber('item');
     });
 
     // Business invoicing (Pro+; seed accounts may use local-first + ephemeral bridges)
@@ -454,13 +458,9 @@ Route::middleware(['auth:sanctum', RequireVerifiedEmail::class, 'throttle:api-us
             // Own prefix: scanning a pile of receipts must not use up the limit of file extraction.
             Route::post('/ephemeral/expenses/receipt-scans', [EphemeralBusinessExpenseController::class, 'receiptScan'])
                 ->middleware('throttle:120,1,receipt-scans');
-            // Receipts sent by a phone. The page asks for new ones every few seconds.
+            // Lets a phone send receipts. Taking them over needs no plan, see above.
             Route::post('/ephemeral/receipt-scan/link', [ReceiptScanInboxController::class, 'openLink'])
                 ->middleware('throttle:20,1,receipt-scan-link');
-            Route::delete('/ephemeral/receipt-scan/link', [ReceiptScanInboxController::class, 'closeLink']);
-            Route::get('/ephemeral/receipt-scan/items', [ReceiptScanInboxController::class, 'items']);
-            Route::delete('/ephemeral/receipt-scan/items/{item}', [ReceiptScanInboxController::class, 'deleteItem'])
-                ->whereNumber('item');
             Route::get('/ephemeral/expenses/isdoc-extract-quota', [EphemeralBusinessExpenseController::class, 'quota'])
                 ->middleware('throttle:30,1');
             Route::post('/companies', [CompanyController::class, 'store'])

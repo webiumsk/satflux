@@ -44,13 +44,16 @@ class ReceiptScanInboxController extends Controller
             ]);
         });
 
-        return response()->json(['data' => ['token' => $token, 'expires_at' => $link->expires_at->toIso8601String()]], 201);
+        return response()->json(['data' => ['id' => $link->id, 'token' => $token, 'expires_at' => $link->expires_at->toIso8601String()]], 201);
     }
 
-    /** Computer: stop accepting receipts. Those already sent stay until they are taken over. */
-    public function closeLink(Request $request): Response
+    /**
+     * Computer: stop accepting receipts through the shown link, not through one that replaced it in the meantime.
+     * Those already sent stay until they are taken over.
+     */
+    public function closeLink(Request $request, string $link): Response
     {
-        ReceiptScanLink::query()->where('user_id', $request->user()?->getAuthIdentifier())->delete();
+        ReceiptScanLink::query()->where('user_id', $request->user()?->getAuthIdentifier())->whereKey($link)->delete();
 
         return response()->noContent();
     }
@@ -60,21 +63,24 @@ class ReceiptScanInboxController extends Controller
     {
         $data = $request->validate(['after' => ['nullable', 'integer', 'min:0']]);
         $userId = $request->user()?->getAuthIdentifier();
-        $items = ReceiptScanItem::query()->where('user_id', $userId)->where('id', '>', (int) ($data['after'] ?? 0))
-            ->orderBy('id')->limit(self::PAGE + 1)->get(['id', 'sealed']);
-        $expires = ReceiptScanLink::query()->where('user_id', $userId)->where('expires_at', '>', now())->max('expires_at');
+        $items = ReceiptScanItem::waitingFor($userId)->where('id', '>', (int) ($data['after'] ?? 0))
+            ->orderBy('id')->limit(self::PAGE + 1)->get(['id', 'link_id', 'sealed']);
 
         return response()->json([
-            'data' => $items->take(self::PAGE)->map(fn (ReceiptScanItem $item): array => ['id' => $item->id, 'sealed' => $item->sealed])->values(),
+            'data' => $items->take(self::PAGE)->map(fn (ReceiptScanItem $item): array => ['id' => $item->id, 'link' => $item->link_id, 'sealed' => $item->sealed])->values(),
             'more' => $items->count() > self::PAGE,
-            'link_active' => $expires !== null,
+            'link' => ReceiptScanLink::query()->where('user_id', $userId)->where('expires_at', '>', now())->value('id'),
         ])->header('Cache-Control', 'no-store');
     }
 
-    /** Computer: the receipt was added to expenses or removed by the user. */
+    /**
+     * Computer: the receipt was added to expenses or removed by the user. The emptied row remembers the id until it is
+     * pruned, because a phone that missed the answer may still repeat the upload.
+     */
     public function deleteItem(Request $request, int $item): Response
     {
-        ReceiptScanItem::query()->where('user_id', $request->user()?->getAuthIdentifier())->whereKey($item)->delete();
+        ReceiptScanItem::query()->where('user_id', $request->user()?->getAuthIdentifier())->whereKey($item)
+            ->update(['sealed' => '[]', 'size' => 0]);
 
         return response()->noContent();
     }
@@ -105,14 +111,14 @@ class ReceiptScanInboxController extends Controller
             // The lock keeps the ids in the order in which the computer can see them.
             $link = ReceiptScanLink::activeFor($token)->lockForUpdate()->first();
             abort_if($link === null, 410, 'receipt_scan_link_expired');
-            $waiting = ReceiptScanItem::query()->where('user_id', $link->user_id);
-            if ((clone $waiting)->where('client_id', $data['id'])->exists()) {
+            if (ReceiptScanItem::query()->where('user_id', $link->user_id)->where('client_id', $data['id'])->exists()) {
                 return;
             }
+            $waiting = ReceiptScanItem::waitingFor($link->user_id);
             $size = strlen($data['sealed']['ctB64']);
             abort_if((clone $waiting)->count() >= self::MAX_ITEMS || (int) (clone $waiting)->sum('size') + $size > self::MAX_BYTES,
                 409, 'receipt_scan_inbox_full');
-            ReceiptScanItem::create(['user_id' => $link->user_id, 'client_id' => $data['id'], 'sealed' => $data['sealed'], 'size' => $size]);
+            ReceiptScanItem::create(['user_id' => $link->user_id, 'link_id' => $link->id, 'client_id' => $data['id'], 'sealed' => $data['sealed'], 'size' => $size]);
             $link->extend();
         });
 

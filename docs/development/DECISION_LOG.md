@@ -26,8 +26,8 @@ cannot be bought then. Without `FREE_PRO_ENABLED` the default is 20. A limit set
 
 Phone scanning (2026-12-24): the phone is paired by a QR code instead of a sign-in, because the person with the
 receipts need not have an account and a sign-in would put the recovery phrase on another device. The receiving key
-comes from the recovery phrase rather than being random per QR code, so receipts sent while the computer is off can
-be opened later. A person who photographs the QR code can send unwanted receipts, not read anything; receipts are
+comes from the recovery phrase, the company and the link rather than being random, so receipts sent while the
+computer is off can be opened later, and only in the company that showed the QR code. A person who photographs the QR code can send unwanted receipts, not read anything; receipts are
 reviewed on the computer before they are saved.
 
 ## Bitcoin invoices in a separate number series - 2026-12-14
