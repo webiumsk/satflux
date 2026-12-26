@@ -9,14 +9,16 @@ import { dismissCookieConsent, hasBtcpayStub, hasLocalFirstBuild, hasSeededUser,
  */
 const FAKE_PHRASE = Array(23).fill('abandon').concat('art').join(' ');
 const KNOWN = `O-${'A1'.repeat(16)}`;
-const UNKNOWN = `O-${'B2'.repeat(16)}`;
+/** The seller's code, all that a register without a connection prints. */
+const UNKNOWN = Array(5).fill('B2B2B2B2').join('-');
+const UNKNOWN_CODE = `${UNKNOWN}:88812345678900001:261220111500:42:7.50`;
 
 /** eKasa knows one receipt only. */
 async function answerForEkasa(page: Page) {
     await page.context().route('https://ekasa.financnasprava.sk/**', route => route.fulfill({
         headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' },
         json: { returnValue: 0, receipt: route.request().postDataJSON()?.receiptId === KNOWN ? {
-            receiptId: KNOWN, type: 'PD', issueDate: '20.12.2026 10:15:00', totalPrice: 12.3,
+            receiptId: KNOWN, okp: Array(5).fill('A1A1A1A1').join('-'), type: 'PD', issueDate: '20.12.2026 10:15:00', totalPrice: 12.3,
             organization: { name: 'E2E Bakery', ico: '12345678' }, items: [],
         } : null },
     }));
@@ -88,7 +90,7 @@ test('a phone sends receipts to the expenses on the computer', async ({ browser 
         await newPhone.context().close();
 
         await phone.goto(link);
-        for (const code of [KNOWN, UNKNOWN]) await phone.getByLabel('Take a photo of a receipt').setInputFiles(await photo(code));
+        for (const code of [KNOWN, UNKNOWN_CODE]) await phone.getByLabel('Take a photo of a receipt').setInputFiles(await photo(code));
         await expect(phone.getByText('E2E Bakery')).toBeVisible();
         await expect(phone.getByText('Sent to the computer')).toHaveCount(2);
         expect(uploads).toHaveLength(2);

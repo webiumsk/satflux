@@ -8,7 +8,7 @@ vi.mock('@/utils/ekasaReceipt', async (original) => ({ ...(await original<typeof
 
 const id = (digit: number) => `O-${String(digit).repeat(32)}`;
 const found = (changes: Partial<EkasaReceipt> = {}): EkasaLookup => ({ status: 'found', receipt: {
-  receiptId: id(1), sellerCode: null, kind: 'purchase', issueDate: '2026-12-13', total: '190.30', supplierName: 'Synthetic Shop', registrationNumber: null,
+  receiptId: id(1), sellerCode: '1A2B3C4D-1A2B3C4D-1A2B3C4D-1A2B3C4D-1A2B3C4D', kind: 'purchase', issueDate: '2026-12-13', total: '190.30', supplierName: 'Synthetic Shop', registrationNumber: null,
   taxId: null, vatId: null, invoiceNumber: null, vat: [], items: [], ...changes,
 } });
 const photo = new File(['x'], 'receipt.jpg');

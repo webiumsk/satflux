@@ -39,7 +39,7 @@ The expense is saved as paid on the day of the purchase, in euros, with the rece
 A receipt that is already among the expenses of the company is not added again. The page points out an expense with the same title, date and amount.
 
 - **Payment of an invoice:** a receipt for paying an invoice is not selected in advance. Add it only if the invoice is not among your expenses, otherwise the amount would count twice.
-- **eKasa does not know the receipt or does not respond:** fill in the details by hand. A receipt from a register without a connection may appear in eKasa later; its code contains the date and the amount.
+- **eKasa does not know the receipt or does not respond:** a receipt from a register without a connection may appear in eKasa later, and its code contains the date and the amount. Check them, fill in the supplier and add the receipt. Any other receipt has only the UID in its code and cannot be added until eKasa confirms it, because the page could not tell whether you already have it. Try again later, or enter an ordinary expense with the UID as its document number; the page then recognizes the receipt by it.
 - **Invalid documents, cash deposits and withdrawals** cannot be added.
 
 ## Photo of the receipt

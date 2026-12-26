@@ -13,6 +13,7 @@ vi.mock('@/evolu/client', async () => ({ ...(await import('./expenseReconciliati
 
 const companyId = 'company-a' as CompanyId;
 const ID = 'O-0123456789ABCDEF0123456789ABCDEF';
+const OKP = '1A2B3C4D-1A2B3C4D-1A2B3C4D-1A2B3C4D-1A2B3C4D';
 const code = parseEkasaCode(ID)!;
 const t = (key: string, values: Record<string, unknown> = {}) => (en.invoicing as unknown as Record<string, string>)[key.slice('invoicing.'.length)]!
   .replace(/\{(\w+)\}/g, (_match, name: string) => String(values[name]));
@@ -20,7 +21,7 @@ const entry = (changes: Partial<ScannedReceipt> = {}): ScannedReceipt => ({
   key: ID, code, lookup: 'found', supplierName: ' Synthetic Shop ', issueDate: '2026-12-13', total: '190.3', selected: true,
   photo: null, sentIds: [], state: 'review', expenseId: null, errorKey: null,
   receipt: {
-    receiptId: ID, sellerCode: null, kind: 'purchase', issueDate: '2026-12-13', total: '190.30', supplierName: 'Synthetic Shop', registrationNumber: '99999999',
+    receiptId: ID, sellerCode: OKP, kind: 'purchase', issueDate: '2026-12-13', total: '190.30', supplierName: 'Synthetic Shop', registrationNumber: '99999999',
     taxId: '9999999999', vatId: null, invoiceNumber: null, vat: [{ rate: '23', base: '77.48', vat: '17.82' }],
     items: [{ name: 'Lens', quantity: '2', price: '630.00' }],
   },
@@ -67,7 +68,7 @@ describe('scanned receipt as an expense', () => {
 
   it('saves a receipt once', async () => {
     const data = adapter();
-    expect(await store(data, entry())).toEqual({ ok: true, expenseId: receiptExpenseId(companyId, ID) });
+    expect(await store(data, entry())).toEqual({ ok: true, expenseId: receiptExpenseId(companyId, OKP) });
     expect(data.rows()[0]).toMatchObject({ status: 'paid', paidAt: '2026-12-13', total: '190.30', externalNumber: ID });
     expect(await store(data, entry())).toMatchObject({ ok: false, error: 'duplicate' });
     expect(data.rows()).toHaveLength(1);
@@ -88,11 +89,11 @@ describe('scanned receipt as an expense', () => {
     expect((await store(data, entry())).ok).toBe(true);
     expect(data.rows().map((row) => row.status)).toEqual(['cancelled', 'paid']);
     // Another device makes the same replacement, and the next one is again new.
-    expect(data.rows()[1]!.id).toBe(receiptExpenseId(companyId, ID, 1));
+    expect(data.rows()[1]!.id).toBe(receiptExpenseId(companyId, OKP, 1));
     expect(await store(data, entry())).toMatchObject({ ok: false, error: 'duplicate' });
     Object.assign(data.rows()[1]!, { isDeleted: 1 });
     expect(await store(data, entry()))
-      .toEqual({ ok: true, expenseId: receiptExpenseId(companyId, ID, 2) });
+      .toEqual({ ok: true, expenseId: receiptExpenseId(companyId, OKP, 2) });
     expect(new Set(data.rows().map((row) => row.id)).size).toBe(3);
   });
 
@@ -120,14 +121,14 @@ describe('scanned receipt as an expense', () => {
   });
 
   it('recognizes a receipt by its other code after the user changed the document number', async () => {
-    const okp = '1A2B3C4D-1A2B3C4D-1A2B3C4D-1A2B3C4D-1A2B3C4D';
+    const okp = OKP;
     const offline = parseEkasaCode(`${okp}:88812345678900001:261213101500:42:190.30`)!;
     const receipt = { ...entry().receipt!, sellerCode: okp };
     const byUid = entry({ receipt });
     const byOfflineCode = entry({ code: offline, receipt });
-    // The last two were saved while eKasa did not answer.
+    // The last one was saved while eKasa did not answer.
     for (const [first, second] of [[byUid, byOfflineCode], [byOfflineCode, byUid],
-      [entry({ receipt: null, lookup: 'unavailable' }), byOfflineCode], [entry({ code: offline, receipt: null, lookup: 'unavailable' }), byUid]] as const) {
+      [entry({ code: offline, receipt: null, lookup: 'unavailable' }), byUid]] as const) {
       const data = adapter();
       const saved = await store(data, first);
       Object.assign(data.rows()[0]!, { externalNumber: 'changed' });
@@ -137,6 +138,13 @@ describe('scanned receipt as an expense', () => {
     // Devices that do not see each other's expense give it the same id.
     const [one, two] = await Promise.all([byUid, byOfflineCode].map((receipt) => store(adapter(), receipt)));
     expect(one).toEqual(two);
+  });
+
+  it('does not save a receipt under its UID, which would hide that it is already saved by its offline code', async () => {
+    const data = adapter();
+    await store(data, entry({ code: parseEkasaCode(`${OKP}:88812345678900001:261213101500:42:190.30`)!, receipt: null, lookup: 'unavailable' }));
+    expect(await store(data, entry({ receipt: null, lookup: 'unavailable', total: '190.30' }))).toEqual({ ok: false, error: 'invalid' });
+    expect(data.rows()).toHaveLength(1);
   });
 
   it('names a receipt for the limit the same way on each visit, but only with the key of the user', async () => {

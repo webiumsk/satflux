@@ -7,6 +7,7 @@ import { insertLocalExpenseInReconciliation, type ExpenseSavePayload } from "./e
 import type { EvoluExpenseRow } from "./expenseMap";
 import { assertExpenseCompanyOwner, currentExpenseTarget, withExpenseReconciliation } from "./expenseReconciliation";
 import { ExpenseId, type CompanyId, type ExpenseAttachmentId, type InvoicingLocalSchema } from "./schema";
+import { isSellerCode } from "@/utils/ekasaReceipt";
 
 /** Saving scanned cash register receipts as local expenses. */
 
@@ -18,7 +19,7 @@ export type ReceiptSaveResult =
 /**
  * The same receipt gets the same expense id on every device and for every member of the company. A cancelled or
  * deleted expense keeps its id, so each replacement has its own, counted by how many expenses it replaces.
- * Takes the first of `receiptNumbers`.
+ * Takes the seller's code, the first of `receiptNumbers`.
  */
 export function receiptExpenseId(companyId: string, receiptNumber: string, replaced = 0): ExpenseId {
     const identity = replaced ? [companyId, receiptNumber, replaced] : [companyId, receiptNumber];
@@ -64,8 +65,8 @@ function receiptSlot(companyId: string, receiptNumber: string, find: (id: string
 }
 
 /**
- * The expense this receipt was already saved as. The user can change its document number, so its id is checked first;
- * it comes from the UID when eKasa did not answer at that time. A cancelled expense does not block saving again.
+ * The expense this receipt was already saved as. The user can change its document number, so its id is checked first.
+ * A cancelled expense does not block saving again.
  *
  * The rows of a page leave deleted expenses out. An expense is deleted only together with its whole company, so no
  * live replacement can follow a deleted one there. Saving looks the ids up among all rows.
@@ -101,6 +102,8 @@ export async function saveReceiptExpense(
     evolu: Evolu<InvoicingLocalSchema>, companyId: CompanyId, payload: ExpenseSavePayload,
     receiptNumbers: readonly [string, ...string[]],
 ): Promise<ReceiptSaveResult> {
+    // Under its UID the receipt would get another id than under the seller's code, so it could be saved twice.
+    if (!isSellerCode(receiptNumbers[0])) return { ok: false, error: "invalid" };
     return withExpenseReconciliation<ReceiptSaveResult>(evolu, (scope) => {
         assertExpenseCompanyOwner(scope, companyId);
         // Decided on fresh rows: another tab or device may have saved the receipt since it was scanned.

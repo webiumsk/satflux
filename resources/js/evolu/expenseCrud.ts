@@ -163,22 +163,23 @@ function insertLocalExpenseCore(
     const now = new Date().toISOString();
     const row = {
         companyId,
-        bankPaymentClaimJson: options?.bankPaymentClaimJson ?? null,
         status: markPaid ? "paid" : "recorded",
         internalNumber: internalNumber.value,
         ...mapped.value,
         paidAt: markPaid ? (payload.paid_at || now.slice(0, 10)) : null,
-        cancelledAt: null,
     };
+    const claim = options?.bankPaymentClaimJson;
 
     // A caller-provided id (stable id derived from a server inbox item) makes
     // the import idempotent across devices: the same item lands on the same
-    // row everywhere instead of once per device.
+    // row everywhere instead of once per device. Another device may already have
+    // cancelled that row or linked its payment, unknown to this one. Writing
+    // nulls would undo both, so those columns are left out.
     if (options?.id) {
-        return evolu.upsert("expense", { id: options.id, ...row });
+        return evolu.upsert("expense", { id: options.id, ...row, ...(claim ? { bankPaymentClaimJson: claim } : {}) });
     }
 
-    return evolu.insert("expense", row);
+    return evolu.insert("expense", { ...row, bankPaymentClaimJson: claim ?? null, cancelledAt: null });
 }
 
 /**

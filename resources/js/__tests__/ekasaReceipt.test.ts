@@ -96,6 +96,7 @@ describe('eKasa lookup', () => {
     ['a refusal', () => respond({}, 429)],
     ['a page instead of data', () => ({ ok: true, json: async () => { throw new SyntaxError(); } })],
     ['another receipt', () => respond({ returnValue: 0, receipt: answer({ receiptId: ID.replace('0', '1') }) })],
+    ['a receipt without its seller code', () => respond({ returnValue: 0, receipt: answer({ okp: null }) })],
     ['an answer without a receipt', () => respond({ returnValue: 1 })],
   ])('repeats after %s and then reports the service as unavailable', async (_label, response) => {
     vi.useFakeTimers();

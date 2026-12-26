@@ -12,6 +12,7 @@ export function receiptNumber(entry: Pick<ScannedReceipt, "code" | "receipt">): 
 /**
  * Every known number of the receipt. The first one identifies it: the seller's code, because an offline code always
  * contains it and eKasa returns it with the UID, while the answer to an offline code may lack the UID.
+ * A UID alone, before eKasa answers, only finds an expense; no expense is saved under it.
  */
 export function receiptNumbers({ code, receipt }: Pick<ScannedReceipt, "code" | "receipt">): [string, ...string[]] {
     if (code.kind === "offline") return receipt?.receiptId ? [code.okp, receipt.receiptId] : [code.okp];

@@ -27,7 +27,7 @@ export type EkasaVatRow = { rate: string; base: string; vat: string };
 export type EkasaReceiptKind = "purchase" | "invoice_payment" | "unusable";
 export type EkasaReceipt = {
     receiptId: string | null;
-    /** The seller's code (OKP), all that an offline receipt has until it is registered. */
+    /** The seller's code (OKP), all that an offline receipt has until it is registered. A receipt found by its UID always has it. */
     sellerCode: string | null;
     kind: EkasaReceiptKind;
     issueDate: string;
@@ -50,6 +50,9 @@ function validDate(year: number, month: number, day: number): string | null {
     return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
         ? date.toISOString().slice(0, 10) : null;
 }
+
+/** The seller's code (OKP). A UID has another form. */
+export const isSellerCode = (value: string) => /^[0-9A-F]{8}(?:-[0-9A-F]{8}){4}$/i.test(value);
 
 /** What the keys of an English layout produce on a Slovak or Czech one: the digit row, `-` and `:`. */
 const READER_KEYS: Record<string, string> = {
@@ -110,7 +113,7 @@ export function readEkasaReceipt(value: unknown): EkasaReceipt | null {
         : receipt.type === "PD" ? "purchase" : "unusable";
     const sellerCode = text(receipt.okp, 64);
     return {
-        sellerCode: sellerCode && /^[0-9A-F]{8}(?:-[0-9A-F]{8}){4}$/i.test(sellerCode) ? sellerCode.toUpperCase() : null,
+        sellerCode: sellerCode && isSellerCode(sellerCode) ? sellerCode.toUpperCase() : null,
         receiptId: text(receipt.receiptId, 64), kind, issueDate, total, invoiceNumber,
         supplierName: text(organization?.name, 255),
         registrationNumber: text(receipt.ico, 20) ?? text(organization?.ico, 20),
@@ -165,7 +168,8 @@ async function requestReceipt(code: EkasaCode, signal?: AbortSignal): Promise<Ek
         if (!answer || answer.returnValue !== 0 || !("receipt" in answer)) return null;
         if (answer.receipt === null) return { status: "not_found" };
         const receipt = readEkasaReceipt(answer.receipt);
-        const matches = receipt && (code.kind === "online" ? receipt.receiptId === code.receiptId
+        // The seller's code identifies a receipt whichever code was scanned, so an answer to the UID must state it.
+        const matches = receipt && (code.kind === "online" ? receipt.receiptId === code.receiptId && receipt.sellerCode !== null
             : receipt.issueDate === code.issueDate && receipt.total === code.total);
         return matches ? { status: "found", receipt } : null;
     } catch {

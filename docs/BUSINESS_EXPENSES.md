@@ -96,22 +96,25 @@ Parser: [`BusinessExpenseIsdocImportService`](../app/Services/Invoicing/Business
 receipts from a camera, photos or a handheld reader. The browser looks each receipt up at the public
 verification service of the Financial Administration (`resources/js/utils/ekasaReceipt.ts`); no receipt
 data passes through Satflux. The service is not documented: answers are
-validated, requests run one at a time with two retries, and every receipt can be completed by hand.
+validated, requests run one at a time with two retries, and a receipt with an offline code can be completed by hand.
 
 - The same receipt has the same stable expense id in a company, so it is saved once across tabs, devices and
   members (`resources/js/evolu/receiptExpenseImport.ts`). The id comes from the seller's code (OKP), which every
   offline code contains and the service returns with the UID, so it does not matter which code was scanned or
   whether the user changed the document number. When the expense was cancelled or deleted, the replacement gets the
   next id in a fixed order, not a random one.
-  Without an answer from the service, a receipt entered by its UID gets its id from the UID. It is then not linked
-  to an expense saved by the offline code until the service answers.
+  A UID alone does not tell the seller's code. A receipt entered by its UID is therefore not saved until the service
+  answers with the code; the user can wait or enter an ordinary expense with the UID as its document number.
+- A cancellation stays, even when a device that has not received it saves the same receipt later. That device writes
+  the same row, but not its `cancelledAt` and `bankPaymentClaimJson`, and an expense with `cancelledAt` is read as
+  cancelled whatever its `status` says (`expenseStatus` in `resources/js/evolu/client.ts`, `currentExpenseTarget`).
 - A receipt is saved as paid on its date. Document types other than a purchase (`PD`) or an invoice
   payment (`UF`) are refused; an invoice payment is never selected in advance.
 - VAT comes from `vatSummary`. The older `vatRateBasic` and `taxBase*` fields are empty or state a former rate.
 - Tax numbers, VAT rows and items are kept in the note, because expenses have no fields for them.
 - Saving a receipt with details from eKasa uses one unit of the extraction quota. Before the expense is
   written, the page sends an id to `POST /api/invoicing/ephemeral/expenses/receipt-scans`. The id is derived from
-  the company and the seller's code (the UID when eKasa returns no code) with the key of the user (`receiptScanId`).
+  the company and the seller's code with the key of the user (`receiptScanId`).
   Within a company, one receipt counts once across tabs, reloads and devices, by its offline code or its UID;
   saved in two companies, it counts once in each. The server cannot tell which receipt it is. Receipts filled in by
   hand are not counted.

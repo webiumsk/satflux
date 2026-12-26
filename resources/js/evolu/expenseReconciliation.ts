@@ -85,13 +85,14 @@ export function expenseReconciliationScope(evolu: Client): ExpenseReconciliation
 /**
  * Prefer a live expense copy, but retain a tombstone when no live copy exists.
  * This lets guarded callers reject deletion instead of recreating a stale target.
+ * An expense with a cancellation date is cancelled, whatever status another device wrote later.
  */
 export function currentExpenseTarget(scope: ExpenseReconciliationScope, id: string): (EvoluExpenseRow & { isDeleted?: unknown }) | undefined {
     const internal = scopes.get(scope);
     if (!internal?.active) throw new Error("expense_reconciliation_lease_expired");
     const candidates = internal.targets.filter((row) => row.id === id && typeof row.companyId === "string" && row.companyId !== "");
-    return (candidates.find((row) => row.isDeleted !== sqliteTrue) ?? candidates[0]) as
-        (EvoluExpenseRow & { isDeleted?: unknown }) | undefined;
+    const target = candidates.find((row) => row.isDeleted !== sqliteTrue) ?? candidates[0];
+    return (target?.cancelledAt ? { ...target, status: "cancelled" } : target) as (EvoluExpenseRow & { isDeleted?: unknown }) | undefined;
 }
 
 /**

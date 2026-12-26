@@ -84,7 +84,7 @@
               <p v-if="entry.errorKey" role="alert" class="text-sm text-red-700">{{ t(entry.errorKey) }}</p>
 
               <div class="flex flex-wrap items-center gap-3 text-sm">
-                <button v-if="entry.lookup === 'unavailable' && entry.state === 'review'" type="button" class="invoicing-btn-secondary" :disabled="saving" @click="lookUp(entry)">
+                <button v-if="(entry.lookup === 'unavailable' || (entry.lookup === 'not_found' && !receiptIdentified(entry))) && entry.state === 'review'" type="button" class="invoicing-btn-secondary" :disabled="saving" @click="lookUp(entry)">
                   {{ t('invoicing.receipt_scan_verify_again') }}
                 </button>
                 <template v-if="(editable(entry) || (entry.state === 'photo_failed' && !saving)) && receiptNeedsPhoto(entry)">
@@ -129,7 +129,7 @@ import ReceiptPhoneLink from '../../components/invoicing/ReceiptPhoneLink.vue';
 import { useInvoicingExpenses } from '../../composables/useInvoicingExpenses';
 import { useInvoicingLayout } from '../../composables/useInvoicingLayout';
 import { useReceiptInbox } from '../../composables/useReceiptInbox';
-import { receiptEdited, receiptNeedsPhoto, receiptReady, useReceiptScan, type ScannedReceipt } from '../../composables/useReceiptScan';
+import { receiptEdited, receiptIdentified, receiptNeedsPhoto, receiptReady, useReceiptScan, type ScannedReceipt } from '../../composables/useReceiptScan';
 import type { EvoluExpenseRow } from '../../evolu/expenseMap';
 import { isInvoicingLocalFirst } from '../../evolu/flags';
 import { hasCompleteExpenseAttachment, saveManualExpenseAttachmentArchive } from '../../evolu/manualExpenseAttachment';
@@ -166,7 +166,7 @@ const listTo = computed(() => ({ name: 'invoicing-expenses', params: { companyId
 const showTo = (id: string) => ({ name: 'invoicing-expense-show', params: { companyId: companyId.value, expenseId: id } });
 
 const editable = (entry: ScannedReceipt) => !saving.value && entry.lookup !== 'waiting' && (entry.state === 'review' || entry.state === 'failed')
-  && entry.receipt?.kind !== 'unusable';
+  && entry.receipt?.kind !== 'unusable' && receiptIdentified(entry);
 const savedBefore = (entry: ScannedReceipt) => entry.expenseId ? null
   : findReceiptExpense(rows.value, companyId.value, receiptNumbers(entry));
 const canSave = (entry: ScannedReceipt) => editable(entry) && receiptReady(entry) && !savedBefore(entry);
@@ -178,6 +178,7 @@ function status(entry: ScannedReceipt): { text: string; class: string } {
   if (entry.state === 'photo_failed') return say('receipt_scan_status_photo_failed', 'text-amber-800');
   if (entry.state === 'saving') return say('receipt_scan_status_saving', 'text-gray-600');
   if (entry.lookup === 'waiting') return say('receipt_scan_status_waiting', 'text-gray-600');
+  if (!receiptIdentified(entry)) return say('receipt_scan_status_unidentified', 'text-amber-800');
   if (entry.lookup === 'not_found') return say('receipt_scan_status_not_found', 'text-amber-800');
   if (entry.lookup === 'unavailable') return say('receipt_scan_status_unavailable', 'text-amber-800');
   if (entry.receipt?.kind === 'unusable') return say('receipt_scan_status_unusable', 'text-red-700');

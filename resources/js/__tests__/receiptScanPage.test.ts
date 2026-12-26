@@ -32,14 +32,19 @@ vi.mock('@/utils/receiptPhoto', () => ({ readPhotoCodes: vi.fn(), compactReceipt
 vi.mock('@/utils/ekasaReceipt', async (original) => ({ ...(await original<typeof import('@/utils/ekasaReceipt')>()), lookupEkasaReceipt: mocks.lookup }));
 
 const id = (digit: number) => `O-${String(digit).repeat(32)}`;
+/** The seller's code of the same receipt. */
+const okp = (digit: number) => Array(5).fill(String(digit).repeat(8)).join('-');
 const quota = (free_remaining: number) => ({ unlimited: false, free_remaining, purchased_credits: 0, can_extract: free_remaining > 0 });
 const exhausted = { response: { status: 422, data: { errors: { quota: ['limit'] } } } };
 
-/** Receipt 9 is unknown to eKasa; the others were bought on the day given by their digit. */
+/** What the QR code of a receipt states. */
+const code = (digit: number) => digit === 9 ? `${okp(9)}:88812345678900001:261209101500:42:10.00` : id(digit);
+
+/** Receipt 9 has an offline code that eKasa does not know yet; the others were bought on the day given by their digit. */
 async function scan(...digits: number[]) {
   const page = mount(ReceiptScan, { global: { stubs: { RouterLink: true } } });
   for (const digit of digits) {
-    await page.get('#receipt-code').setValue(id(digit));
+    await page.get('#receipt-code').setValue(code(digit));
     await page.get('form').trigger('submit');
     await flushPromises();
   }
@@ -60,8 +65,8 @@ beforeEach(() => {
   mocks.quota.mockResolvedValue(quota(5));
   mocks.count.mockResolvedValue(quota(4));
   mocks.save.mockImplementation(async (_evolu, _company, _payload, [number]: string[]) => ({ ok: true, expenseId: `expense-${number}` }));
-  mocks.lookup.mockImplementation(async (code: EkasaCode) => code.key.includes('9') ? { status: 'not_found' } : { status: 'found', receipt: {
-    receiptId: code.key, kind: 'purchase', issueDate: `2026-12-0${code.key.at(-1)}`, total: '10.00', supplierName: 'Shop', registrationNumber: null,
+  mocks.lookup.mockImplementation(async (code: EkasaCode) => code.kind === 'offline' ? { status: 'not_found' } : { status: 'found', receipt: {
+    receiptId: code.key, sellerCode: okp(Number(code.key.at(-1))), kind: 'purchase', issueDate: `2026-12-0${code.key.at(-1)}`, total: '10.00', supplierName: 'Shop', registrationNumber: null,
     taxId: null, vatId: null, invoiceNumber: null, vat: [], items: [],
   } });
 });
@@ -74,7 +79,7 @@ describe('receipt scanning page', () => {
     expect(page.find('article input[type=file]').exists()).toBe(false);
     await save(page);
     expect(mocks.count).toHaveBeenCalledTimes(1);
-    expect(mocks.count.mock.calls[0]).toEqual([`scan company-a ${id(1)}`]);
+    expect(mocks.count.mock.calls[0]).toEqual([`scan company-a ${okp(1)}`]);
     expect(mocks.save).toHaveBeenCalledTimes(1);
     expect(page.text()).toContain('receipt_scan_quota4');
     expect(mocks.photo).not.toHaveBeenCalled();
@@ -90,7 +95,7 @@ describe('receipt scanning page', () => {
     await save(page);
     expect(mocks.save).toHaveBeenCalledTimes(2);
     expect(mocks.photo).toHaveBeenCalledTimes(1);
-    expect(mocks.photo.mock.calls[0]![1]).toMatchObject({ expenseId: `expense-${id(1)}` });
+    expect(mocks.photo.mock.calls[0]![1]).toMatchObject({ expenseId: `expense-${okp(1)}` });
   });
 
   it('at an exhausted limit saves a receipt filled in by hand and one that was already counted', async () => {
@@ -102,7 +107,7 @@ describe('receipt scanning page', () => {
     mocks.count.mockRejectedValueOnce(exhausted).mockResolvedValueOnce(quota(0));
     await save(page);
     expect(mocks.count).toHaveBeenCalledTimes(2);
-    expect(mocks.save.mock.calls.map((call) => call[3][0])).toEqual([id(2), id(9)]);
+    expect(mocks.save.mock.calls.map((call) => call[3][0])).toEqual([okp(2), okp(9)]);
     expect(page.text()).toContain('receipt_scan_quota_exceeded');
     expect(page.text()).toContain('receipt_scan_quota0');
   });
@@ -135,7 +140,7 @@ describe('receipt scanning page', () => {
   });
 
   it('offers to add the photo that an earlier visit did not finish saving', async () => {
-    const saved = (digit: number, changes = {}) => ({ id: receiptExpenseId('company-a', id(digit)), companyId: 'company-a',
+    const saved = (digit: number, changes = {}) => ({ id: receiptExpenseId('company-a', okp(digit)), companyId: 'company-a',
       status: 'paid', cancelledAt: null, internalNumber: `N${digit}`, externalNumber: id(digit), supplierName: 'Shop', title: 'Shop',
       issueDate: `2026-12-0${digit}`, total: '10.00', currency: 'EUR', ...changes });
     // Confirmed by eKasa, edited by the user, and unknown to eKasa.
@@ -161,9 +166,8 @@ describe('receipt scanning page', () => {
   });
 
   it('knows an offline receipt entered by its registered number: its photo is still offered and it counts once', async () => {
-    const okp = '1A2B3C4D-1A2B3C4D-1A2B3C4D-1A2B3C4D-1A2B3C4D';
-    const offline = `${okp}:88812345678900001:261201101500:42:10.00`;
-    mocks.lookup.mockResolvedValue({ status: 'found', receipt: { receiptId: id(1), sellerCode: okp, kind: 'purchase', issueDate: '2026-12-01', total: '10.00',
+    const offline = `${okp(1)}:88812345678900001:261201101500:42:10.00`;
+    mocks.lookup.mockResolvedValue({ status: 'found', receipt: { receiptId: id(1), sellerCode: okp(1), kind: 'purchase', issueDate: '2026-12-01', total: '10.00',
       supplierName: 'Shop', registrationNumber: null, taxId: null, vatId: null, invoiceNumber: null, vat: [], items: [] } });
     const enter = async (text: string) => {
       const page = await scan();
@@ -176,11 +180,11 @@ describe('receipt scanning page', () => {
     // The answer to an offline code may lack either number.
     mocks.lookup.mockResolvedValueOnce({ status: 'found', receipt: { ...receipt, receiptId: null, sellerCode: null } });
     for (const text of [offline, offline, id(1)]) await save(await enter(text));
-    expect(mocks.count.mock.calls).toEqual(Array(3).fill([`scan company-a ${okp}`]));
+    expect(mocks.count.mock.calls).toEqual(Array(3).fill([`scan company-a ${okp(1)}`]));
 
     // Saved with another amount before the registration, without its photo.
-    rows.value = [{ id: receiptExpenseId('company-a', okp), companyId: 'company-a', status: 'paid', cancelledAt: null,
-      internalNumber: 'N1', externalNumber: okp, supplierName: 'Shop', title: 'Shop', issueDate: '2026-12-01', total: '11.00', currency: 'EUR' }];
+    rows.value = [{ id: receiptExpenseId('company-a', okp(1)), companyId: 'company-a', status: 'paid', cancelledAt: null,
+      internalNumber: 'N1', externalNumber: okp(1), supplierName: 'Shop', title: 'Shop', issueDate: '2026-12-01', total: '11.00', currency: 'EUR' }];
     mocks.complete.mockResolvedValue(false);
     const page = await enter(id(1));
     expect(page.get('article').text()).toContain('receipt_scan_status_photo_failed');
@@ -189,9 +193,21 @@ describe('receipt scanning page', () => {
     expect(mocks.photo.mock.calls.map((call) => call[1].expenseId)).toEqual([rows.value[0]!.id]);
   });
 
+  it.each(['not_found', 'unavailable'])('adds a receipt entered by its UID only after eKasa answers (%s)', async (status) => {
+    mocks.lookup.mockResolvedValueOnce({ status });
+    const page = await scan(1);
+    expect(page.get('article').text()).toContain('receipt_scan_status_unidentified');
+    for (const field of page.findAll('article input')) expect(field.attributes('disabled')).toBeDefined();
+    await page.findAll('button').find((button) => button.text() === 'receipt_scan_verify_again')!.trigger('click');
+    await flushPromises();
+    expect(page.get('article').text()).toContain('receipt_scan_status_found');
+    await save(page);
+    expect(mocks.save.mock.calls.map((call) => call[3])).toEqual([[okp(1), id(1)]]);
+  });
+
   it('moves a photo that waits for a cancelled expense to its replacement', async () => {
-    const saved = (replaced: number, changes = {}) => ({ id: receiptExpenseId('company-a', id(9), replaced), companyId: 'company-a',
-      status: 'paid', cancelledAt: null, internalNumber: `N${replaced}`, externalNumber: id(9), supplierName: 'Shop', title: 'Shop',
+    const saved = (replaced: number, changes = {}) => ({ id: receiptExpenseId('company-a', okp(9), replaced), companyId: 'company-a',
+      status: 'paid', cancelledAt: null, internalNumber: `N${replaced}`, externalNumber: okp(9), supplierName: 'Shop', title: 'Shop',
       issueDate: '2026-12-09', total: '10.00', currency: 'EUR', ...changes });
     rows.value = [saved(0)];
     mocks.complete.mockResolvedValue(false);
@@ -247,7 +263,7 @@ describe('receipt scanning page', () => {
     const target = (companyId: string) => parseReceiptScanFragment(new URL(receiptScanUrl('https://app.test', 'a'.repeat(40),
       deriveReceiptScanSecretKey(PHRASE), companyId, 'sk')).hash)!;
     const sent = async (idOnServer: number, digit: number, options: { photo?: boolean; companyId?: string } = {}) => ({
-      id: idOnServer, sealed: await sealReceipt(target(options.companyId ?? 'company-a'), id(digit), options.photo ? new Uint8Array([1, 2]) : null),
+      id: idOnServer, sealed: await sealReceipt(target(options.companyId ?? 'company-a'), code(digit), options.photo ? new Uint8Array([1, 2]) : null),
     });
     const inbox = (data: unknown[]) => mocks.items.mockResolvedValueOnce({ data, more: false, link_active: false });
     /** Opening the page asks for what the phone sent earlier. */
@@ -286,8 +302,8 @@ describe('receipt scanning page', () => {
     });
 
     it.each([false, true])('stores the photo when the visit that saved the expense ended before that, photo before the check %s', async (early) => {
-      rows.value = [{ id: receiptExpenseId('company-a', id(9)), companyId: 'company-a', status: 'paid', cancelledAt: null,
-        internalNumber: 'N9', externalNumber: id(9), supplierName: 'Shop', title: 'Shop', issueDate: '2026-12-20', total: '5.00', currency: 'EUR' }];
+      rows.value = [{ id: receiptExpenseId('company-a', okp(9)), companyId: 'company-a', status: 'paid', cancelledAt: null,
+        internalNumber: 'N9', externalNumber: okp(9), supplierName: 'Shop', title: 'Shop', issueDate: '2026-12-20', total: '5.00', currency: 'EUR' }];
       mocks.complete.mockResolvedValue(false);
       let checked = (_complete: boolean) => {};
       if (early) mocks.complete.mockReturnValue(new Promise((resolve) => { checked = resolve; }));
@@ -328,8 +344,8 @@ describe('receipt scanning page', () => {
     });
 
     it('stores a photo that arrives while another receipt is being saved once that is done', async () => {
-      rows.value = [{ id: receiptExpenseId('company-a', id(9)), companyId: 'company-a', status: 'paid', cancelledAt: null,
-        internalNumber: 'N9', externalNumber: id(9), supplierName: 'Shop', title: 'Shop', issueDate: '2026-12-20', total: '5.00', currency: 'EUR' }];
+      rows.value = [{ id: receiptExpenseId('company-a', okp(9)), companyId: 'company-a', status: 'paid', cancelledAt: null,
+        internalNumber: 'N9', externalNumber: okp(9), supplierName: 'Shop', title: 'Shop', issueDate: '2026-12-20', total: '5.00', currency: 'EUR' }];
       let checked = (_complete: boolean) => {};
       mocks.complete.mockReturnValue(new Promise((resolve) => { checked = resolve; }));
       inbox([await sent(1, 1), await sent(2, 9), await sent(3, 9, { photo: true })]);

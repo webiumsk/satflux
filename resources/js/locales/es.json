@@ -3631,6 +3631,7 @@
     "receipt_scan_status_edited": "Difiere de eKasa",
     "receipt_scan_status_not_found": "eKasa aún no conoce este recibo. Complete los datos a mano.",
     "receipt_scan_status_unavailable": "eKasa no responde. Inténtelo de nuevo o complete los datos a mano.",
+    "receipt_scan_status_unidentified": "eKasa no ha confirmado este recibo, por lo que todavía no se puede añadir. Inténtelo más tarde o introduzca un gasto normal con el UID como número de documento.",
     "receipt_scan_status_unusable": "Este documento no es una compra y no se puede añadir.",
     "receipt_scan_status_invoice_payment": "Pago de una factura. Añádalo solo si la factura no está entre sus gastos.",
     "receipt_scan_status_saving": "Guardando…",
