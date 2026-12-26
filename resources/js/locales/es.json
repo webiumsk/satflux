@@ -3651,6 +3651,7 @@
     "receipt_phone_qr_alt": "Código QR para el teléfono",
     "receipt_phone_qr_hint": "Escanee este código con la cámara del teléfono y abra el enlace. Los recibos que escanee allí aparecerán en esta página. Muestre el código solo a quien pueda añadir recibos.",
     "receipt_phone_stop": "Terminar el escaneo con el teléfono",
+    "receipt_phone_hidden": "Un teléfono todavía puede enviarle recibos mediante un código QR mostrado antes o en otro dispositivo.",
     "receipt_phone_failed": "No se pudo crear el código QR. Inténtelo de nuevo.",
     "receipt_phone_stop_failed": "No se pudo terminar el escaneo con el teléfono. El teléfono aún puede enviar recibos. Inténtelo de nuevo.",
     "receipt_phone_elsewhere": "Recibos del teléfono que esta página no puede abrir: {count}. Si pertenecen a otra empresa, los encontrará en su página de escaneo.",

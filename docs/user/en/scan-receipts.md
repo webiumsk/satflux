@@ -28,7 +28,7 @@ If the camera of your computer cannot focus on a small QR code, scan the receipt
 3. Turn on the camera on the phone and scan one receipt after another, or select **Take a photo of a receipt**. If eKasa does not confirm a receipt, the phone asks for its photo.
 4. Check the receipts on your computer and select **Add to expenses**. They appear there within a few seconds.
 
-The QR code works for one hour, and each receipt you send extends it, for at most 12 hours. A new QR code or **Stop scanning by phone** ends the previous one. Anyone who has the code can send receipts to you, but cannot see your expenses. The receipts belong to the company whose page shows the code. Other pages only show how many receipts they cannot open and let you delete them, for example when someone sent you unwanted ones.
+The QR code works for one hour, and each receipt you send extends it, for at most 12 hours. A new QR code or **Stop scanning by phone** ends the previous one. If a code shown earlier or on another device still works, the page says so and lets you stop it. Anyone who has the code can send receipts to you, but cannot see your expenses. The receipts belong to the company whose page shows the code. Other pages only show how many receipts they cannot open and let you delete them, for example when someone sent you unwanted ones.
 
 You can close the page on your computer while you scan. The receipts wait for you for 7 days. If the phone loses its connection, keep its page open until the receipts are marked as sent. If eKasa did not confirm a receipt and its photo arrives after you added it, select **Save photo** to save it.
 

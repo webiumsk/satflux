@@ -9,7 +9,7 @@
 
     <div class="grid gap-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] items-start">
       <section class="invoicing-card-pad space-y-5">
-        <ReceiptPhoneLink :url="inbox.url.value" :opening="inbox.opening.value" :failed="inbox.failed.value" @open="inbox.open" @close="inbox.close" />
+        <ReceiptPhoneLink :url="inbox.url.value" :hidden="inbox.hidden.value" :opening="inbox.opening.value" :failed="inbox.failed.value" @open="inbox.open" @close="inbox.close" />
         <p v-if="inbox.elsewhere.value.length" class="text-sm text-amber-800">
           {{ t('invoicing.receipt_phone_elsewhere', { count: inbox.elsewhere.value.length }) }}
           <button type="button" class="font-medium underline" @click="discardElsewhere">{{ t('invoicing.receipt_phone_elsewhere_remove') }}</button>
@@ -331,11 +331,13 @@ watch(() => saving.value ? [] : entries.value.filter((entry) => entry.state === 
   Object.assign(entry, { expenseId: null, state: 'review', errorKey: null });
 }));
 
-async function savePhoto(entry: ScannedReceipt, company: string) {
+/** Stores the photo that the user saw. One that a phone sent since then waits for the user to select it. */
+async function savePhoto(entry: ScannedReceipt, company: string, reviewed: File | null) {
   if (!entry.photo || !receiptNeedsPhoto(entry)) {
     entry.state = 'saved';
     return settle(entry);
   }
+  if (entry.photo !== reviewed) return void (entry.state = 'photo_failed');
   try {
     const file = await compactReceiptPhoto(entry.photo, `blocek-${entry.issueDate}.jpg`);
     await saveManualExpenseAttachmentArchive(resource.evolu!, {
@@ -368,7 +370,7 @@ async function countScan(entry: ScannedReceipt, company: string): Promise<boolea
   }
 }
 
-async function saveEntry(entry: ScannedReceipt, company: string) {
+async function saveEntry(entry: ScannedReceipt, company: string, reviewed: File | null) {
   try {
     const result = await saveReceiptExpense(resource.evolu!, company as CompanyId, receiptExpensePayload(entry, t), receiptNumbers(entry));
     if (!result.ok) {
@@ -384,23 +386,24 @@ async function saveEntry(entry: ScannedReceipt, company: string) {
     entry.errorKey = expenseMutationErrorKey(error) ?? 'errors.generic';
     return;
   }
-  await savePhoto(entry, company);
+  await savePhoto(entry, company, reviewed);
 }
 
 async function saveChosen() {
   if (saving.value || !resource.evolu) return;
   // Internal numbers follow the dates of the purchases, not the order of scanning.
   const batch = chosen.value.slice().reverse().sort((a, b) => a.issueDate.localeCompare(b.issueDate));
+  const photos = batch.map((entry) => entry.photo);
   const company = companyId.value;
   saving.value = true;
   notice.value = null;
   try {
     // An exhausted limit does not end the batch: receipts filled in by hand need no extraction, and only the
     // server knows which of the others were already counted.
-    for (const entry of batch) {
+    for (const [index, entry] of batch.entries()) {
       entry.state = 'saving';
       entry.errorKey = null;
-      if (await countScan(entry, company)) await saveEntry(entry, company);
+      if (await countScan(entry, company)) await saveEntry(entry, company, photos[index]!);
     }
     const count = batch.filter((entry) => entry.expenseId).length;
     if (count) notice.value = { text: t('invoicing.receipt_scan_saved', { count }), warning: false };
@@ -412,7 +415,7 @@ async function saveChosen() {
 async function retryPhoto(entry: ScannedReceipt) {
   if (saving.value) return;
   saving.value = true;
-  try { await savePhoto(entry, companyId.value); }
+  try { await savePhoto(entry, companyId.value, entry.photo); }
   finally { saving.value = false; }
 }
 

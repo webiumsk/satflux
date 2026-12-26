@@ -590,6 +590,7 @@
     "receipt_phone_qr_alt": "QR kód pre telefón",
     "receipt_phone_qr_hint": "Naskenujte tento kód fotoaparátom telefónu a otvorte odkaz. Bločky, ktoré tam naskenujete, sa zobrazia na tejto stránke. Kód ukážte iba tomu, kto môže bločky pridávať.",
     "receipt_phone_stop": "Ukončiť skenovanie telefónom",
+    "receipt_phone_hidden": "Telefón vám môže stále posielať bločky cez QR kód zobrazený skôr alebo na inom zariadení.",
     "receipt_phone_failed": "QR kód sa nepodarilo vytvoriť. Skúste to znova.",
     "receipt_phone_stop_failed": "Skenovanie telefónom sa nepodarilo ukončiť. Telefón môže bločky ďalej posielať. Skúste to znova.",
     "receipt_phone_elsewhere": "Bločky z telefónu, ktoré táto stránka nevie otvoriť: {count}. Ak patria inej firme, nájdete ich na jej stránke skenovania.",

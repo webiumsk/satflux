@@ -28,7 +28,7 @@ Si la cámara del ordenador no enfoca un código QR pequeño, escanee los recibo
 3. Active la cámara en el teléfono y escanee un recibo tras otro, o seleccione **Hacer una foto de un recibo**. Si eKasa no confirma un recibo, el teléfono pide una foto.
 4. Revise los recibos en el ordenador y seleccione **Añadir a los gastos**. Aparecen allí en unos segundos.
 
-El código QR funciona durante una hora y cada recibo enviado lo prolonga, hasta un máximo de 12 horas. Un código QR nuevo o **Terminar el escaneo con el teléfono** anula el anterior. Quien tenga el código puede enviarle recibos, pero no ve sus gastos. Los recibos pertenecen a la empresa en cuya página se mostró el código. Las páginas de otras empresas solo muestran cuántos recibos no pueden abrir y permiten eliminarlos, por ejemplo si alguien le envió recibos no deseados.
+El código QR funciona durante una hora y cada recibo enviado lo prolonga, hasta un máximo de 12 horas. Un código QR nuevo o **Terminar el escaneo con el teléfono** anula el anterior. Si todavía funciona un código mostrado antes o en otro dispositivo, la página lo indica y permite anularlo. Quien tenga el código puede enviarle recibos, pero no ve sus gastos. Los recibos pertenecen a la empresa en cuya página se mostró el código. Las páginas de otras empresas solo muestran cuántos recibos no pueden abrir y permiten eliminarlos, por ejemplo si alguien le envió recibos no deseados.
 
 Puede cerrar la página del ordenador mientras escanea. Los recibos le esperan durante 7 días. Si el teléfono pierde la conexión, mantenga abierta su página hasta que los recibos aparezcan como enviados. Si eKasa no confirmó un recibo y su foto llega después de añadirlo, seleccione **Guardar foto** para guardarla.
 

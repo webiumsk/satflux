@@ -590,6 +590,7 @@
     "receipt_phone_qr_alt": "QR-Code für das Telefon",
     "receipt_phone_qr_hint": "Scannen Sie diesen Code mit der Kamera Ihres Telefons und öffnen Sie den Link. Dort gescannte Belege erscheinen auf dieser Seite. Zeigen Sie den Code nur Personen, die Belege hinzufügen dürfen.",
     "receipt_phone_stop": "Scannen mit dem Telefon beenden",
+    "receipt_phone_hidden": "Ein Telefon kann Ihnen weiterhin Belege über einen QR-Code senden, der früher oder auf einem anderen Gerät angezeigt wurde.",
     "receipt_phone_failed": "Der QR-Code konnte nicht erstellt werden. Versuchen Sie es erneut.",
     "receipt_phone_stop_failed": "Das Scannen mit dem Telefon konnte nicht beendet werden. Das Telefon kann weiterhin Belege senden. Versuchen Sie es erneut.",
     "receipt_phone_elsewhere": "Belege vom Telefon, die diese Seite nicht öffnen kann: {count}. Gehören sie zu einer anderen Firma, finden Sie sie auf deren Scan-Seite.",

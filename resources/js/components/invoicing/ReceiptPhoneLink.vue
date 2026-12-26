@@ -10,8 +10,12 @@
         {{ opening ? t('common.loading') : t('invoicing.receipt_phone_start') }}
       </button>
       <p class="mt-1 text-xs text-gray-500">{{ t('invoicing.receipt_phone_start_hint') }}</p>
+      <p v-if="hidden && !opening" class="mt-3 text-sm text-amber-800">
+        {{ t('invoicing.receipt_phone_hidden') }}
+        <button type="button" class="font-medium underline" @click="emit('close')">{{ t('invoicing.receipt_phone_stop') }}</button>
+      </p>
     </template>
-    <p v-if="failed" role="alert" class="mt-2 text-sm text-red-700">{{ t(url ? 'invoicing.receipt_phone_stop_failed' : 'invoicing.receipt_phone_failed') }}</p>
+    <p v-if="failed" role="alert" class="mt-2 text-sm text-red-700">{{ t(failed === 'stop' ? 'invoicing.receipt_phone_stop_failed' : 'invoicing.receipt_phone_failed') }}</p>
   </div>
 </template>
 
@@ -20,8 +24,8 @@ import { ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import QRCode from 'qrcode';
 
-/** The QR code that a phone scans to send receipts to this page. */
-const props = defineProps<{ url: string | null; opening: boolean; failed: boolean }>();
+/** The QR code that a phone scans to send receipts to this page. A hidden one works, but was shown elsewhere or earlier. */
+const props = defineProps<{ url: string | null; hidden: boolean; opening: boolean; failed: 'open' | 'stop' | null }>();
 const emit = defineEmits<{ open: []; close: [] }>();
 const { t } = useI18n();
 const image = ref('');

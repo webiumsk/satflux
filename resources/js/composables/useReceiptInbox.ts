@@ -12,9 +12,13 @@ const IDLE_POLL_MS = 30_000;
 export function useReceiptInbox(companyId: Ref<string>, receive: (receipt: SentReceipt, id: number) => void) {
     /** The link opened by this page; only this page knows the address for its QR code. */
     const link = ref<{ id: string; url: string } | null>(null);
-    const url = computed(() => link.value?.url ?? null);
+    /** The link of the account through which a phone can send now, whichever page opened it. */
+    const active = ref<string | null>(null);
+    const url = computed(() => link.value && link.value.id === active.value ? link.value.url : null);
+    /** A phone can send through a QR code that this page cannot show. */
+    const hidden = computed(() => active.value !== null && !url.value);
     const opening = ref(false);
-    const failed = ref(false);
+    const failed = ref<"open" | "stop" | null>(null);
     /**
      * Items that this page cannot open: receipts of another company, or damaged ones. Only the company that showed the
      * QR code can tell which.
@@ -43,18 +47,17 @@ export function useReceiptInbox(companyId: Ref<string>, receive: (receipt: SentR
         keys.clear();
     }
 
-    /** The link has ended, and a failed attempt to stop it with it. A failure to open one stays visible. */
-    function hide(ended: string | undefined) {
-        if (!ended || link.value?.id !== ended) return;
-        link.value = null;
-        failed.value = false;
+    /** A failed attempt to stop a link ends with it. A failure to open one stays visible. */
+    function setActive(id: string | null) {
+        if (active.value !== id && failed.value === "stop") failed.value = null;
+        active.value = id;
     }
 
     async function poll() {
         clearTimeout(timer);
         const current = ++run;
         let wait = POLL_MS;
-        let active: string | null = null;
+        let working: string | null = null;
         try {
             for (let more = true; more;) {
                 const page = await receiptScanApi.items(after);
@@ -67,10 +70,10 @@ export function useReceiptInbox(companyId: Ref<string>, receive: (receipt: SentR
                     else elsewhere.value.push(item.id);
                 }
                 more = page.more;
-                active = page.link;
+                working = page.link;
             }
-            if (link.value?.id !== active) hide(link.value?.id);
-            if (!active) wait = IDLE_POLL_MS;
+            setActive(working);
+            if (!working) wait = IDLE_POLL_MS;
         } catch { /* Without a connection the next round tries again. */ }
         if (current === run) timer = setTimeout(poll, wait);
     }
@@ -78,37 +81,41 @@ export function useReceiptInbox(companyId: Ref<string>, receive: (receipt: SentR
     async function open() {
         if (opening.value) return;
         opening.value = true;
-        failed.value = false;
+        failed.value = null;
         try {
             const company = companyId.value;
             const { id, token } = await receiptScanApi.openLink();
             if (disposed || company !== companyId.value) return;
             link.value = { id, url: receiptScanUrl(window.location.origin, token, key(id), company, document.documentElement.lang || "en") };
+            setActive(id);
             void poll();
         } catch {
-            failed.value = true;
+            failed.value = "open";
         } finally {
             opening.value = false;
         }
     }
 
-    /** The code stays shown until the server confirms, because a phone can send receipts until then. */
+    /** The link stays shown until the server confirms, because a phone can send receipts until then. */
     async function close() {
-        const closing = link.value?.id;
+        const closing = active.value;
         if (!closing) return;
-        failed.value = false;
+        failed.value = null;
         try {
             await receiptScanApi.closeLink(closing);
-            hide(closing);
+            if (active.value !== closing) return;
+            setActive(null);
+            // An answer that is on its way may still name the ended link.
+            void poll();
         } catch {
-            if (link.value?.id === closing) failed.value = true;
+            if (active.value === closing) failed.value = "stop";
         }
     }
 
-    // Start over for another company. The shown link still names the previous one.
+    // Start over for another company. The shown code still names the previous one, but its link can be stopped here.
     watch(companyId, () => {
         link.value = null;
-        failed.value = false;
+        failed.value = null;
         elsewhere.value = [];
         after = 0;
         forgetKeys();
@@ -136,5 +143,5 @@ export function useReceiptInbox(companyId: Ref<string>, receive: (receipt: SentR
         forgetKeys();
     });
 
-    return { url, opening, failed, elsewhere, open, close, discard, discardElsewhere, poll };
+    return { url, hidden, opening, failed, elsewhere, open, close, discard, discardElsewhere, poll };
 }

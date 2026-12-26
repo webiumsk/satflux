@@ -590,6 +590,7 @@
     "receipt_phone_qr_alt": "QR kód pro telefon",
     "receipt_phone_qr_hint": "Naskenujte tento kód fotoaparátem telefonu a otevřete odkaz. Účtenky, které tam naskenujete, se zobrazí na této stránce. Kód ukažte jen tomu, kdo může účtenky přidávat.",
     "receipt_phone_stop": "Ukončit skenování telefonem",
+    "receipt_phone_hidden": "Telefon vám může stále posílat účtenky přes QR kód zobrazený dříve nebo na jiném zařízení.",
     "receipt_phone_failed": "QR kód se nepodařilo vytvořit. Zkuste to znovu.",
     "receipt_phone_stop_failed": "Skenování telefonem se nepodařilo ukončit. Telefon může účtenky dál posílat. Zkuste to znovu.",
     "receipt_phone_elsewhere": "Účtenky z telefonu, které tato stránka neumí otevřít: {count}. Pokud patří jiné firmě, najdete je na její stránce skenování.",

@@ -590,6 +590,7 @@
     "receipt_phone_qr_alt": "QR code for the phone",
     "receipt_phone_qr_hint": "Scan this code with the camera of your phone and open the link. Receipts you scan there appear on this page. Show the code only to people who may add receipts.",
     "receipt_phone_stop": "Stop scanning by phone",
+    "receipt_phone_hidden": "A phone can still send you receipts through a QR code shown earlier or on another device.",
     "receipt_phone_failed": "The QR code could not be created. Try again.",
     "receipt_phone_stop_failed": "Scanning by phone could not be stopped. The phone can still send receipts. Try again.",
     "receipt_phone_elsewhere": "Receipts from the phone that this page cannot open: {count}. If they belong to another company, you will find them on its scanning page.",

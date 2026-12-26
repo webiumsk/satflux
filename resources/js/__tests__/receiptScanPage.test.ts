@@ -325,7 +325,7 @@ describe('receipt scanning page', () => {
       expect(mocks.deleteItem.mock.calls).toEqual([[1], [2]]);
     });
 
-    it('keeps a photo that arrives while its receipt is being saved', async () => {
+    it('stores a photo that arrives while its receipt is being saved only when the user selects it', async () => {
       inbox([await sent(1, 9)]);
       const page = await visit(1);
       const article = page.get('article');
@@ -345,7 +345,11 @@ describe('receipt scanning page', () => {
       await vi.waitFor(() => expect(page.text()).not.toContain('receipt_phone_stop'));
       finish({ ok: true, expenseId: 'expense' });
       await flushPromises();
-      expect(mocks.photo).toHaveBeenCalledTimes(1);
+      expect(mocks.photo).not.toHaveBeenCalled();
+      expect(mocks.deleteItem).not.toHaveBeenCalled();
+      await button(page, 'receipt_scan_save_photo').trigger('click');
+      await flushPromises();
+      expect(mocks.photo.mock.calls.map((call) => call[1].expenseId)).toEqual(['expense']);
       expect(mocks.deleteItem.mock.calls).toEqual([[1], [2]]);
     });
 
@@ -482,7 +486,7 @@ describe('receipt scanning page', () => {
       });
     });
 
-    it('stops only the shown link and hides one that was replaced elsewhere', async () => {
+    it('stops the shown link and hides the code of one that was replaced elsewhere', async () => {
       const page = await scan();
       mocks.openLink.mockResolvedValue({ id: LINK, token: 'a'.repeat(40), expires_at: '' });
       mocks.items.mockResolvedValueOnce({ data: [], more: false, link: LINK });
@@ -494,7 +498,31 @@ describe('receipt scanning page', () => {
       mocks.items.mockResolvedValue({ data: [], more: false, link: 'link-of-another-tab' });
       await button(page, 'receipt_phone_start').trigger('click');
       await flushPromises();
-      expect(page.text()).not.toContain('receipt_phone_stop');
+      expect(page.text()).toContain('receipt_phone_hidden');
+      expect(page.text()).not.toContain('receipt_phone_qr_hint');
+    });
+
+    it('stops a link whose QR code it cannot show, also after switching the company', async () => {
+      mocks.items.mockResolvedValue({ data: [], more: false, link: LINK });
+      const page = await scan();
+      await vi.waitFor(() => expect(page.text()).toContain('receipt_phone_hidden'));
+      let late = (_value: unknown) => {};
+      mocks.items.mockReturnValueOnce(new Promise((resolve) => { late = resolve; }));
+      company.value = 'company-b';
+      await flushPromises();
+      mocks.closeLink.mockRejectedValueOnce(new Error('Network Error'));
+      await button(page, 'receipt_phone_stop').trigger('click');
+      await flushPromises();
+      expect(page.text()).toContain('receipt_phone_stop_failed');
+      expect(page.text()).toContain('receipt_phone_hidden');
+      mocks.items.mockResolvedValue({ data: [], more: false, link: null });
+      await button(page, 'receipt_phone_stop').trigger('click');
+      await flushPromises();
+      // The answer to a question asked before the link ended must not bring it back.
+      late({ data: [], more: false, link: LINK });
+      await flushPromises();
+      expect(mocks.closeLink.mock.calls).toEqual([[LINK], [LINK]]);
+      expect(page.text()).not.toMatch(/receipt_phone_(stop|hidden)|failed/);
     });
 
     it('shows the QR code until the phone may no longer send', async () => {
@@ -510,6 +538,7 @@ describe('receipt scanning page', () => {
       // The phone can still send, so the code and the button stay.
       expect(page.text()).toContain('receipt_phone_stop_failed');
       expect(page.find('img').exists()).toBe(true);
+      mocks.items.mockResolvedValue({ data: [], more: false, link: null });
       await button('receipt_phone_stop')!.trigger('click');
       await flushPromises();
       expect(mocks.closeLink).toHaveBeenCalledTimes(2);
