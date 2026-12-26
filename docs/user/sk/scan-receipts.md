@@ -28,7 +28,7 @@ Náklad sa uloží ako uhradený dňom nákupu, v eurách a s identifikátorom b
 Bloček uložený medzi nákladmi firmy sa druhýkrát nepridá. Na náklad s rovnakým názvom, dátumom a sumou stránka upozorní.
 
 - **Úhrada faktúry:** bloček, ktorým ste zaplatili faktúru, nie je vopred vybraný. Pridajte ho, len ak faktúru nemáte medzi nákladmi, inak by sa suma započítala dvakrát.
-- **eKasa bloček nepozná alebo neodpovedá:** doplňte údaje ručne. Bloček z pokladnice bez pripojenia sa v eKasa môže objaviť až neskôr; dátum a sumu má priamo v kóde.
+- **eKasa bloček nepozná alebo neodpovedá:** bloček z pokladnice bez pripojenia sa v eKasa môže objaviť až neskôr a dátum so sumou má priamo v kóde. Skontrolujte ich, doplňte dodávateľa a bloček pridajte. Ostatné bločky majú v kóde iba UID a pridať sa dajú, až keď ich eKasa potvrdí, inak by stránka nevedela zistiť, či ich už nemáte. Skúste to neskôr alebo zadajte bežný náklad s UID ako číslom dokladu; stránka podľa neho bloček neskôr spozná.
 - **Neplatné doklady, vklady a výbery** sa pridať nedajú.
 
 ## Fotka bločku

@@ -144,12 +144,20 @@ describe('legacy expense payment review recovery', () => {
         expect(data.saved().internalNote).toBe(note);
         expect(data.saved().paymentReviewRequired).toBe(1);
     });
-    it.each([{ status: 'paid' }, { paidAt: '2026-11-17' }, { cancelledAt: '2026-11-17' }, { bankMatchConflict: true }])('does not manually approve incompatible saved payment state %j', async patch => {
+    it.each([{ status: 'paid' }, { paidAt: '2026-11-17' }, { bankMatchConflict: true }])('does not manually approve incompatible saved payment state %j', async patch => {
         const data = adapter();
         await insertLocalExpense(data.evolu, companyId, { ...base, payment_review_required: true }, []);
         Object.assign(data.state.expense[0], patch);
         await expect(updateLocalExpense(data.evolu, expenseId, { ...base,
             payment_details_confirmation: expensePaymentConfirmationTuple(base) })).rejects.toThrow('expense_payment_details_confirmation');
+        expect(data.saved().paymentReviewRequired).toBe(1);
+    });
+    it('refuses every change of an expense that has a cancellation date, whatever its status says', async () => {
+        const data = adapter();
+        await insertLocalExpense(data.evolu, companyId, { ...base, payment_review_required: true }, []);
+        Object.assign(data.state.expense[0], { cancelledAt: '2026-11-17' });
+        expect(await updateLocalExpense(data.evolu, expenseId, { ...base,
+            payment_details_confirmation: expensePaymentConfirmationTuple(base) })).toEqual({ ok: false, error: 'cancelled' });
         expect(data.saved().paymentReviewRequired).toBe(1);
     });
     it('rejects a fresh bank association before changing review disposition', async () => {

@@ -86,8 +86,16 @@ export function receiptNeedsPhoto(entry: ScannedReceipt): boolean {
     return entry.lookup === "not_found" || entry.lookup === "unavailable" || receiptEdited(entry);
 }
 
+/**
+ * Whether the seller's code of the receipt is known. An offline code contains it; for a UID only eKasa knows it.
+ * Without it the same receipt could be saved a second time under its other code.
+ */
+export function receiptIdentified(entry: ScannedReceipt): boolean {
+    return entry.code.kind === "offline" || Boolean(entry.receipt?.sellerCode);
+}
+
 /** Whether the reviewed values are enough for an expense. */
 export function receiptReady(entry: ScannedReceipt): boolean {
-    return entry.lookup !== "waiting" && entry.receipt?.kind !== "unusable" && /^\d{4}-\d\d-\d\d$/.test(entry.issueDate)
+    return entry.lookup !== "waiting" && receiptIdentified(entry) && entry.receipt?.kind !== "unusable" && /^\d{4}-\d\d-\d\d$/.test(entry.issueDate)
         && String(entry.total).trim() !== "" && Number.isFinite(Number(entry.total));
 }

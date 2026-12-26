@@ -570,6 +570,7 @@
     "receipt_scan_status_edited": "Liší se od eKasa",
     "receipt_scan_status_not_found": "eKasa tuto účtenku zatím nezná. Doplňte údaje ručně.",
     "receipt_scan_status_unavailable": "eKasa neodpovídá. Zkuste to znovu nebo doplňte údaje ručně.",
+    "receipt_scan_status_unidentified": "eKasa tuto účtenku nepotvrdila, proto ji zatím nelze přidat. Zkuste to později, nebo zadejte běžný náklad s UID jako číslem dokladu.",
     "receipt_scan_status_unusable": "Tento doklad není nákup a nelze ho přidat.",
     "receipt_scan_status_invoice_payment": "Úhrada faktury. Přidejte ji, jen pokud fakturu nemáte mezi náklady.",
     "receipt_scan_status_saving": "Ukládá se…",

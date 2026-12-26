@@ -28,7 +28,7 @@ Die Ausgabe wird als am Kauftag bezahlt gespeichert, in Euro und mit der Belegke
 Ein Beleg, der bereits unter den Ausgaben der Firma ist, wird nicht erneut hinzugefügt. Auf eine Ausgabe mit gleicher Bezeichnung, gleichem Datum und Betrag weist die Seite hin.
 
 - **Zahlung einer Rechnung:** Ein solcher Beleg ist nicht vorausgewählt. Fügen Sie ihn nur hinzu, wenn die Rechnung nicht unter Ihren Ausgaben ist, sonst zählt der Betrag doppelt.
-- **eKasa kennt den Beleg nicht oder antwortet nicht:** Ergänzen Sie die Angaben von Hand. Ein Beleg einer Kasse ohne Verbindung kann später in eKasa erscheinen; sein Code enthält Datum und Betrag.
+- **eKasa kennt den Beleg nicht oder antwortet nicht:** Ein Beleg einer Kasse ohne Verbindung kann später in eKasa erscheinen, und sein Code enthält Datum und Betrag. Prüfen Sie beides, ergänzen Sie den Lieferanten und fügen Sie den Beleg hinzu. Andere Belege enthalten im Code nur die UID und können erst hinzugefügt werden, wenn eKasa sie bestätigt, weil die Seite sonst nicht erkennt, ob Sie den Beleg schon haben. Versuchen Sie es später erneut, oder erfassen Sie eine normale Ausgabe mit der UID als Belegnummer; daran erkennt die Seite den Beleg später.
 - **Ungültige Belege, Einlagen und Entnahmen** können nicht hinzugefügt werden.
 
 ## Foto des Belegs

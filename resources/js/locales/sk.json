@@ -570,6 +570,7 @@
     "receipt_scan_status_edited": "Líši sa od eKasa",
     "receipt_scan_status_not_found": "eKasa tento bloček zatiaľ nepozná. Doplňte údaje ručne.",
     "receipt_scan_status_unavailable": "eKasa neodpovedá. Skúste to znova alebo doplňte údaje ručne.",
+    "receipt_scan_status_unidentified": "eKasa tento bloček nepotvrdila, preto sa zatiaľ nedá pridať. Skúste to neskôr alebo zadajte bežný náklad s UID ako číslom dokladu.",
     "receipt_scan_status_unusable": "Tento doklad nie je nákup a nedá sa pridať.",
     "receipt_scan_status_invoice_payment": "Úhrada faktúry. Pridajte ju, len ak faktúru nemáte medzi nákladmi.",
     "receipt_scan_status_saving": "Ukladá sa…",
