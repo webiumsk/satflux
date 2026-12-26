@@ -23,7 +23,7 @@
         "app/Support/Invoicing/ParsedBankTransaction.php": "2d961e8893991f6a58017df00ced15e6d7844c63d8d6707038be384e41761843",
         "app/Support/Invoicing/BankAccountIdentifier.php": "f394a0920c42b190dfcf9524c14b809d4c02b847d52a6995b217c3db0401a562",
         "app/Jobs/ProcessBankNotificationEmail.php": "789ea426817f4220c6de20319cd5ac4cc8b8cda138b5dfd2bd5eaac128a4cf65",
-        "bootstrap/app.php": "f30eee6d1a0bd9f179cc85a8600ead6771f641f34ac7f5452fee0fca8dbb75ae",
+        "bootstrap/app.php": "69f48fb70d00e045572484ed0de6c39d9adf3c0eb70642f1c96d473541e6a910",
         "config/bank_inbound.php": "87fc64b8bcc09e404ae2af2df13a11e3c2872270a1ba6ac6c43817dc6c9cc2c8",
         "config/bank_mail_capture.php": "107dab598f3acd319e42c751ef1a5d41e0c091c047b518720ee1d8ec8d6f35f5",
         "runtime/bank-mail-verifier/cli.mjs": "bfddc7a1a4c5f641a8682a088fa054dcaccc32051920dcbd3212ef8bf89ac4b0",
@@ -327,6 +327,32 @@
                 "throttle:api-user",
                 "App\\Http\\Middleware\\EnsurePlanAllowsBusinessInvoicing",
                 "App\\Http\\Middleware\\EnsureCompanyOwnership"
+            ],
+            "status": "excluded",
+            "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
+        },
+        {
+            "route": "DELETE api/invoicing/ephemeral/receipt-scan/items/{item}",
+            "action": "App\\Http\\Controllers\\Invoicing\\ReceiptScanInboxController@deleteItem",
+            "middleware": [
+                "api",
+                "auth:sanctum",
+                "App\\Http\\Middleware\\RequireVerifiedEmail",
+                "throttle:api-user",
+                "App\\Http\\Middleware\\EnsurePlanAllowsBusinessInvoicing"
+            ],
+            "status": "excluded",
+            "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
+        },
+        {
+            "route": "DELETE api/invoicing/ephemeral/receipt-scan/link",
+            "action": "App\\Http\\Controllers\\Invoicing\\ReceiptScanInboxController@closeLink",
+            "middleware": [
+                "api",
+                "auth:sanctum",
+                "App\\Http\\Middleware\\RequireVerifiedEmail",
+                "throttle:api-user",
+                "App\\Http\\Middleware\\EnsurePlanAllowsBusinessInvoicing"
             ],
             "status": "excluded",
             "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
@@ -2006,6 +2032,19 @@
             "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
         },
         {
+            "route": "GET api/invoicing/ephemeral/receipt-scan/items",
+            "action": "App\\Http\\Controllers\\Invoicing\\ReceiptScanInboxController@items",
+            "middleware": [
+                "api",
+                "auth:sanctum",
+                "App\\Http\\Middleware\\RequireVerifiedEmail",
+                "throttle:api-user",
+                "App\\Http\\Middleware\\EnsurePlanAllowsBusinessInvoicing"
+            ],
+            "status": "excluded",
+            "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
+        },
+        {
             "route": "GET api/invoicing/integration-inbox/deeplink",
             "action": "App\\Http\\Controllers\\Invoicing\\IntegrationDocumentInboxController@resolveDeepLink",
             "middleware": [
@@ -2170,6 +2209,16 @@
             "middleware": [
                 "api",
                 "throttle:10,1"
+            ],
+            "status": "excluded",
+            "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
+        },
+        {
+            "route": "GET api/public/receipt-scan/link",
+            "action": "App\\Http\\Controllers\\Invoicing\\ReceiptScanInboxController@link",
+            "middleware": [
+                "api",
+                "throttle:120,1,receipt-scan-phone"
             ],
             "status": "excluded",
             "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
@@ -4959,6 +5008,20 @@
             "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
         },
         {
+            "route": "POST api/invoicing/ephemeral/receipt-scan/link",
+            "action": "App\\Http\\Controllers\\Invoicing\\ReceiptScanInboxController@openLink",
+            "middleware": [
+                "api",
+                "auth:sanctum",
+                "App\\Http\\Middleware\\RequireVerifiedEmail",
+                "throttle:api-user",
+                "App\\Http\\Middleware\\EnsurePlanAllowsBusinessInvoicing",
+                "throttle:20,1,receipt-scan-link"
+            ],
+            "status": "excluded",
+            "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
+        },
+        {
             "route": "POST api/invoicing/ephemeral/send-email",
             "action": "App\\Http\\Controllers\\Invoicing\\EphemeralBusinessDocumentController@sendEmailWithoutCompany",
             "middleware": [
@@ -5068,6 +5131,16 @@
             "middleware": [
                 "api",
                 "throttle:10,1"
+            ],
+            "status": "excluded",
+            "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."
+        },
+        {
+            "route": "POST api/public/receipt-scan/items",
+            "action": "App\\Http\\Controllers\\Invoicing\\ReceiptScanInboxController@addItem",
+            "middleware": [
+                "api",
+                "throttle:120,1,receipt-scan-phone"
             ],
             "status": "excluded",
             "reason": "Outside the initial reviewed account/store/raffle, WooCommerce and inbound-webhook scope; expand with reviewed schemas."

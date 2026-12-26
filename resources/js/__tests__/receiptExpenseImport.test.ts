@@ -19,7 +19,7 @@ const t = (key: string, values: Record<string, unknown> = {}) => (en.invoicing a
   .replace(/\{(\w+)\}/g, (_match, name: string) => String(values[name]));
 const entry = (changes: Partial<ScannedReceipt> = {}): ScannedReceipt => ({
   key: ID, code, lookup: 'found', supplierName: ' Synthetic Shop ', issueDate: '2026-12-13', total: '190.3', selected: true,
-  photo: null, state: 'review', expenseId: null, errorKey: null,
+  photo: null, sentIds: [], state: 'review', expenseId: null, errorKey: null,
   receipt: {
     receiptId: ID, sellerCode: OKP, kind: 'purchase', issueDate: '2026-12-13', total: '190.30', supplierName: 'Synthetic Shop', registrationNumber: '99999999',
     taxId: '9999999999', vatId: null, invoiceNumber: null, vat: [{ rate: '23', base: '77.48', vat: '17.82' }],

@@ -12,6 +12,7 @@ import { withTimeout } from "@/evolu/asyncTimeout";
 ed25519.hashes.sha512 = sha512;
 
 const RECOVERY_HKDF_INFO = new TextEncoder().encode("satflux-guest-ed25519-v1");
+const RECEIPT_SCAN_HKDF_INFO = new TextEncoder().encode("satflux-receipt-scan-x25519-v1");
 const ACCOUNT_MNEMONIC_STORAGE_KEY = "satflux.account.mnemonic.v1";
 const PERSISTENT_ACCOUNT_MNEMONIC_KEY = "satflux.account.mnemonic.persistent.v1";
 const LEGACY_GUEST_MNEMONIC_STORAGE_KEY = "satflux.guest.mnemonic.v1";
@@ -56,6 +57,18 @@ export function deriveRecoveryPrivateKey(mnemonic: string): Uint8Array {
     }
     const seed = mnemonicToSeedSync(normalized, "");
     return hkdf(sha512, seed, new Uint8Array(0), RECOVERY_HKDF_INFO, 32);
+}
+
+/**
+ * The X25519 secret that opens receipts sent by a phone (services/receiptScanLink.ts).
+ * It comes from the phrase, so receipts still open after the page was closed.
+ */
+export function deriveReceiptScanSecretKey(mnemonic: string): Uint8Array {
+    const normalized = normalizeAccountMnemonic(mnemonic);
+    if (!validateMnemonic(normalized, wordlist)) {
+        throw new Error("invalid_mnemonic");
+    }
+    return hkdf(sha512, mnemonicToSeedSync(normalized, ""), new Uint8Array(0), RECEIPT_SCAN_HKDF_INFO, 32);
 }
 
 export function signRecoveryMessage(mnemonic: string, messageUtf8: string): string {

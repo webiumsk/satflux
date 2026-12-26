@@ -41,6 +41,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // size-capped and logs sanitized technical fields only.
         $middleware->validateCsrfTokens(except: [
             'api/csp-report',
+            // The secret token in a custom header is the permission; cookies play no part.
+            'api/public/receipt-scan/*',
         ]);
 
         $middleware->alias([

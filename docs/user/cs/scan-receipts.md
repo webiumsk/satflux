@@ -19,7 +19,18 @@ updated: 2026-12-25
 3. Zkontrolujte dodavatele, datum a částku. Údaje můžete upravit.
 4. Klikněte na **Přidat do nákladů**. Dokud to neuděláte, účtenky existují jen na této stránce.
 
-Pokud kamera počítače nezaostří na malý QR kód, vyfoťte účtenku telefonem a nahrajte fotku.
+Pokud kamera počítače nezaostří na malý QR kód, naskenujte účtenky telefonem.
+
+## Skenování telefonem
+
+1. Na stránce skenování v počítači klikněte na **Skenovat telefonem**. Zobrazí se QR kód.
+2. Naskenujte ho fotoaparátem telefonu a otevřete odkaz. Telefon nepotřebuje aplikaci ani přihlášení.
+3. V telefonu zapněte kameru a skenujte účtenky jednu za druhou, nebo klikněte na **Vyfotit účtenku**. Pokud eKasa účtenku nepotvrdí, telefon si vyžádá její fotku.
+4. V počítači účtenky zkontrolujte a klikněte na **Přidat do nákladů**. Zobrazí se tam během několika sekund.
+
+QR kód platí hodinu a každá odeslaná účtenka platnost prodlouží, nejvýše na 12 hodin. Nový QR kód nebo **Ukončit skenování telefonem** ukončí platnost předchozího. Kdo má kód, může vám posílat účtenky, ale vaše náklady nevidí. Účtenky patří firmě, na jejíž stránce se kód zobrazil.
+
+Stránku v počítači můžete během skenování zavřít. Účtenky na vás počkají 7 dní. Pokud telefon ztratí připojení, nechte jeho stránku otevřenou, dokud účtenky nebudou označené jako odeslané.
 
 ## Co se uloží
 
@@ -41,6 +52,6 @@ Každá účtenka s údaji z eKasa, kterou přidáte do nákladů, použije jedn
 
 ## Soukromí
 
-Kód účtenky posílá k ověření váš prohlížeč přímo Finanční správě SR, ne přes Satflux. Satflux dostane jen číslo, podle kterého se účtenka započítá jednou, nikdy ne kód účtenky ani její údaje. Číslo vzniká s vaším klíčem, proto Satflux neví, ke které účtence patří. QR kód na fotce čte váš prohlížeč. Uložený náklad i fotka patří mezi vaše šifrované údaje.
+Kód účtenky posílá k ověření váš prohlížeč přímo Finanční správě SR, ne přes Satflux. Satflux dostane jen číslo, podle kterého se účtenka započítá jednou, nikdy ne kód účtenky ani její údaje. Číslo vzniká s vaším klíčem, proto Satflux neví, ke které účtence patří. QR kód na fotce čte váš prohlížeč. Účtenky z telefonu včetně fotek se zašifrují v telefonu a přečtou je jen vaše zařízení s obnovovací frází. Satflux je uchovává zašifrované, dokud je nepřidáte nebo neodstraníte, nejvýše 7 dní. Uložený náklad i fotka patří mezi vaše šifrované údaje.
 
 Skenování je dostupné při lokální fakturaci. Účtenky z jiných zemí přidejte jako běžný náklad.
