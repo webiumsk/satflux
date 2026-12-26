@@ -35,8 +35,9 @@ class ReceiptScanInboxController extends Controller
         $user = $request->user();
         $token = Str::random(40);
         $link = DB::transaction(function () use ($user, $token): ReceiptScanLink {
-            // Two tabs opening a link at once must not leave both of them working.
-            User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
+            // Two tabs opening a link at once must not leave both of them working. A plain FOR UPDATE could deadlock with
+            // an upload, which holds the link while the foreign key of its item asks for the user row.
+            User::query()->whereKey($user->id)->lock('for no key update')->firstOrFail();
             ReceiptScanLink::query()->where('user_id', $user->id)->delete();
 
             return ReceiptScanLink::create([
