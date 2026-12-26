@@ -28,7 +28,7 @@ Ak kamera počítača nezaostrí na malý QR kód, naskenujte bločky telefónom
 3. V telefóne zapnite kameru a skenujte bločky jeden za druhým, alebo kliknite na **Odfotiť bloček**. Ak eKasa bloček nepotvrdí, telefón si vypýta jeho fotku.
 4. V počítači bločky skontrolujte a kliknite na **Pridať do nákladov**. Zobrazia sa tam do niekoľkých sekúnd.
 
-QR kód platí hodinu a každý odoslaný bloček platnosť predĺži, najviac na 12 hodín. Nový QR kód alebo **Ukončiť skenovanie telefónom** ukončí platnosť predchádzajúceho. Kto má kód, môže vám posielať bločky, ale vaše náklady nevidí. Bločky patria firme, na ktorej stránke sa kód zobrazil.
+QR kód platí hodinu a každý odoslaný bloček platnosť predĺži, najviac na 12 hodín. Nový QR kód alebo **Ukončiť skenovanie telefónom** ukončí platnosť predchádzajúceho. Kto má kód, môže vám posielať bločky, ale vaše náklady nevidí. Bločky patria firme, na ktorej stránke sa kód zobrazil. Stránky iných firiem zobrazia iba počet bločkov, ktoré nevedia otvoriť, a umožnia ich vymazať, napríklad keď vám niekto poslal nechcené.
 
 Stránku v počítači môžete počas skenovania zavrieť. Bločky na vás počkajú 7 dní. Ak telefón stratí pripojenie, nechajte jeho stránku otvorenú, kým bločky nebudú označené ako odoslané.
 

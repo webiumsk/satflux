@@ -153,6 +153,7 @@ The phone needs no session. `lang` applies only when the phone has no stored lan
   looks the receipt up at eKasa itself; the phone's answer only informs the person scanning. The content is deleted from the server after the
   expense is written or before the receipt disappears from the list. An empty row keeps the id from the phone, so a
   repeated upload does not bring the receipt back. An item of another company stays for the scanning page of that company.
+  A page cannot tell it from a damaged one, so it shows only their number and deletes them when the user asks.
 - **Stop scanning by phone** ends only the shown link, not one that replaced it. Opening a link needs the plan;
   ending it, and reading and deleting received receipts, does not. Without the plan the page still shows the details
   of a verified receipt, but adding it needs the plan because it uses an extraction. A receipt that eKasa does not

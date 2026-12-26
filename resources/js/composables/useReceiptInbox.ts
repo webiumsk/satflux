@@ -15,8 +15,11 @@ export function useReceiptInbox(companyId: Ref<string>, receive: (receipt: SentR
     const url = computed(() => link.value?.url ?? null);
     const opening = ref(false);
     const failed = ref(false);
-    /** Receipts that wait for the scanning page of another company. */
-    const elsewhere = ref(0);
+    /**
+     * Items that this page cannot open: receipts of another company, or damaged ones. Only the company that showed the
+     * QR code can tell which.
+     */
+    const elsewhere = ref<number[]>([]);
 
     /** By link, for the open company. */
     const keys = new Map<string, Uint8Array>();
@@ -61,7 +64,7 @@ export function useReceiptInbox(companyId: Ref<string>, receive: (receipt: SentR
                     if (current !== run) return;
                     after = item.id;
                     if (receipt?.company === companyId.value) receive(receipt, item.id);
-                    else elsewhere.value++;
+                    else elsewhere.value.push(item.id);
                 }
                 more = page.more;
                 active = page.link;
@@ -106,7 +109,7 @@ export function useReceiptInbox(companyId: Ref<string>, receive: (receipt: SentR
     watch(companyId, () => {
         link.value = null;
         failed.value = false;
-        elsewhere.value = 0;
+        elsewhere.value = [];
         after = 0;
         forgetKeys();
         void poll();
@@ -118,6 +121,14 @@ export function useReceiptInbox(companyId: Ref<string>, receive: (receipt: SentR
         return ids.filter((_, index) => results[index]!.status === "rejected");
     }
 
+    /** Makes room for new receipts. Returns whether all of them were deleted. */
+    async function discardElsewhere(): Promise<boolean> {
+        const ids = elsewhere.value.slice();
+        const failed = await discard(ids);
+        elsewhere.value = elsewhere.value.filter((id) => !ids.includes(id) || failed.includes(id));
+        return !failed.length;
+    }
+
     onScopeDispose(() => {
         disposed = true;
         run++;
@@ -125,5 +136,5 @@ export function useReceiptInbox(companyId: Ref<string>, receive: (receipt: SentR
         forgetKeys();
     });
 
-    return { url, opening, failed, elsewhere, open, close, discard, poll };
+    return { url, opening, failed, elsewhere, open, close, discard, discardElsewhere, poll };
 }

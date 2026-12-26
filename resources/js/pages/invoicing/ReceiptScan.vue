@@ -10,8 +10,9 @@
     <div class="grid gap-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] items-start">
       <section class="invoicing-card-pad space-y-5">
         <ReceiptPhoneLink :url="inbox.url.value" :opening="inbox.opening.value" :failed="inbox.failed.value" @open="inbox.open" @close="inbox.close" />
-        <p v-if="inbox.elsewhere.value" class="text-sm text-amber-800">
-          {{ t('invoicing.receipt_phone_elsewhere', { count: inbox.elsewhere.value }) }}
+        <p v-if="inbox.elsewhere.value.length" class="text-sm text-amber-800">
+          {{ t('invoicing.receipt_phone_elsewhere', { count: inbox.elsewhere.value.length }) }}
+          <button type="button" class="font-medium underline" @click="discardElsewhere">{{ t('invoicing.receipt_phone_elsewhere_remove') }}</button>
         </p>
 
         <QrCameraScanner @decoded="onCode($event)" />
@@ -246,6 +247,11 @@ async function discard(entry: ScannedReceipt) {
   }
   removing.value.delete(entry);
   if (!entry.errorKey) remove(entry);
+}
+
+async function discardElsewhere() {
+  if (!window.confirm(t('invoicing.receipt_phone_elsewhere_confirm', { count: inbox.elsewhere.value.length }))) return;
+  if (!await inbox.discardElsewhere()) notice.value = { text: t('invoicing.receipt_phone_remove_failed'), warning: true };
 }
 
 function onTyped() {

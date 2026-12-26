@@ -382,6 +382,18 @@ describe('receipt scanning page', () => {
       const page = await visit(1);
       expect(page.text()).toContain('receipt_phone_elsewhere1');
       expect(mocks.deleteItem).not.toHaveBeenCalled();
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true);
+      const deleteThem = () => page.findAll('button').find((item) => item.text() === 'receipt_phone_elsewhere_remove')!.trigger('click').then(flushPromises);
+      await deleteThem();
+      expect(mocks.deleteItem).not.toHaveBeenCalled();
+      mocks.deleteItem.mockRejectedValueOnce(new Error('Network Error'));
+      await deleteThem();
+      expect(page.text()).toContain('receipt_phone_remove_failed');
+      expect(page.text()).toContain('receipt_phone_elsewhere1');
+      await deleteThem();
+      expect(page.text()).not.toContain('receipt_phone_elsewhere');
+      expect(mocks.deleteItem.mock.calls).toEqual([[3], [3]]);
+      confirm.mockRestore();
       mocks.items.mockClear();
       company.value = 'company-b';
       await flushPromises();

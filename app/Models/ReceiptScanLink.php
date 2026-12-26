@@ -43,9 +43,13 @@ class ReceiptScanLink extends Model
         $this->update(['expires_at' => now()->addMinutes(self::MINUTES)->min($this->created_at->copy()->addHours(self::MAX_HOURS))]);
     }
 
-    /** @return Builder<self> */
+    /**
+     * Only links that expired a while ago: an upload may be extending one that expires at this moment.
+     *
+     * @return Builder<self>
+     */
     public function prunable(): Builder
     {
-        return self::query()->where('expires_at', '<', now());
+        return self::query()->where('expires_at', '<', now()->subHour());
     }
 }

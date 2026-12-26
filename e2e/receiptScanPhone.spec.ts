@@ -100,14 +100,20 @@ test('a phone sends receipts to the expenses on the computer', async ({ browser 
         await expect(receipts).toHaveCount(2, { timeout: 15_000 });
         const unknown = receipts.filter({ hasText: UNKNOWN });
         await expect(unknown.getByText(/will be saved with the expense/)).toBeVisible();
+        const copyDeleted = () => computer.waitForResponse(response => response.request().method() === 'DELETE' && response.url().includes('/receipt-scan/items/') && response.ok());
+        const removed = copyDeleted();
         await unknown.getByRole('button', { name: 'Remove' }).click();
+        await removed;
+        await expect(receipts).toHaveCount(1);
+        const added = copyDeleted();
         await computer.getByRole('button', { name: 'Add to expenses (1)' }).click();
         await expect(receipts.getByText('Added to expenses', { exact: true })).toBeVisible({ timeout: 15_000 });
+        await added;
 
-        // Nothing is left on the server, so nothing comes back.
+        // Nothing is left on the server, so nothing comes back. Only a newly opened page asks from the beginning.
+        const waiting = computer.waitForResponse(response => response.url().includes('/receipt-scan/items?after=0'));
         await computer.reload();
-        const waiting = await computer.waitForResponse(response => response.url().includes('/receipt-scan/items'));
-        expect((await waiting.json()).data).toEqual([]);
+        expect((await (await waiting).json()).data).toEqual([]);
 
         await computer.getByRole('button', { name: 'Scan by phone' }).click();
         await expect(computer.getByRole('img', { name: /QR code for the phone/ })).toBeVisible();

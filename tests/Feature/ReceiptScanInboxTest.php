@@ -147,6 +147,9 @@ class ReceiptScanInboxTest extends TestCase
         ReceiptScanItem::query()->update(['size' => 60 * 1024 * 1024]);
         $this->send($token)->assertStatus(409);
 
+        $this->travel(61)->minutes();
+        $this->artisan('model:prune', ['--model' => [ReceiptScanLink::class]]);
+        $this->assertDatabaseCount('receipt_scan_links', 1);
         $this->travel(6)->days();
         $this->artisan('model:prune', ['--model' => [ReceiptScanLink::class, ReceiptScanItem::class]]);
         $this->assertDatabaseCount('receipt_scan_links', 0);
