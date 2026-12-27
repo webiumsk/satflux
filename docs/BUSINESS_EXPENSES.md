@@ -161,6 +161,8 @@ The phone needs no session. `lang` applies only when the phone has no stored lan
   ending it, and reading and deleting received receipts, does not. Without the plan the page still shows the details
   of a verified receipt, but adding it needs the plan because it uses an extraction. A receipt that eKasa does not
   know, the only kind whose photo matters, can be added.
+- `INVOICING_RECEIPT_SCAN_PHONE=false` ends all links and refuses new ones, while received receipts stay readable. See
+  the rollback in [INVOICING_LOCAL_FIRST_ROLLOUT.md](INVOICING_LOCAL_FIRST_ROLLOUT.md#rollback).
 - API: `resources/js/services/api.ts` (`receiptScanApi`), `ReceiptScanInboxController`.
 
 ## Later

@@ -429,6 +429,29 @@ describe('receipt scanning page', () => {
       expect(mocks.deleteItem.mock.calls).toEqual([[7], [7]]);
     });
 
+    it('stores no photo for a receipt that is being removed', async () => {
+      rows.value = [{ id: receiptExpenseId('company-a', okp(9)), companyId: 'company-a', status: 'paid', cancelledAt: null,
+        internalNumber: 'N9', externalNumber: okp(9), supplierName: 'Shop', title: 'Shop', issueDate: '2026-12-20', total: '5.00', currency: 'EUR' }];
+      mocks.complete.mockResolvedValue(false);
+      inbox([await sent(1, 9)]);
+      const page = await visit(1);
+      await vi.waitFor(() => expect(page.find('article input[type=file]').exists()).toBe(true));
+      const field = page.get('article input[type=file]');
+      let refuse = (_error: Error) => {};
+      mocks.deleteItem.mockReturnValueOnce(new Promise<void>((_resolve, reject) => { refuse = reject; }));
+      await button(page, 'receipt_scan_remove').trigger('click');
+      expect(page.find('article input[type=file]').exists()).toBe(false);
+      // The file dialog may have been open already.
+      await attach(field);
+      await flushPromises();
+      expect(mocks.photo).not.toHaveBeenCalled();
+      refuse(new Error('Network Error'));
+      await flushPromises();
+      await button(page, 'receipt_scan_save_photo').trigger('click');
+      await flushPromises();
+      expect(mocks.photo).toHaveBeenCalledTimes(1);
+    });
+
     it('keeps a removed receipt listed when a copy that arrives meanwhile cannot be deleted', async () => {
       inbox([await sent(7, 1)]);
       const page = await visit(1);

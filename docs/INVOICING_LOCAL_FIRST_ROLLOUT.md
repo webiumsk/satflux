@@ -118,13 +118,20 @@ Satflux Reverb (`wss://your-domain/...`) is separate from Evolu relay.
 
 ## Rollback
 
-Before the rollback, an operator should first run `delete from receipt_scan_links;`, so that phones cannot send more
-receipts. Those already sent stay readable, and users should then add them to their expenses. Without local-first the scanning page is closed, but a QR code shown earlier would
-accept receipts for up to 12 hours, and waiting receipts are deleted after 7 days. Do not roll back their tables.
+Without local-first the scanning page is closed, so receipts sent by phones must be taken over first. Do not roll back
+their tables.
 
-1. Set `VITE_INVOICING_LOCAL_FIRST=false` and `INVOICING_LOCAL_FIRST=false` in `.env.standalone`.
-2. Run `./deploy.sh` (rebuild frontend).
-3. Run `php artisan optimize:clear` in the PHP container.
+1. Set `INVOICING_RECEIPT_SCAN_PHONE=false` in `.env.standalone` and run `./deploy.sh`. No QR code accepts receipts any
+   more and no new one can be created. Receipts already sent stay readable. To check it, select **Scan by phone**: the QR
+   code cannot be created.
+2. Ask users to add the waiting receipts to their expenses. Continue when
+   `select count(*) from receipt_scan_items where size > 0;` returns 0. Receipts that nobody takes over are deleted
+   7 days after they were sent, so this is at most 7 days after step 1.
+3. Set `VITE_INVOICING_LOCAL_FIRST=false` and `INVOICING_LOCAL_FIRST=false` in `.env.standalone`.
+4. Run `./deploy.sh` (rebuild frontend).
+5. Run `php artisan optimize:clear` in the PHP container.
+
+When local-first is switched on again, remove `INVOICING_RECEIPT_SCAN_PHONE=false`.
 
 Server PostgreSQL invoicing data from before rollout is **unchanged** (not deleted). Users who created data only in Evolu during local-first mode will not see it in server mode until you export/restore via recovery phrase again.
 

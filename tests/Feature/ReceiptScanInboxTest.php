@@ -103,6 +103,21 @@ class ReceiptScanInboxTest extends TestCase
     }
 
     #[Test]
+    public function switched_off_it_accepts_nothing_new_but_hands_over_what_was_sent(): void
+    {
+        $token = $this->open();
+        $this->send($token)->assertCreated();
+        config(['invoicing.receipt_scan_phone' => false]);
+
+        $this->send($token)->assertStatus(410);
+        $this->withHeaders(['X-Receipt-Scan-Token' => $token])->getJson(self::PHONE.'link')->assertStatus(410);
+        $this->actingAs($this->user)->postJson(self::COMPUTER.'link')->assertStatus(503);
+        $page = $this->getJson(self::COMPUTER.'items')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('link', null);
+        $this->deleteJson(self::COMPUTER.'items/'.$page->json('data.0.id'))->assertNoContent();
+        $this->assertSame(0, ReceiptScanItem::query()->where('size', '>', 0)->count());
+    }
+
+    #[Test]
     public function only_the_current_link_accepts_receipts(): void
     {
         $old = $this->open();

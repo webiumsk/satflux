@@ -88,7 +88,7 @@
                 <button v-if="(entry.lookup === 'unavailable' || (entry.lookup === 'not_found' && !receiptIdentified(entry))) && entry.state === 'review'" type="button" class="invoicing-btn-secondary" :disabled="saving" @click="lookUp(entry)">
                   {{ t('invoicing.receipt_scan_verify_again') }}
                 </button>
-                <template v-if="(editable(entry) || (entry.state === 'photo_failed' && !saving)) && receiptNeedsPhoto(entry)">
+                <template v-if="(editable(entry) || (entry.state === 'photo_failed' && !saving && !removing.has(entry))) && receiptNeedsPhoto(entry)">
                   <span v-if="entry.photo" class="break-all text-gray-600">{{ t('invoicing.receipt_scan_photo_kept', { file: entry.photo.name }) }}</span>
                   <label class="invoicing-link cursor-pointer">
                     {{ t(entry.photo ? 'invoicing.receipt_scan_change_photo' : 'invoicing.receipt_scan_attach_photo') }}
@@ -413,7 +413,7 @@ async function saveChosen() {
 }
 
 async function retryPhoto(entry: ScannedReceipt) {
-  if (saving.value) return;
+  if (saving.value || removing.value.has(entry)) return;
   saving.value = true;
   try { await savePhoto(entry, companyId.value, entry.photo); }
   finally { saving.value = false; }

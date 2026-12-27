@@ -32,10 +32,20 @@ class ReceiptScanLink extends Model
 
     protected $casts = ['expires_at' => 'datetime'];
 
+    /**
+     * Links that accept receipts now; none while phone scanning is switched off.
+     *
+     * @return Builder<self>
+     */
+    public static function active(): Builder
+    {
+        return self::query()->where('expires_at', '>', now())->unless(config('invoicing.receipt_scan_phone'), fn (Builder $none) => $none->whereKey([]));
+    }
+
     /** @return Builder<self> */
     public static function activeFor(string $token): Builder
     {
-        return self::query()->where('token_hash', hash('sha256', $token))->where('expires_at', '>', now());
+        return self::active()->where('token_hash', hash('sha256', $token));
     }
 
     public function extend(): void
