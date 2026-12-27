@@ -30,7 +30,7 @@ Ak kamera počítača nezaostrí na malý QR kód, naskenujte bločky telefónom
 
 QR kód platí hodinu a každý odoslaný bloček platnosť predĺži, najviac na 12 hodín. Nový QR kód alebo **Ukončiť skenovanie telefónom** ukončí platnosť predchádzajúceho. Ak ešte platí kód zobrazený skôr alebo na inom zariadení, stránka na to upozorní a umožní ho ukončiť. Kto má kód, môže vám posielať bločky, ale vaše náklady nevidí. Bločky patria firme, na ktorej stránke sa kód zobrazil. Stránky iných firiem zobrazia iba počet bločkov, ktoré nevedia otvoriť, a umožnia ich vymazať, napríklad keď vám niekto poslal nechcené.
 
-Stránku v počítači môžete počas skenovania zavrieť. Bločky na vás počkajú 7 dní. Ak telefón stratí pripojenie, nechajte jeho stránku otvorenú, kým bločky nebudú označené ako odoslané. Ak eKasa bloček nepotvrdila a jeho fotka príde až po pridaní do nákladov, uložíte ju kliknutím na **Uložiť fotku**. Ak telefón pošle ďalšiu fotku bločku, ktorý už fotku má, stránka si nechá prvú a druhú zobrazí, keď ju nabudúce otvoríte.
+Stránku v počítači môžete počas skenovania zavrieť. Bločky na vás počkajú 7 dní. Ak telefón stratí pripojenie, nechajte jeho stránku otvorenú, kým bločky nebudú označené ako odoslané. Ak eKasa bloček nepotvrdila a jeho fotka príde až po pridaní do nákladov, uložíte ju kliknutím na **Uložiť fotku**. Ak telefón pošle ďalšiu fotku bločku, ktorý už fotku má, stránka si nechá prvú. Ak bloček fotku potrebuje, druhá sa zobrazí, keď stránku po pridaní bločku znova otvoríte. Ak ju chcete použiť, uložte si obrázok zo stránky a priložte ho k nákladu.
 
 ## Čo sa uloží
 

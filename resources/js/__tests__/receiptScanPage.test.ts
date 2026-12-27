@@ -67,6 +67,11 @@ const preview = (page: Awaited<ReturnType<typeof scan>>) => {
   return image.exists() ? shown.get(image.attributes('src')!) : undefined;
 };
 
+const savePhoto = async (view: Pick<Awaited<ReturnType<typeof scan>>, 'findAll'>) => {
+  await view.findAll('button').find((item) => item.text() === 'receipt_scan_save_photo')!.trigger('click');
+  await flushPromises();
+};
+
 enableAutoUnmount(afterEach);
 beforeEach(() => {
   Object.values(mocks).forEach((mock) => mock.mockReset());
@@ -168,6 +173,7 @@ describe('receipt scanning page', () => {
       expect(article.text()).toContain('receipt_scan_status_photo_failed');
       expect(article.text()).not.toContain('receipt_scan_save_photo');
       await attach(article.get('input[type=file]'));
+      await savePhoto(article);
       await flushPromises();
       expect(article.text()).toContain('receipt_scan_status_saved');
     }
@@ -203,7 +209,10 @@ describe('receipt scanning page', () => {
     const page = await enter(id(1));
     expect(page.get('article').text()).toContain('receipt_scan_status_photo_failed');
     await attach(page.get('article input[type=file]'));
-    await flushPromises();
+    // The user sees the photo before it is saved.
+    expect(preview(page)).toBeInstanceOf(File);
+    expect(mocks.photo).not.toHaveBeenCalled();
+    await savePhoto(page);
     expect(mocks.photo.mock.calls.map((call) => call[1].expenseId)).toEqual([rows.value[0]!.id]);
   });
 
@@ -228,7 +237,7 @@ describe('receipt scanning page', () => {
     mocks.photo.mockRejectedValueOnce(new Error('damaged'));
     const page = await scan(9);
     await attach(page.get('article input[type=file]'));
-    await flushPromises();
+    await savePhoto(page);
     const [, { expenseId, assertCurrent }] = mocks.photo.mock.calls[0]!;
     expect(expenseId).toBe(saved(0).id);
     expect(() => assertCurrent(saved(0))).not.toThrow();

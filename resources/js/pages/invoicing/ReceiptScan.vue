@@ -306,9 +306,8 @@ async function onPhotos(event: Event) {
 
 function onEntryPhoto(entry: ScannedReceipt, event: Event) {
   const [file] = takeFiles(event);
-  if (!file) return;
-  entry.photo = file;
-  if (entry.state === 'photo_failed') void retryPhoto(entry);
+  // Saved with the expense, or by its own button: the user sees every photo first.
+  if (file) entry.photo = file;
 }
 
 /** An expense saved from this receipt in an earlier visit, when eKasa does not confirm what it states. */
