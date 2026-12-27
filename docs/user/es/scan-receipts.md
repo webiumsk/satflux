@@ -25,7 +25,7 @@ Si la cámara del ordenador no enfoca un código QR pequeño, escanee los recibo
 
 1. En la página de escaneo del ordenador, seleccione **Escanear con el teléfono**. Aparece un código QR.
 2. Escanéelo con la cámara del teléfono y abra el enlace. El teléfono no necesita ninguna aplicación ni iniciar sesión.
-3. Active la cámara en el teléfono y escanee un recibo tras otro, o seleccione **Hacer una foto de un recibo**. Si eKasa no confirma un recibo, el teléfono pide una foto.
+3. Active la cámara en el teléfono y escanee un recibo tras otro, o seleccione **Hacer una foto de un recibo**. Para enviar fotos que ya tiene, seleccione **Subir fotos**. Si eKasa no confirma un recibo, el teléfono pide una foto.
 4. Revise los recibos en el ordenador y seleccione **Añadir a los gastos**. Aparecen allí en unos segundos.
 
 El código QR funciona durante una hora y cada recibo enviado lo prolonga, hasta un máximo de 12 horas. Un código QR nuevo o **Terminar el escaneo con el teléfono** anula el anterior. Si todavía funciona un código mostrado antes o en otro dispositivo, la página lo indica y permite anularlo. Quien tenga el código puede enviarle recibos, pero no ve sus gastos. Los recibos pertenecen a la empresa en cuya página se mostró el código. Las páginas de otras empresas solo muestran cuántos recibos no pueden abrir y permiten eliminarlos, por ejemplo si alguien le envió recibos no deseados.

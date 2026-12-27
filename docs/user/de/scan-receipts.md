@@ -25,7 +25,7 @@ Wenn die Kamera des Computers einen kleinen QR-Code nicht scharf stellt, scannen
 
 1. Wählen Sie auf der Scan-Seite am Computer **Mit dem Telefon scannen**. Ein QR-Code erscheint.
 2. Scannen Sie ihn mit der Kamera des Telefons und öffnen Sie den Link. Das Telefon braucht keine App und keine Anmeldung.
-3. Schalten Sie am Telefon die Kamera ein und scannen Sie einen Beleg nach dem anderen, oder wählen Sie **Beleg fotografieren**. Bestätigt eKasa einen Beleg nicht, bittet das Telefon um ein Foto davon.
+3. Schalten Sie am Telefon die Kamera ein und scannen Sie einen Beleg nach dem anderen, oder wählen Sie **Beleg fotografieren**. Bereits vorhandene Fotos senden Sie mit **Fotos hochladen**. Bestätigt eKasa einen Beleg nicht, bittet das Telefon um ein Foto davon.
 4. Prüfen Sie die Belege am Computer und wählen Sie **Zu den Ausgaben hinzufügen**. Sie erscheinen dort innerhalb weniger Sekunden.
 
 Der QR-Code gilt eine Stunde, und jeder gesendete Beleg verlängert ihn, höchstens auf 12 Stunden. Ein neuer QR-Code oder **Scannen mit dem Telefon beenden** beendet den vorherigen. Gilt ein früher oder auf einem anderen Gerät angezeigter Code noch, weist die Seite darauf hin und Sie können ihn beenden. Wer den Code hat, kann Ihnen Belege senden, sieht aber Ihre Ausgaben nicht. Die Belege gehören zu der Firma, auf deren Seite der Code angezeigt wurde. Die Seiten anderer Firmen zeigen nur, wie viele Belege sie nicht öffnen können, und Sie können diese dort löschen, zum Beispiel wenn Ihnen jemand unerwünschte gesendet hat.

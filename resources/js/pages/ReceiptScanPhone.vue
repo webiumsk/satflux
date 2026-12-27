@@ -11,10 +11,17 @@
 
       <section v-else class="invoicing-card-pad space-y-4">
         <QrCameraScanner @decoded="onCode($event)" />
-        <label class="invoicing-btn-secondary inline-block cursor-pointer" :class="{ 'opacity-60': readingPhoto }">
-          {{ readingPhoto ? t('common.loading') : t('invoicing.receipt_phone_photo') }}
-          <input type="file" class="sr-only" accept="image/*" multiple :disabled="readingPhoto" @change="onPhotos" />
-        </label>
+        <!-- Without "capture" the phone opens the gallery, with it the gallery cannot be reached. -->
+        <div class="flex flex-wrap gap-2">
+          <label class="invoicing-btn-secondary inline-block cursor-pointer" :class="{ 'opacity-60': readingPhoto }">
+            {{ readingPhoto ? t('common.loading') : t('invoicing.receipt_phone_photo') }}
+            <input type="file" class="sr-only" accept="image/*" capture="environment" :disabled="readingPhoto" @change="onPhotos" />
+          </label>
+          <label class="invoicing-btn-secondary inline-block cursor-pointer" :class="{ 'opacity-60': readingPhoto }">
+            {{ t('invoicing.receipt_scan_photo') }}
+            <input type="file" class="sr-only" accept="image/*" multiple :disabled="readingPhoto" @change="onPhotos" />
+          </label>
+        </div>
         <p v-if="notice" role="status" class="text-sm" :class="notice.warning ? 'text-amber-800' : 'text-green-700'">{{ notice.text }}</p>
       </section>
 

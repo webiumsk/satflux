@@ -25,7 +25,7 @@ Pokud kamera počítače nezaostří na malý QR kód, naskenujte účtenky tele
 
 1. Na stránce skenování v počítači klikněte na **Skenovat telefonem**. Zobrazí se QR kód.
 2. Naskenujte ho fotoaparátem telefonu a otevřete odkaz. Telefon nepotřebuje aplikaci ani přihlášení.
-3. V telefonu zapněte kameru a skenujte účtenky jednu za druhou, nebo klikněte na **Vyfotit účtenku**. Pokud eKasa účtenku nepotvrdí, telefon si vyžádá její fotku.
+3. V telefonu zapněte kameru a skenujte účtenky jednu za druhou, nebo klikněte na **Vyfotit účtenku**. Hotové fotky z galerie pošlete přes **Nahrát fotky**. Pokud eKasa účtenku nepotvrdí, telefon si vyžádá její fotku.
 4. V počítači účtenky zkontrolujte a klikněte na **Přidat do nákladů**. Zobrazí se tam během několika sekund.
 
 QR kód platí hodinu a každá odeslaná účtenka platnost prodlouží, nejvýše na 12 hodin. Nový QR kód nebo **Ukončit skenování telefonem** ukončí platnost předchozího. Pokud ještě platí kód zobrazený dříve nebo na jiném zařízení, stránka na to upozorní a umožní ho ukončit. Kdo má kód, může vám posílat účtenky, ale vaše náklady nevidí. Účtenky patří firmě, na jejíž stránce se kód zobrazil. Stránky jiných firem zobrazí jen počet účtenek, které neumějí otevřít, a umožní je smazat, například když vám někdo poslal nechtěné.

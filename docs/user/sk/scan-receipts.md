@@ -25,7 +25,7 @@ Ak kamera počítača nezaostrí na malý QR kód, naskenujte bločky telefónom
 
 1. Na stránke skenovania v počítači kliknite na **Skenovať telefónom**. Zobrazí sa QR kód.
 2. Naskenujte ho fotoaparátom telefónu a otvorte odkaz. Telefón nepotrebuje aplikáciu ani prihlásenie.
-3. V telefóne zapnite kameru a skenujte bločky jeden za druhým, alebo kliknite na **Odfotiť bloček**. Ak eKasa bloček nepotvrdí, telefón si vypýta jeho fotku.
+3. V telefóne zapnite kameru a skenujte bločky jeden za druhým, alebo kliknite na **Odfotiť bloček**. Hotové fotky z galérie pošlete cez **Nahrať fotky**. Ak eKasa bloček nepotvrdí, telefón si vypýta jeho fotku.
 4. V počítači bločky skontrolujte a kliknite na **Pridať do nákladov**. Zobrazia sa tam do niekoľkých sekúnd.
 
 QR kód platí hodinu a každý odoslaný bloček platnosť predĺži, najviac na 12 hodín. Nový QR kód alebo **Ukončiť skenovanie telefónom** ukončí platnosť predchádzajúceho. Ak ešte platí kód zobrazený skôr alebo na inom zariadení, stránka na to upozorní a umožní ho ukončiť. Kto má kód, môže vám posielať bločky, ale vaše náklady nevidí. Bločky patria firme, na ktorej stránke sa kód zobrazil. Stránky iných firiem zobrazia iba počet bločkov, ktoré nevedia otvoriť, a umožnia ich vymazať, napríklad keď vám niekto poslal nechcené.

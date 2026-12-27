@@ -89,6 +89,14 @@ describe('scanning page on the phone', () => {
     expect(mocks.addItem).toHaveBeenCalledTimes(2);
   });
 
+  it('opens the camera for a new photo and the gallery for photos taken before', () => {
+    const fields = open().findAll('section input[type=file]').map((field) => field.attributes());
+    expect(fields).toHaveLength(2);
+    expect(fields[0]).toMatchObject({ capture: 'environment' });
+    expect(fields[1]).toHaveProperty('multiple');
+    expect(fields[1]).not.toHaveProperty('capture');
+  });
+
   it('keeps trying without a connection under the same id', async () => {
     mocks.addItem.mockRejectedValueOnce(Object.assign(new Error('Network Error'), { isAxiosError: true }));
     const page = open();
