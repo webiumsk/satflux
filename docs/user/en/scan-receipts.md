@@ -2,7 +2,7 @@
 title: Scan receipts
 category: invoicing
 order: 14
-updated: 2026-12-25
+updated: 2026-12-27
 ---
 
 # Scan receipts
@@ -44,7 +44,7 @@ A receipt that is already among the expenses of the company is not added again. 
 
 ## Photo of the receipt
 
-A photo is saved only when the details are not confirmed: eKasa did not find the receipt, did not respond, or you changed the date or the amount. A reduced version of the uploaded photo is then saved with the expense, and you can attach one if you scanned the code by camera. If the photo was not saved, for example because you closed the page, scan the receipt again and the page offers to add it. The photo of a receipt that matches eKasa is not saved. Ask your accountant whether the details from eKasa are enough to keep as a record.
+A photo is saved only when the details are not confirmed: eKasa did not find the receipt, did not respond, or you changed the date or the amount. A reduced version of the uploaded photo is then saved with the expense, and you can attach one if you scanned the code by camera. The page shows the photo before you save it; select it to enlarge it. Check that it shows this receipt, especially if it came from a phone, because Satflux does not compare them. If the photo was not saved, for example because you closed the page, scan the receipt again and the page offers to add it. The photo of a receipt that matches eKasa is not saved. Ask your accountant whether the details from eKasa are enough to keep as a record.
 
 ## Extraction limit
 

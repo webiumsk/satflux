@@ -84,11 +84,13 @@
               </p>
               <p v-if="entry.errorKey" role="alert" class="text-sm text-red-700">{{ t(entry.errorKey) }}</p>
 
+              <ReceiptPhoto v-if="entry.photo && photoOpen(entry)" :file="entry.photo" />
+
               <div class="flex flex-wrap items-center gap-3 text-sm">
                 <button v-if="(entry.lookup === 'unavailable' || (entry.lookup === 'not_found' && !receiptIdentified(entry))) && entry.state === 'review'" type="button" class="invoicing-btn-secondary" :disabled="saving" @click="lookUp(entry)">
                   {{ t('invoicing.receipt_scan_verify_again') }}
                 </button>
-                <template v-if="(editable(entry) || (entry.state === 'photo_failed' && !saving && !removing.has(entry))) && receiptNeedsPhoto(entry)">
+                <template v-if="photoOpen(entry)">
                   <span v-if="entry.photo" class="break-all text-gray-600">{{ t('invoicing.receipt_scan_photo_kept', { file: entry.photo.name }) }}</span>
                   <label class="invoicing-link cursor-pointer">
                     {{ t(entry.photo ? 'invoicing.receipt_scan_change_photo' : 'invoicing.receipt_scan_attach_photo') }}
@@ -127,6 +129,7 @@ import InvoicingAppHeader from '../../components/invoicing/InvoicingAppHeader.vu
 import InvoicingPageShell from '../../components/invoicing/InvoicingPageShell.vue';
 import QrCameraScanner from '../../components/invoicing/QrCameraScanner.vue';
 import ReceiptPhoneLink from '../../components/invoicing/ReceiptPhoneLink.vue';
+import ReceiptPhoto from '../../components/invoicing/ReceiptPhoto.vue';
 import { useInvoicingExpenses } from '../../composables/useInvoicingExpenses';
 import { useInvoicingLayout } from '../../composables/useInvoicingLayout';
 import { useReceiptInbox } from '../../composables/useReceiptInbox';
@@ -170,6 +173,9 @@ const showTo = (id: string) => ({ name: 'invoicing-expense-show', params: { comp
 
 const editable = (entry: ScannedReceipt) => !saving.value && !removing.value.has(entry) && entry.lookup !== 'waiting' && (entry.state === 'review' || entry.state === 'failed')
   && entry.receipt?.kind !== 'unusable' && receiptIdentified(entry);
+/** Whether the photo of the receipt is still to be reviewed and saved. */
+const photoOpen = (entry: ScannedReceipt) => receiptNeedsPhoto(entry)
+  && (editable(entry) || (entry.state === 'photo_failed' && !saving.value && !removing.value.has(entry)));
 const savedBefore = (entry: ScannedReceipt) => entry.expenseId ? null
   : findReceiptExpense(rows.value, companyId.value, receiptNumbers(entry));
 const canSave = (entry: ScannedReceipt) => editable(entry) && receiptReady(entry) && !savedBefore(entry);
@@ -219,6 +225,7 @@ function onSent({ code, photo }: SentReceipt, id: number) {
   if (outcome.status === 'added') return void (notice.value = { text: t('invoicing.receipt_phone_received'), warning: false });
   if (file && !entry.photo && entry.expenseId && receiptNeedsPhoto(entry)) {
     // The expense was saved before its photo arrived. Whoever has the QR code can send one, so the user decides.
+    // Also during a removal: if that fails, the photo must be offered, or removing again would delete it unseen.
     entry.photo = file;
     entry.state = 'photo_failed';
   } else if (entry.state === 'saved') settle(entry);

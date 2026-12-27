@@ -557,6 +557,7 @@
     "receipt_scan_total": "Suma v EUR",
     "receipt_scan_verify_again": "Overiť znova",
     "receipt_scan_photo_kept": "Fotka {file} sa uloží k nákladu.",
+    "receipt_scan_photo_alt": "Fotka bločku",
     "receipt_scan_attach_photo": "Priložiť fotku",
     "receipt_scan_change_photo": "Zmeniť fotku",
     "receipt_scan_save_photo": "Uložiť fotku",

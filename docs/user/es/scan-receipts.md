@@ -2,7 +2,7 @@
 title: Escanear recibos
 category: invoicing
 order: 14
-updated: 2026-12-25
+updated: 2026-12-27
 ---
 
 # Escanear recibos
@@ -44,7 +44,7 @@ Un recibo que ya está entre los gastos de la empresa no se añade otra vez. La 
 
 ## Foto del recibo
 
-La foto solo se guarda cuando los datos no están confirmados: eKasa no encontró el recibo, no respondió, o usted cambió la fecha o el importe. Entonces se guarda con el gasto una versión reducida de la foto subida; si escaneó el código con la cámara, puede adjuntar una. Si la foto no se guardó, por ejemplo porque cerró la página, vuelva a escanear el recibo y la página le ofrecerá añadirla. La foto de un recibo que coincide con eKasa no se guarda. Pregunte a su contable si los datos de eKasa bastan como justificante.
+La foto solo se guarda cuando los datos no están confirmados: eKasa no encontró el recibo, no respondió, o usted cambió la fecha o el importe. Entonces se guarda con el gasto una versión reducida de la foto subida; si escaneó el código con la cámara, puede adjuntar una. La página muestra la foto antes de guardarla; selecciónela para ampliarla. Compruebe que muestra este recibo, sobre todo si llegó del teléfono, porque Satflux no lo compara. Si la foto no se guardó, por ejemplo porque cerró la página, vuelva a escanear el recibo y la página le ofrecerá añadirla. La foto de un recibo que coincide con eKasa no se guarda. Pregunte a su contable si los datos de eKasa bastan como justificante.
 
 ## Límite de extracciones
 

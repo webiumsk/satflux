@@ -3618,6 +3618,7 @@
     "receipt_scan_total": "Total en EUR",
     "receipt_scan_verify_again": "Verificar de nuevo",
     "receipt_scan_photo_kept": "La foto {file} se guardará con el gasto.",
+    "receipt_scan_photo_alt": "Foto del recibo",
     "receipt_scan_attach_photo": "Adjuntar foto",
     "receipt_scan_change_photo": "Cambiar foto",
     "receipt_scan_save_photo": "Guardar foto",

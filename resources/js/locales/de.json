@@ -557,6 +557,7 @@
     "receipt_scan_total": "Betrag in EUR",
     "receipt_scan_verify_again": "Erneut prüfen",
     "receipt_scan_photo_kept": "Das Foto {file} wird zur Ausgabe gespeichert.",
+    "receipt_scan_photo_alt": "Foto des Belegs",
     "receipt_scan_attach_photo": "Foto anhängen",
     "receipt_scan_change_photo": "Foto ändern",
     "receipt_scan_save_photo": "Foto speichern",

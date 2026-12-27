@@ -2,7 +2,7 @@
 title: Belege scannen
 category: invoicing
 order: 14
-updated: 2026-12-25
+updated: 2026-12-27
 ---
 
 # Belege scannen
@@ -44,7 +44,7 @@ Ein Beleg, der bereits unter den Ausgaben der Firma ist, wird nicht erneut hinzu
 
 ## Foto des Belegs
 
-Ein Foto wird nur gespeichert, wenn die Angaben nicht bestätigt sind: eKasa hat den Beleg nicht gefunden, nicht geantwortet, oder Sie haben Datum oder Betrag geändert. Dann wird eine verkleinerte Version des hochgeladenen Fotos zur Ausgabe gespeichert; wenn Sie den Code mit der Kamera gescannt haben, können Sie ein Foto anhängen. Wurde das Foto nicht gespeichert, etwa weil Sie die Seite geschlossen haben, scannen Sie den Beleg erneut, und die Seite bietet an, es hinzuzufügen. Das Foto eines Belegs, der mit eKasa übereinstimmt, wird nicht gespeichert. Fragen Sie Ihre Buchhaltung, ob die Angaben aus eKasa zur Aufbewahrung genügen.
+Ein Foto wird nur gespeichert, wenn die Angaben nicht bestätigt sind: eKasa hat den Beleg nicht gefunden, nicht geantwortet, oder Sie haben Datum oder Betrag geändert. Dann wird eine verkleinerte Version des hochgeladenen Fotos zur Ausgabe gespeichert; wenn Sie den Code mit der Kamera gescannt haben, können Sie ein Foto anhängen. Die Seite zeigt das Foto vor dem Speichern an; mit einem Klick vergrößern Sie es. Prüfen Sie, ob es diesen Beleg zeigt, besonders wenn es vom Telefon kam, denn Satflux vergleicht das nicht. Wurde das Foto nicht gespeichert, etwa weil Sie die Seite geschlossen haben, scannen Sie den Beleg erneut, und die Seite bietet an, es hinzuzufügen. Das Foto eines Belegs, der mit eKasa übereinstimmt, wird nicht gespeichert. Fragen Sie Ihre Buchhaltung, ob die Angaben aus eKasa zur Aufbewahrung genügen.
 
 ## Limit für Auslesungen
 

@@ -2,7 +2,7 @@
 title: Skenování účtenek
 category: invoicing
 order: 14
-updated: 2026-12-25
+updated: 2026-12-27
 ---
 
 # Skenování účtenek
@@ -44,7 +44,7 @@ Náklad se uloží jako uhrazený dnem nákupu, v eurech a s identifikátorem ú
 
 ## Fotka účtenky
 
-Fotka se ukládá jen tehdy, když údaje nejsou potvrzené: eKasa účtenku nenašla, neodpověděla nebo jste změnili datum či částku. K nákladu se pak uloží zmenšená verze nahrané fotky; pokud jste kód naskenovali kamerou, fotku můžete přiložit. Pokud se fotka neuložila, například proto, že jste stránku zavřeli, naskenujte účtenku znovu a stránka nabídne její doplnění. Fotka účtenky, která se shoduje s eKasa, se neukládá. Zda k uchování dokladu stačí údaje z eKasa, si ověřte u účetního.
+Fotka se ukládá jen tehdy, když údaje nejsou potvrzené: eKasa účtenku nenašla, neodpověděla nebo jste změnili datum či částku. K nákladu se pak uloží zmenšená verze nahrané fotky; pokud jste kód naskenovali kamerou, fotku můžete přiložit. Stránka fotku před uložením zobrazí, kliknutím ji zvětšíte. Zkontrolujte, zda je na ní tato účtenka, zejména pokud přišla z telefonu, Satflux to neporovnává. Pokud se fotka neuložila, například proto, že jste stránku zavřeli, naskenujte účtenku znovu a stránka nabídne její doplnění. Fotka účtenky, která se shoduje s eKasa, se neukládá. Zda k uchování dokladu stačí údaje z eKasa, si ověřte u účetního.
 
 ## Limit vytěžení
 

@@ -100,6 +100,8 @@ test('a phone sends receipts to the expenses on the computer', async ({ browser 
         await expect(receipts).toHaveCount(2, { timeout: 15_000 });
         const unknown = receipts.filter({ hasText: UNKNOWN });
         await expect(unknown.getByText(/will be saved with the expense/)).toBeVisible();
+        const preview = unknown.getByRole('img', { name: 'Photo of the receipt' });
+        await expect.poll(() => preview.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
         const copyDeleted = () => computer.waitForResponse(response => response.request().method() === 'DELETE' && response.url().includes('/receipt-scan/items/') && response.ok());
         const removed = copyDeleted();
         await unknown.getByRole('button', { name: 'Remove' }).click();

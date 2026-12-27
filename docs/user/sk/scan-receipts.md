@@ -2,7 +2,7 @@
 title: Skenovanie bločkov
 category: invoicing
 order: 14
-updated: 2026-12-25
+updated: 2026-12-27
 ---
 
 # Skenovanie bločkov
@@ -44,7 +44,7 @@ Bloček uložený medzi nákladmi firmy sa druhýkrát nepridá. Na náklad s ro
 
 ## Fotka bločku
 
-Fotka sa ukladá iba vtedy, keď údaje nie sú potvrdené: eKasa bloček nenašla, neodpovedala alebo ste zmenili dátum či sumu. K nákladu sa vtedy uloží zmenšená verzia nahratej fotky; ak ste kód naskenovali kamerou, fotku môžete priložiť. Ak sa fotka neuložila, napríklad preto, že ste stránku zatvorili, naskenujte bloček znova a stránka ponúkne jej doplnenie. Fotka bločku, ktorý sa zhoduje s eKasa, sa neukladá. Či vám na uchovanie dokladu stačia údaje z eKasa, si overte u účtovníka.
+Fotka sa ukladá iba vtedy, keď údaje nie sú potvrdené: eKasa bloček nenašla, neodpovedala alebo ste zmenili dátum či sumu. K nákladu sa vtedy uloží zmenšená verzia nahratej fotky; ak ste kód naskenovali kamerou, fotku môžete priložiť. Stránka fotku pred uložením zobrazí, kliknutím ju zväčšíte. Skontrolujte, či je na nej tento bloček, najmä ak prišla z telefónu, Satflux to neporovnáva. Ak sa fotka neuložila, napríklad preto, že ste stránku zatvorili, naskenujte bloček znova a stránka ponúkne jej doplnenie. Fotka bločku, ktorý sa zhoduje s eKasa, sa neukladá. Či vám na uchovanie dokladu stačia údaje z eKasa, si overte u účtovníka.
 
 ## Limit vyťažení
 

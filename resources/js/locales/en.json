@@ -557,6 +557,7 @@
     "receipt_scan_total": "Total in EUR",
     "receipt_scan_verify_again": "Verify again",
     "receipt_scan_photo_kept": "The photo {file} will be saved with the expense.",
+    "receipt_scan_photo_alt": "Photo of the receipt",
     "receipt_scan_attach_photo": "Attach a photo",
     "receipt_scan_change_photo": "Change photo",
     "receipt_scan_save_photo": "Save photo",

@@ -57,6 +57,16 @@ const attach = async (field: ReturnType<Awaited<ReturnType<typeof scan>>['get']>
   await field.trigger('change');
 };
 
+/** jsdom has no object URLs. The photo that the page shows for review. */
+const shown = new Map<string, Blob>();
+let urls = 0;
+URL.createObjectURL = (blob) => { const url = `blob:${++urls}`; shown.set(url, blob as Blob); return url; };
+URL.revokeObjectURL = (url) => { shown.delete(url); };
+const preview = (page: Awaited<ReturnType<typeof scan>>) => {
+  const image = page.find('article img');
+  return image.exists() ? shown.get(image.attributes('src')!) : undefined;
+};
+
 enableAutoUnmount(afterEach);
 beforeEach(() => {
   Object.values(mocks).forEach((mock) => mock.mockReset());
@@ -295,12 +305,17 @@ describe('receipt scanning page', () => {
       const page = await visit(1);
       await vi.waitFor(() => expect(page.text()).toContain('receipt_scan_photo_kept'));
       const article = page.get('article');
+      // Whoever has the QR code can send any picture, so the user sees it before saving.
+      const photo = preview(page);
+      expect(photo).toBeInstanceOf(File);
       await article.get('input[type=date]').setValue('2026-12-20');
       await article.get('input[type=number]').setValue('5');
       await article.get('input[type=checkbox]').setValue(true);
       await save(page);
       expect(mocks.photo).toHaveBeenCalledTimes(1);
+      expect(mocks.photo.mock.calls[0]![1].file).toBe(photo);
       expect(mocks.deleteItem.mock.calls).toEqual([[1], [2]]);
+      expect(shown.size).toBe(0);
     });
 
     it.each([false, true])('stores the photo when the visit that saved the expense ended before that, photo before the check %s', async (early) => {
@@ -347,6 +362,7 @@ describe('receipt scanning page', () => {
       await flushPromises();
       expect(mocks.photo).not.toHaveBeenCalled();
       expect(mocks.deleteItem).not.toHaveBeenCalled();
+      expect(preview(page)).toBeInstanceOf(File);
       await button(page, 'receipt_scan_save_photo').trigger('click');
       await flushPromises();
       expect(mocks.photo.mock.calls.map((call) => call[1].expenseId)).toEqual(['expense']);
@@ -468,6 +484,31 @@ describe('receipt scanning page', () => {
       await flushPromises();
       expect(mocks.deleteItem.mock.calls).toEqual([[7], [8]]);
       expect(page.get('article').text()).toContain('receipt_phone_remove_failed');
+    });
+
+    it('offers a photo that arrives during a removal that fails, so that it is not deleted unseen', async () => {
+      rows.value = [{ id: receiptExpenseId('company-a', okp(9)), companyId: 'company-a', status: 'paid', cancelledAt: null,
+        internalNumber: 'N9', externalNumber: okp(9), supplierName: 'Shop', title: 'Shop', issueDate: '2026-12-20', total: '5.00', currency: 'EUR' }];
+      mocks.complete.mockResolvedValue(false);
+      inbox([await sent(7, 9)]);
+      const page = await visit(1);
+      await vi.waitFor(() => expect(page.find('article input[type=file]').exists()).toBe(true));
+      let refuse = (_error: Error) => {};
+      mocks.deleteItem.mockReturnValueOnce(new Promise<void>((_resolve, reject) => { refuse = reject; }));
+      await button(page, 'receipt_scan_remove').trigger('click');
+      mocks.openLink.mockResolvedValue({ id: LINK, token: 'a'.repeat(40), expires_at: '' });
+      inbox([await sent(8, 9, { photo: true })]);
+      await button(page, 'receipt_phone_start').trigger('click');
+      await vi.waitFor(() => expect(page.text()).toContain('receipt_phone_stop'));
+      await vi.waitFor(() => expect(page.text()).not.toContain('receipt_phone_stop'));
+      expect(preview(page)).toBeUndefined();
+      refuse(new Error('Network Error'));
+      await flushPromises();
+      expect(preview(page)).toBeInstanceOf(File);
+      await button(page, 'receipt_scan_save_photo').trigger('click');
+      await flushPromises();
+      expect(mocks.photo).toHaveBeenCalledTimes(1);
+      expect(mocks.deleteItem.mock.calls).toEqual([[7], [7], [8]]);
     });
 
     it('warns before leaving only when something was changed on the computer', async () => {
