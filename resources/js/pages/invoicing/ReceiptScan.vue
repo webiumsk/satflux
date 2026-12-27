@@ -15,13 +15,14 @@
           <button type="button" class="font-medium underline" @click="discardElsewhere">{{ t('invoicing.receipt_phone_elsewhere_remove') }}</button>
         </p>
 
-        <QrCameraScanner @decoded="onCode($event)" />
-
         <div>
-          <label class="invoicing-btn-secondary inline-block cursor-pointer" :class="{ 'opacity-60': readingPhotos }">
-            {{ readingPhotos ? t('common.loading') : t('invoicing.receipt_scan_photo') }}
-            <input type="file" class="sr-only" accept="image/*" multiple :disabled="readingPhotos" @change="onPhotos" />
-          </label>
+          <QrCameraScanner @decoded="onCode($event)">
+            <label class="invoicing-btn-secondary cursor-pointer gap-2" :class="{ 'opacity-60': readingPhotos }">
+              <InvoicingIcons name="photo" />
+              {{ readingPhotos ? t('common.loading') : t('invoicing.receipt_scan_photo') }}
+              <input type="file" class="sr-only" accept="image/*" multiple :disabled="readingPhotos" @change="onPhotos" />
+            </label>
+          </QrCameraScanner>
           <p class="mt-1 text-xs text-gray-500">{{ t('invoicing.receipt_scan_photo_hint') }}</p>
         </div>
 
@@ -127,6 +128,7 @@ import { useI18n } from 'vue-i18n';
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRouter } from 'vue-router';
 import InvoicingAppHeader from '../../components/invoicing/InvoicingAppHeader.vue';
 import InvoicingPageShell from '../../components/invoicing/InvoicingPageShell.vue';
+import InvoicingIcons from '../../components/invoicing/icons/InvoicingIcons.vue';
 import QrCameraScanner from '../../components/invoicing/QrCameraScanner.vue';
 import ReceiptPhoneLink from '../../components/invoicing/ReceiptPhoneLink.vue';
 import ReceiptPhoto from '../../components/invoicing/ReceiptPhoto.vue';

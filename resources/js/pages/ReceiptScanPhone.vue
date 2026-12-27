@@ -10,18 +10,19 @@
       </p>
 
       <section v-else class="invoicing-card-pad space-y-4">
-        <QrCameraScanner @decoded="onCode($event)" />
-        <!-- Without "capture" the phone opens the gallery, with it the gallery cannot be reached. -->
-        <div class="flex flex-wrap gap-2">
-          <label class="invoicing-btn-secondary inline-block cursor-pointer" :class="{ 'opacity-60': readingPhoto }">
+        <QrCameraScanner @decoded="onCode($event)">
+          <!-- Without "capture" the phone opens the gallery, with it the gallery cannot be reached. -->
+          <label class="invoicing-btn-secondary cursor-pointer gap-2" :class="{ 'opacity-60': readingPhoto }">
+            <InvoicingIcons name="camera" />
             {{ readingPhoto ? t('common.loading') : t('invoicing.receipt_phone_photo') }}
             <input type="file" class="sr-only" accept="image/*" capture="environment" :disabled="readingPhoto" @change="onPhotos" />
           </label>
-          <label class="invoicing-btn-secondary inline-block cursor-pointer" :class="{ 'opacity-60': readingPhoto }">
+          <label class="invoicing-btn-secondary cursor-pointer gap-2" :class="{ 'opacity-60': readingPhoto }">
+            <InvoicingIcons name="photo" />
             {{ t('invoicing.receipt_scan_photo') }}
             <input type="file" class="sr-only" accept="image/*" multiple :disabled="readingPhoto" @change="onPhotos" />
           </label>
-        </div>
+        </QrCameraScanner>
         <p v-if="notice" role="status" class="text-sm" :class="notice.warning ? 'text-amber-800' : 'text-green-700'">{{ notice.text }}</p>
       </section>
 
@@ -40,7 +41,8 @@
           <p :class="sent[stateOf(entry.key)].class">{{ t(sent[stateOf(entry.key)].text) }}</p>
           <template v-if="receiptNeedsPhoto(entry) && !entry.photo">
             <p class="text-amber-800">{{ t('invoicing.receipt_phone_unverified') }}</p>
-            <label v-if="target && !stopped" class="invoicing-btn-secondary mt-2 inline-block cursor-pointer">
+            <label v-if="target && !stopped" class="invoicing-btn-secondary mt-2 cursor-pointer gap-2">
+              <InvoicingIcons name="camera" />
               {{ t('invoicing.receipt_phone_add_photo') }}
               <input type="file" class="sr-only" accept="image/*" capture="environment" @change="onEntryPhoto(entry, $event)" />
             </label>
@@ -56,6 +58,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import InvoicingIcons from '../components/invoicing/icons/InvoicingIcons.vue';
 import QrCameraScanner from '../components/invoicing/QrCameraScanner.vue';
 import { receiptNeedsPhoto, useReceiptScan, type ScannedReceipt } from '../composables/useReceiptScan';
 import { useReceiptUpload } from '../composables/useReceiptUpload';

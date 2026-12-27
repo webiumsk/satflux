@@ -6,7 +6,7 @@ import { deriveReceiptScanSecretKey, openReceipt, parseReceiptScanFragment, rece
 
 const mocks = vi.hoisted(() => ({ lookup: vi.fn(), check: vi.fn(), addItem: vi.fn() }));
 vi.mock('vue-i18n', async (original) => ({ ...(await original<typeof import('vue-i18n')>()), useI18n: () => ({ t: (key: string) => key.replace('invoicing.', '') }) }));
-vi.mock('@/components/invoicing/QrCameraScanner.vue', () => ({ default: { name: 'QrCameraScanner', emits: ['decoded'], template: '<i />' } }));
+vi.mock('@/components/invoicing/QrCameraScanner.vue', () => ({ default: { name: 'QrCameraScanner', emits: ['decoded'], template: '<i><slot /></i>' } }));
 vi.mock('@/services/api', () => ({ receiptScanApi: { checkLink: mocks.check, addItem: mocks.addItem } }));
 vi.mock('@/utils/receiptPhoto', () => ({ readPhotoCodes: vi.fn(), compactReceiptPhoto: async (file: File) => file }));
 vi.mock('@/utils/ekasaReceipt', async (original) => ({ ...(await original<typeof import('@/utils/ekasaReceipt')>()), lookupEkasaReceipt: mocks.lookup }));

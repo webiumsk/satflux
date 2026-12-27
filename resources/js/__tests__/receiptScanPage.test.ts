@@ -16,7 +16,7 @@ vi.mock('vue-i18n', async (original) => ({ ...(await original<typeof import('vue
 vi.mock('vue-router', () => ({ useRouter: () => ({ replace: vi.fn() }), onBeforeRouteLeave: vi.fn(), onBeforeRouteUpdate: mocks.update }));
 vi.mock('@/components/invoicing/InvoicingAppHeader.vue', () => ({ default: { template: '<i />' } }));
 vi.mock('@/components/invoicing/InvoicingPageShell.vue', () => ({ default: { template: '<div><slot /></div>' } }));
-vi.mock('@/components/invoicing/QrCameraScanner.vue', () => ({ default: { template: '<i />' } }));
+vi.mock('@/components/invoicing/QrCameraScanner.vue', () => ({ default: { template: '<i><slot /></i>' } }));
 vi.mock('@/evolu/flags', () => ({ isInvoicingLocalFirst: () => true }));
 vi.mock('@/composables/useInvoicingLayout', () => ({ useInvoicingLayout: () => ({ companyId: company, rememberCompany: vi.fn() }) }));
 vi.mock('@/composables/useInvoicingExpenses', () => ({ useInvoicingExpenses: () => ({ evolu: {}, expenseRows: rows, refresh: vi.fn() }) }));

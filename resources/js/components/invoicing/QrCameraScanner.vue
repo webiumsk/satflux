@@ -2,8 +2,9 @@
   <div>
     <div :id="elementId" class="overflow-hidden rounded-lg bg-black" :class="running ? '' : 'hidden'"></div>
     <p v-if="error" role="alert" class="text-sm text-red-700">{{ error }}</p>
-    <div class="mt-3 flex flex-wrap items-center gap-2">
-      <button type="button" class="invoicing-btn-secondary" :disabled="changing" @click="running ? stop() : start()">
+    <div class="flex flex-wrap items-center gap-2" :class="{ 'mt-3': running || error }">
+      <button type="button" class="invoicing-btn-secondary gap-2" :disabled="changing" @click="running ? stop() : start()">
+        <InvoicingIcons name="video" />
         {{ running ? t('invoicing.receipt_scan_camera_stop') : t('invoicing.receipt_scan_camera_start') }}
       </button>
       <select
@@ -16,6 +17,8 @@
       >
         <option v-for="camera in cameras" :key="camera.id" :value="camera.id">{{ camera.label || camera.id }}</option>
       </select>
+      <!-- Other ways to add a code, next to the button of the camera. -->
+      <slot />
     </div>
   </div>
 </template>
@@ -24,6 +27,7 @@
 import { nextTick, onBeforeUnmount, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { Html5Qrcode } from 'html5-qrcode';
+import InvoicingIcons from './icons/InvoicingIcons.vue';
 
 /** Reads QR codes from a camera of this device. The picture stays in the browser. */
 const emit = defineEmits<{ decoded: [text: string] }>();

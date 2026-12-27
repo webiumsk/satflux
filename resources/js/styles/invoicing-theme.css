@@ -181,6 +181,11 @@
   @apply inline-flex items-center justify-center px-4 py-2 bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 rounded-lg text-sm font-medium;
 }
 
+/** Another way to add records, next to the primary button. Indigo would look like an active filter. */
+.invoicing-btn-accent {
+  @apply inline-flex items-center justify-center gap-2 px-4 py-2 bg-white border border-emerald-600 text-emerald-700 hover:bg-emerald-50 rounded-lg text-sm font-medium;
+}
+
 .invoicing-link {
   @apply text-indigo-600 hover:text-indigo-800 hover:underline text-sm;
 }

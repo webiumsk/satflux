@@ -6,7 +6,8 @@
       <button type="button" class="invoicing-btn-secondary mt-3" @click="emit('close')">{{ t('invoicing.receipt_phone_stop') }}</button>
     </template>
     <template v-else>
-      <button type="button" class="invoicing-btn-secondary" :disabled="opening" @click="emit('open')">
+      <button type="button" class="invoicing-btn-secondary gap-2" :disabled="opening" @click="emit('open')">
+        <InvoicingIcons name="phone" />
         {{ opening ? t('common.loading') : t('invoicing.receipt_phone_start') }}
       </button>
       <p class="mt-1 text-xs text-gray-500">{{ t('invoicing.receipt_phone_start_hint') }}</p>
@@ -23,6 +24,7 @@
 import { ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import QRCode from 'qrcode';
+import InvoicingIcons from './icons/InvoicingIcons.vue';
 
 /** The QR code that a phone scans to send receipts to this page. A hidden one works, but was shown elsewhere or earlier. */
 const props = defineProps<{ url: string | null; hidden: boolean; opening: boolean; failed: 'open' | 'stop' | null }>();

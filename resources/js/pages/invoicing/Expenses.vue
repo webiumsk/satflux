@@ -28,7 +28,8 @@
           />
         </template>
         <template #mobile-actions>
-          <RouterLink v-if="localFirst" :to="receiptScanTo" class="invoicing-btn-secondary w-full text-center">
+          <RouterLink v-if="localFirst" :to="receiptScanTo" class="invoicing-btn-accent w-full text-center">
+            <InvoicingIcons name="qr-code" />
             {{ t('invoicing.receipt_scan_action') }}
           </RouterLink>
           <button type="button" class="invoicing-btn-secondary w-full" @click="openImport('excel')">
@@ -72,7 +73,8 @@
             <button v-if="hasAnyFilters" type="button" class="invoicing-btn-secondary" @click="onMobileFilterClear">
               {{ t('invoicing.filter_clear') }}
             </button>
-            <RouterLink v-if="localFirst" :to="receiptScanTo" class="invoicing-btn-secondary shrink-0">
+            <RouterLink v-if="localFirst" :to="receiptScanTo" class="invoicing-btn-accent shrink-0">
+              <InvoicingIcons name="qr-code" />
               {{ t('invoicing.receipt_scan_action') }}
             </RouterLink>
             <div class="relative">
