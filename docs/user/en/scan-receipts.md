@@ -30,7 +30,7 @@ If the camera of your computer cannot focus on a small QR code, scan the receipt
 
 The QR code works for one hour, and each receipt you send extends it, for at most 12 hours. A new QR code or **Stop scanning by phone** ends the previous one. If a code shown earlier or on another device still works, the page says so and lets you stop it. Anyone who has the code can send receipts to you, but cannot see your expenses. The receipts belong to the company whose page shows the code. Other pages only show how many receipts they cannot open and let you delete them, for example when someone sent you unwanted ones.
 
-You can close the page on your computer while you scan. The receipts wait for you for 7 days. If the phone loses its connection, keep its page open until the receipts are marked as sent. If eKasa did not confirm a receipt and its photo arrives after you added it, select **Save photo** to save it.
+You can close the page on your computer while you scan. The receipts wait for you for 7 days. If the phone loses its connection, keep its page open until the receipts are marked as sent. If eKasa did not confirm a receipt and its photo arrives after you added it, select **Save photo** to save it. If the phone sends another photo of a receipt that already has one, the page keeps the first one and shows the other the next time you open the page.
 
 ## What is saved
 

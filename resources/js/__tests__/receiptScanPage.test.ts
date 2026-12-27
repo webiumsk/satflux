@@ -318,6 +318,23 @@ describe('receipt scanning page', () => {
       expect(shown.size).toBe(0);
     });
 
+    it('keeps another photo of the receipt on the server, because the user has not seen it', async () => {
+      inbox([await sent(1, 9, { photo: true }), await sent(2, 9, { photo: true }), await sent(3, 1), await sent(4, 1, { photo: true }), await sent(5, 1, { photo: true })]);
+      const page = await visit(2);
+      await vi.waitFor(() => expect(page.text()).toContain('receipt_scan_photo_kept'));
+      const article = page.findAll('article')[1]!;
+      await article.get('input[type=date]').setValue('2026-12-20');
+      await article.get('input[type=number]').setValue('5');
+      await article.get('input[type=checkbox]').setValue(true);
+      await save(page);
+      expect(mocks.photo).toHaveBeenCalledTimes(1);
+      // The photos of a receipt that eKasa confirms are not needed.
+      expect(mocks.deleteItem.mock.calls.flat().sort()).toEqual([1, 3, 4, 5]);
+      await article.findAll('button').find((item) => item.text() === 'receipt_scan_remove')!.trigger('click');
+      await flushPromises();
+      expect(mocks.deleteItem.mock.calls.flat().sort()).toEqual([1, 2, 3, 4, 5]);
+    });
+
     it.each([false, true])('stores the photo when the visit that saved the expense ended before that, photo before the check %s', async (early) => {
       rows.value = [{ id: receiptExpenseId('company-a', okp(9)), companyId: 'company-a', status: 'paid', cancelledAt: null,
         internalNumber: 'N9', externalNumber: okp(9), supplierName: 'Shop', title: 'Shop', issueDate: '2026-12-20', total: '5.00', currency: 'EUR' }];
@@ -327,7 +344,9 @@ describe('receipt scanning page', () => {
       inbox([await sent(1, 9), await sent(2, 9, { photo: true })]);
       const page = await visit(1);
       if (early) {
-        await vi.waitFor(() => expect(page.text()).toContain('receipt_scan_photo_kept'));
+        await vi.waitFor(() => expect(preview(page)).toBeInstanceOf(File));
+        // Not promised before it is known whether the expense has a photo.
+        expect(page.text()).not.toContain('receipt_scan_photo_kept');
         checked(false);
       }
       // Whoever has the QR code can send a photo, so it is not added to a saved expense by itself.
@@ -376,7 +395,7 @@ describe('receipt scanning page', () => {
       mocks.complete.mockReturnValue(new Promise((resolve) => { checked = resolve; }));
       inbox([await sent(1, 1), await sent(2, 9), await sent(3, 9, { photo: true })]);
       const page = await visit(2);
-      await vi.waitFor(() => expect(page.text()).toContain('receipt_scan_photo_kept'));
+      await vi.waitFor(() => expect(preview(page)).toBeInstanceOf(File));
       let finish = (_value: unknown) => {};
       mocks.save.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
       await save(page);

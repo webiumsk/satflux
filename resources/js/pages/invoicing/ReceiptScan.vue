@@ -90,7 +90,7 @@
                 <button v-if="(entry.lookup === 'unavailable' || (entry.lookup === 'not_found' && !receiptIdentified(entry))) && entry.state === 'review'" type="button" class="invoicing-btn-secondary" :disabled="saving" @click="lookUp(entry)">
                   {{ t('invoicing.receipt_scan_verify_again') }}
                 </button>
-                <template v-if="photoOpen(entry)">
+                <template v-if="photoOpen(entry) && !savedBefore(entry)">
                   <span v-if="entry.photo" class="break-all text-gray-600">{{ t('invoicing.receipt_scan_photo_kept', { file: entry.photo.name }) }}</span>
                   <label class="invoicing-link cursor-pointer">
                     {{ t(entry.photo ? 'invoicing.receipt_scan_change_photo' : 'invoicing.receipt_scan_attach_photo') }}
@@ -164,6 +164,8 @@ const readingPhotos = ref(false);
 const saving = ref(false);
 /** Receipts whose copy on the server is being deleted. */
 const removing = ref(new Set<ScannedReceipt>());
+/** Copies on the server with a photo that the page does not show, because the receipt already had one. */
+const unseen = new Set<number>();
 type ScanQuota = { unlimited: boolean; free_remaining: number; purchased_credits: number; can_extract: boolean };
 const quota = ref<ScanQuota | null>(null);
 const notice = ref<{ text: string; warning: boolean } | null>(null);
@@ -222,6 +224,7 @@ function onSent({ code, photo }: SentReceipt, id: number) {
   if (outcome.status === 'unknown') return void inbox.discard([id]);
   const { entry } = outcome;
   entry.sentIds.push(id);
+  if (file && entry.photo && entry.photo !== file) unseen.add(id);
   if (outcome.status === 'added') return void (notice.value = { text: t('invoicing.receipt_phone_received'), warning: false });
   if (file && !entry.photo && entry.expenseId && receiptNeedsPhoto(entry)) {
     // The expense was saved before its photo arrived. Whoever has the QR code can send one, so the user decides.
@@ -233,12 +236,14 @@ function onSent({ code, photo }: SentReceipt, id: number) {
 
 /**
  * The receipt is saved, so the copies that a phone sent are no longer needed. One that could not be deleted comes
- * back on the next visit as a receipt that is already saved.
+ * back on the next visit as a receipt that is already saved, and so does another photo that the user has not seen.
  */
 function settle(entry: ScannedReceipt) {
   // A removal in progress deletes them itself and reports a failure.
   if (removing.value.has(entry)) return;
-  void inbox.discard(entry.sentIds.splice(0));
+  const kept = receiptNeedsPhoto(entry) ? entry.sentIds.filter((id) => unseen.has(id)) : [];
+  void inbox.discard(entry.sentIds.filter((id) => !kept.includes(id)));
+  entry.sentIds = kept;
 }
 
 /** A removed receipt would come back on the next visit, so it stays listed until its copies are deleted. */

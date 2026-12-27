@@ -156,13 +156,14 @@ The phone needs no session. `lang` applies only when the phone has no stored lan
   A page cannot tell it from a damaged one, so it shows only their number and deletes them when the user asks.
 - A phone never changes an expense by itself: its photo that arrives after the user selected **Add to expenses** waits
   for a click, even while the expense is still being written. Nothing checks that a photo belongs to its receipt, so the
-  page shows the photo itself for review before it can be saved.
+  page shows the photo itself for review before it can be saved. Another photo of a receipt that already has one is
+  not shown; its copy stays on the server and opens on the next visit.
 - **Stop scanning by phone** ends the link that the page shows. A working link whose QR code the page cannot show, for
   example after a reload, is announced and can be ended as well. Opening a link needs the plan;
   ending it, and reading and deleting received receipts, does not. Without the plan the page still shows the details
   of a verified receipt, but adding it needs the plan because it uses an extraction. A receipt that eKasa does not
   know, the only kind whose photo matters, can be added.
-- `INVOICING_RECEIPT_SCAN_PHONE=false` ends all links and refuses new ones, while received receipts stay readable. See
+- `INVOICING_RECEIPT_SCAN_PHONE=false` refuses all links, existing and new, while received receipts stay readable. See
   the rollback in [INVOICING_LOCAL_FIRST_ROLLOUT.md](INVOICING_LOCAL_FIRST_ROLLOUT.md#rollback).
 - API: `resources/js/services/api.ts` (`receiptScanApi`), `ReceiptScanInboxController`.
 

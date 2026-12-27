@@ -131,7 +131,9 @@ their tables.
 4. Run `./deploy.sh` (rebuild frontend).
 5. Run `php artisan optimize:clear` in the PHP container.
 
-When local-first is switched on again, remove `INVOICING_RECEIPT_SCAN_PHONE=false`.
+When local-first is switched on again, remove `INVOICING_RECEIPT_SCAN_PHONE=false`. The setting refuses QR codes but does
+not delete them: one shown shortly before step 1 would work again until its time runs out, at most 60 minutes after step 1.
+To remove the setting sooner, run `delete from receipt_scan_links;` first. Receipts already sent are not affected.
 
 Server PostgreSQL invoicing data from before rollout is **unchanged** (not deleted). Users who created data only in Evolu during local-first mode will not see it in server mode until you export/restore via recovery phrase again.
 
