@@ -5,11 +5,12 @@
       <p class="mt-1">{{ t('invoicing.expense_duplicate_advisory') }}</p>
       <ul class="mt-2 space-y-1">
         <li v-for="suggestion in suggestions" :key="suggestion.expense.id">
+          <!-- Only a tab with an opener gets the recovery phrase of this one; without it the page asks for the phrase. -->
           <RouterLink
             :to="{ name: 'invoicing-expense-show', params: { companyId, expenseId: suggestion.expense.id } }"
             class="font-medium underline"
             target="_blank"
-            rel="noopener noreferrer"
+            rel="opener"
           >{{ suggestion.expense.internal_number }}</RouterLink>
           · {{ suggestion.expense.external_number || suggestion.expense.title }}
           · {{ suggestion.expense.total }} {{ suggestion.expense.currency }}

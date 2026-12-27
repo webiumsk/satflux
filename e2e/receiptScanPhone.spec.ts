@@ -111,6 +111,13 @@ test('a phone sends receipts to the expenses on the computer', async ({ browser 
         await computer.getByRole('button', { name: 'Add to expenses (1)' }).click();
         await expect(receipts.getByText('Added to expenses', { exact: true })).toBeVisible({ timeout: 15_000 });
         await added;
+        // The new tab shows the expense without asking for the recovery phrase again.
+        const opened = computer.waitForEvent('popup');
+        await receipts.getByRole('link', { name: 'Open expense' }).click();
+        const expense = await opened;
+        await expect(expense.getByText('E2E Bakery').first()).toBeVisible({ timeout: 30_000 });
+        expect(new URL(expense.url()).pathname).toMatch(/\/expenses\/[\w-]+$/);
+        await expense.close();
 
         // Nothing is left on the server, so nothing comes back. Only a newly opened page asks from the beginning.
         const waiting = computer.waitForResponse(response => response.url().includes('/receipt-scan/items?after=0'));

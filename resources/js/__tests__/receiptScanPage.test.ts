@@ -94,6 +94,8 @@ describe('receipt scanning page', () => {
     expect(mocks.count.mock.calls[0]).toEqual([`scan company-a ${okp(1)}`]);
     expect(mocks.save).toHaveBeenCalledTimes(1);
     expect(page.text()).toContain('receipt_scan_quota4');
+    // Without an opener the new tab would ask for the recovery phrase.
+    expect(page.get('article router-link-stub').attributes()).toMatchObject({ target: '_blank', rel: 'opener' });
     expect(mocks.photo).not.toHaveBeenCalled();
   });
 
@@ -319,9 +321,11 @@ describe('receipt scanning page', () => {
     });
 
     it('keeps another photo of the receipt on the server, because the user has not seen it', async () => {
-      inbox([await sent(1, 9, { photo: true }), await sent(2, 9, { photo: true }), await sent(3, 1), await sent(4, 1, { photo: true }), await sent(5, 1, { photo: true })]);
+      const data = [await sent(1, 9, { photo: true }), await sent(2, 9, { photo: true }), await sent(3, 1), await sent(4, 1, { photo: true }), await sent(5, 1, { photo: true })];
+      mocks.items.mockResolvedValueOnce({ data, more: false, link: 'shown-elsewhere' });
       const page = await visit(2);
-      await vi.waitFor(() => expect(page.text()).toContain('receipt_scan_photo_kept'));
+      // The link is announced once everything the phone sent was read.
+      await vi.waitFor(() => expect(page.text()).toContain('receipt_phone_hidden'));
       const article = page.findAll('article')[1]!;
       await article.get('input[type=date]').setValue('2026-12-20');
       await article.get('input[type=number]').setValue('5');

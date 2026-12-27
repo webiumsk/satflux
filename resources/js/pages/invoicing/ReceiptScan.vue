@@ -78,7 +78,7 @@
 
               <p v-if="related(entry)" class="text-sm text-amber-800">
                 {{ t(`invoicing.${related(entry)!.key}`) }}
-                <RouterLink :to="showTo(related(entry)!.row.id)" target="_blank" rel="noopener noreferrer" class="font-medium underline">
+                <RouterLink :to="showTo(related(entry)!.row.id)" target="_blank" rel="opener" class="font-medium underline">
                   {{ related(entry)!.row.internalNumber }}
                 </RouterLink>
               </p>
@@ -100,7 +100,7 @@
                 <button v-if="entry.state === 'photo_failed' && entry.photo" type="button" class="invoicing-btn-secondary" :disabled="saving || removing.has(entry)" @click="retryPhoto(entry)">
                   {{ t('invoicing.receipt_scan_save_photo') }}
                 </button>
-                <RouterLink v-if="entry.expenseId" :to="showTo(entry.expenseId)" target="_blank" rel="noopener noreferrer" class="invoicing-link">
+                <RouterLink v-if="entry.expenseId" :to="showTo(entry.expenseId)" target="_blank" rel="opener" class="invoicing-link">
                   {{ t('invoicing.receipt_scan_open_expense') }}
                 </RouterLink>
               </div>
@@ -171,6 +171,7 @@ const quota = ref<ScanQuota | null>(null);
 const notice = ref<{ text: string; warning: boolean } | null>(null);
 
 const listTo = computed(() => ({ name: 'invoicing-expenses', params: { companyId: companyId.value } }));
+/** Opened in a new tab with rel="opener": only such a tab gets the recovery phrase of this one, others ask for it. */
 const showTo = (id: string) => ({ name: 'invoicing-expense-show', params: { companyId: companyId.value, expenseId: id } });
 
 const editable = (entry: ScannedReceipt) => !saving.value && !removing.value.has(entry) && entry.lookup !== 'waiting' && (entry.state === 'review' || entry.state === 'failed')
