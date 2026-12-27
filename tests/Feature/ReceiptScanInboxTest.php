@@ -11,6 +11,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class ReceiptScanInboxTest extends TestCase
@@ -26,6 +27,7 @@ class ReceiptScanInboxTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config(['invoicing.local_first' => true, 'invoicing.receipt_scan_phone' => true]);
         $this->user = $this->customer();
     }
 
@@ -103,11 +105,13 @@ class ReceiptScanInboxTest extends TestCase
     }
 
     #[Test]
-    public function switched_off_it_accepts_nothing_new_but_hands_over_what_was_sent(): void
+    #[TestWith(['invoicing.receipt_scan_phone'])]
+    #[TestWith(['invoicing.local_first'])]
+    public function switched_off_it_accepts_nothing_new_but_hands_over_what_was_sent(string $flag): void
     {
         $token = $this->open();
         $this->send($token)->assertCreated();
-        config(['invoicing.receipt_scan_phone' => false]);
+        config([$flag => false]);
 
         $this->send($token)->assertStatus(410);
         $this->withHeaders(['X-Receipt-Scan-Token' => $token])->getJson(self::PHONE.'link')->assertStatus(410);

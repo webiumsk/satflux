@@ -16,7 +16,8 @@ return [
     |--------------------------------------------------------------------------
     | Receipts sent by a phone
     |--------------------------------------------------------------------------
-    | When false, no phone can send receipts and no new QR code can be created.
+    | When false, or when local_first above is false, no phone can send receipts
+    | and no new QR code can be created.
     | Receipts already sent stay readable. Used before a rollback of local-first.
     */
 

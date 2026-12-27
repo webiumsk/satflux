@@ -31,7 +31,7 @@ class ReceiptScanInboxController extends Controller
     /** Computer: a new link replaces the previous one, so an old QR code stops working. */
     public function openLink(Request $request): JsonResponse
     {
-        abort_unless((bool) config('invoicing.receipt_scan_phone'), 503, 'receipt_scan_phone_off');
+        abort_unless(ReceiptScanLink::enabled(), 503, 'receipt_scan_phone_off');
         /** @var User $user */
         $user = $request->user();
         $token = Str::random(40);

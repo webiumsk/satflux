@@ -7,7 +7,7 @@ import type { EkasaCode } from '@/utils/ekasaReceipt';
 import { deriveReceiptScanSecretKey, parseReceiptScanFragment, receiptScanUrl, sealReceipt } from '@/services/receiptScanLink';
 
 const mocks = vi.hoisted(() => ({ lookup: vi.fn(), count: vi.fn(), quota: vi.fn(), save: vi.fn(), photo: vi.fn(), update: vi.fn(), complete: vi.fn(),
-  items: vi.fn(), openLink: vi.fn(), closeLink: vi.fn(), deleteItem: vi.fn() }));
+  phrase: vi.fn(), items: vi.fn(), openLink: vi.fn(), closeLink: vi.fn(), deleteItem: vi.fn() }));
 const PHRASE = 'abandon '.repeat(11) + 'about';
 const LINK = 'link-1';
 const company = ref('company-a');
@@ -28,7 +28,7 @@ vi.mock('@/evolu/receiptExpenseImport', async (original) => ({
 vi.mock('@/evolu/client', async () => ({ ...(await import('./expenseReconciliationTestSupport')).expenseTestQueryExports(), allContactsQuery: 'ui:contact' }));
 vi.mock('@/services/api', () => ({ invoicingApi: { expenses: { ephemeral: { countReceiptScan: mocks.count, isdocQuota: mocks.quota } } },
   receiptScanApi: { items: mocks.items, openLink: mocks.openLink, closeLink: mocks.closeLink, deleteItem: mocks.deleteItem } }));
-vi.mock('@/services/accountSeed', async (original) => ({ ...(await original<typeof import('@/services/accountSeed')>()), getStoredAccountMnemonic: () => PHRASE }));
+vi.mock('@/services/accountSeed', async (original) => ({ ...(await original<typeof import('@/services/accountSeed')>()), getStoredAccountMnemonic: () => mocks.phrase() }));
 vi.mock('@/utils/receiptPhoto', () => ({ readPhotoCodes: vi.fn(), compactReceiptPhoto: async (file: File) => file }));
 vi.mock('@/utils/ekasaReceipt', async (original) => ({ ...(await original<typeof import('@/utils/ekasaReceipt')>()), lookupEkasaReceipt: mocks.lookup }));
 
@@ -76,6 +76,7 @@ enableAutoUnmount(afterEach);
 beforeEach(() => {
   Object.values(mocks).forEach((mock) => mock.mockReset());
   company.value = 'company-a';
+  mocks.phrase.mockReturnValue(PHRASE);
   mocks.items.mockResolvedValue({ data: [], more: false, link: null });
   mocks.deleteItem.mockResolvedValue(undefined);
   rows.value = [];
@@ -433,6 +434,15 @@ describe('receipt scanning page', () => {
       answer({ id: LINK, token: 'a'.repeat(40), expires_at: '' });
       await flushPromises();
       expect(mocks.items).not.toHaveBeenCalled();
+    });
+
+    it('does not end a working link when the new QR code could not be shown', async () => {
+      const page = await scan();
+      mocks.phrase.mockReturnValueOnce(null);
+      await button(page, 'receipt_phone_start').trigger('click');
+      await flushPromises();
+      expect(mocks.openLink).not.toHaveBeenCalled();
+      expect(page.text()).toContain('receipt_phone_failed');
     });
 
     it('leaves the receipts of another company for its own page', async () => {

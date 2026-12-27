@@ -84,6 +84,8 @@ export function useReceiptInbox(companyId: Ref<string>, receive: (receipt: SentR
         opening.value = true;
         failed.value = null;
         try {
+            // A new link ends the previous one, so do not ask for one whose QR code could not be shown.
+            if (!getStoredAccountMnemonic()) throw new Error("recovery_phrase_unavailable");
             const company = companyId.value;
             const { id, token } = await receiptScanApi.openLink();
             if (disposed || company !== companyId.value) return;

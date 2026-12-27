@@ -32,6 +32,12 @@ class ReceiptScanLink extends Model
 
     protected $casts = ['expires_at' => 'datetime'];
 
+    /** Without local-first invoicing the page that takes the receipts over is closed, so none may be sent. */
+    public static function enabled(): bool
+    {
+        return config('invoicing.local_first') && config('invoicing.receipt_scan_phone');
+    }
+
     /**
      * Links that accept receipts now; none while phone scanning is switched off.
      *
@@ -39,7 +45,7 @@ class ReceiptScanLink extends Model
      */
     public static function active(): Builder
     {
-        return self::query()->where('expires_at', '>', now())->unless(config('invoicing.receipt_scan_phone'), fn (Builder $none) => $none->whereKey([]));
+        return self::query()->where('expires_at', '>', now())->unless(self::enabled(), fn (Builder $none) => $none->whereKey([]));
     }
 
     /** @return Builder<self> */

@@ -108,7 +108,8 @@ docker compose -f docker-compose.standalone.yml --env-file .env.standalone exec 
 3. **Pro user** - open Invoicing: companies load from Evolu; create company works after relay sync settles.
 4. **Recovery phrase** - sign out, restore with phrase on a second browser profile: companies appear after sync (wait up to ~45 s).
 5. **WooCommerce** (if used) - create document with `INVOICING_LOCAL_FIRST=true` routes to inbox integration, not legacy `BusinessDocument` rows.
-6. **Relay** - browser Network tab: WebSocket to `wss://free.evoluhq.com` (or your `VITE_EVOLU_RELAY_URL`) connects without errors.
+6. **Scanning by phone** - Expenses, **Scan receipts**, **Scan by phone** shows a QR code. If the QR code cannot be created, check that `INVOICING_LOCAL_FIRST=true` is set too; the `VITE_` flag alone only opens the page.
+7. **Relay** - browser Network tab: WebSocket to `wss://free.evoluhq.com` (or your `VITE_EVOLU_RELAY_URL`) connects without errors.
 
 ### D. Reverse proxy / CSP
 
