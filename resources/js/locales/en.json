@@ -547,7 +547,7 @@
     "receipt_scan_photo_unread": "No receipt QR code could be read from: {files}",
     "receipt_scan_code_label": "Receipt code",
     "receipt_scan_code_add": "Add",
-    "receipt_scan_code_hint": "For a handheld code reader, or type the UID printed on the receipt.",
+    "receipt_scan_code_hint": "Type the UID printed on the receipt, or use a USB QR code scanner.",
     "receipt_scan_privacy": "Your browser sends the receipt code directly to the Slovak Financial Administration to verify it. Photos are read in your browser and are not sent to it or to Satflux for reading.",
     "receipt_scan_empty": "Scanned receipts will appear here.",
     "receipt_scan_select": "Add this receipt to expenses",

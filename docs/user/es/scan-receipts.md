@@ -2,7 +2,7 @@
 title: Escanear recibos
 category: invoicing
 order: 14
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 
 # Escanear recibos
@@ -15,7 +15,7 @@ Añada a sus gastos los recibos de cajas eslovacas eKasa sin teclearlos. El cód
 2. Lea el código de una de estas formas:
    - **Activar cámara** y sostener el código QR del recibo delante de la cámara. Puede mostrar un recibo tras otro.
    - **Subir fotos** - puede elegir varias fotos a la vez.
-   - En el campo **Código del recibo**, use un lector de mano o escriba el UID impreso en el recibo.
+   - En el campo **Código del recibo**, escriba el UID impreso en el recibo o use un lector USB de códigos QR, como los de las cajas de las tiendas: haga clic en el campo y lea el código.
 3. Revise el proveedor, la fecha y el importe. Puede modificarlos.
 4. Seleccione **Añadir a los gastos**. Hasta entonces, los recibos solo existen en esta página.
 

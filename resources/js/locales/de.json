@@ -547,7 +547,7 @@
     "receipt_scan_photo_unread": "Kein Beleg-QR-Code lesbar in: {files}",
     "receipt_scan_code_label": "Belegcode",
     "receipt_scan_code_add": "Hinzufügen",
-    "receipt_scan_code_hint": "Für einen Handscanner, oder geben Sie die auf dem Beleg gedruckte UID ein.",
+    "receipt_scan_code_hint": "Geben Sie die auf dem Beleg gedruckte UID ein oder verwenden Sie einen USB-Scanner für QR-Codes.",
     "receipt_scan_privacy": "Ihr Browser sendet den Belegcode zur Prüfung direkt an die slowakische Finanzverwaltung. Fotos liest Ihr Browser; zum Auslesen werden sie weder dorthin noch an Satflux gesendet.",
     "receipt_scan_empty": "Hier erscheinen die gescannten Belege.",
     "receipt_scan_select": "Diesen Beleg zu den Ausgaben hinzufügen",

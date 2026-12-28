@@ -3608,7 +3608,7 @@
     "receipt_scan_photo_unread": "No se pudo leer el código QR del recibo en: {files}",
     "receipt_scan_code_label": "Código del recibo",
     "receipt_scan_code_add": "Añadir",
-    "receipt_scan_code_hint": "Para un lector de códigos de mano, o escriba el UID impreso en el recibo.",
+    "receipt_scan_code_hint": "Escriba el UID impreso en el recibo o use un lector USB de códigos QR.",
     "receipt_scan_privacy": "Su navegador envía el código del recibo directamente a la Administración Financiera eslovaca para verificarlo. Las fotos se leen en su navegador y no se envían a ella ni a Satflux para su lectura.",
     "receipt_scan_empty": "Aquí aparecerán los recibos escaneados.",
     "receipt_scan_select": "Añadir este recibo a los gastos",

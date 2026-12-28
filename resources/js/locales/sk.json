@@ -547,7 +547,7 @@
     "receipt_scan_photo_unread": "QR kód bločku sa nepodarilo prečítať z: {files}",
     "receipt_scan_code_label": "Kód bločku",
     "receipt_scan_code_add": "Pridať",
-    "receipt_scan_code_hint": "Pre ručnú čítačku kódov, alebo prepíšte UID vytlačené na bločku.",
+    "receipt_scan_code_hint": "Prepíšte UID vytlačené na bločku alebo použite USB čítačku QR kódov.",
     "receipt_scan_privacy": "Váš prehliadač posiela kód bločku na overenie priamo Finančnej správe SR. Fotky číta váš prehliadač a na prečítanie sa neposielajú jej ani Satfluxu.",
     "receipt_scan_empty": "Tu sa zobrazia naskenované bločky.",
     "receipt_scan_select": "Pridať tento bloček do nákladov",
