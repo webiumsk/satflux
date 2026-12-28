@@ -52,6 +52,6 @@ Each receipt with details from eKasa that you add to expenses uses one extractio
 
 ## Privacy
 
-Your browser sends the receipt code directly to the Slovak Financial Administration, not through Satflux. Satflux receives only a number that counts the receipt once, never the receipt code or its details. It is created with your key, so Satflux cannot tell which receipt it stands for. The QR code on a photo is read in your browser. Receipts from a phone, including photos, are encrypted on the phone and only your devices with the recovery phrase can read them. Satflux stores them encrypted until you add or remove them, for at most 7 days. The saved expense and photo are part of your encrypted data.
+Your browser sends the receipt code directly to the Slovak Financial Administration, not through Satflux. Satflux receives only a number that counts the receipt once, never the receipt code or its details. It is created with your key, so Satflux cannot tell which receipt it stands for. The QR code on a photo is read in your browser. Receipts from a phone, including photos, are encrypted on the phone and only your devices with the recovery phrase can read them. Satflux stores them encrypted until you add or remove them. Otherwise it deletes them automatically after 7 days. The saved expense and photo are part of your encrypted data.
 
 Scanning is available with local-first invoicing. Add receipts from other countries as ordinary expenses.

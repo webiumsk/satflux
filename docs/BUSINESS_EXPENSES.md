@@ -148,7 +148,8 @@ The phone needs no session. `lang` applies only when the phone has no stored lan
   the receipt therefore opens only in the company that showed the QR code. The server sees the user, the link, the
   time and the size of a receipt.
 - `receipt_scan_links`: one link per user, valid for 60 minutes, extended by each upload up to 12 hours.
-  `receipt_scan_items`: at most 300 items and 60 MB per user, removed after 7 days by the scheduled `model:prune`.
+  `receipt_scan_items`: at most 300 items and 60 MB per user, deleted by the hourly `model:prune` once they
+  are 7 days old. Until it runs, they stay readable.
 - The computer asks for new items every 4 seconds while a link of the account works, otherwise every 30 seconds, and
   looks the receipt up at eKasa itself; the phone's answer only informs the person scanning. The content is deleted from the server after the
   expense is written or before the receipt disappears from the list. An empty row keeps the id from the phone, so a

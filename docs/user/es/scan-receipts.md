@@ -52,6 +52,6 @@ Cada recibo con datos de eKasa que añade a los gastos usa una extracción del m
 
 ## Privacidad
 
-Su navegador envía el código del recibo directamente a la Administración Financiera eslovaca, no a través de Satflux. Satflux solo recibe un número que cuenta el recibo una vez, nunca el código del recibo ni sus datos. Se crea con su clave, por lo que Satflux no puede saber a qué recibo corresponde. El código QR de una foto se lee en su navegador. Los recibos del teléfono, incluidas las fotos, se cifran en el teléfono y solo pueden leerlos sus dispositivos con la frase de recuperación. Satflux los guarda cifrados hasta que los añada o los quite, como máximo 7 días. El gasto guardado y la foto forman parte de sus datos cifrados.
+Su navegador envía el código del recibo directamente a la Administración Financiera eslovaca, no a través de Satflux. Satflux solo recibe un número que cuenta el recibo una vez, nunca el código del recibo ni sus datos. Se crea con su clave, por lo que Satflux no puede saber a qué recibo corresponde. El código QR de una foto se lee en su navegador. Los recibos del teléfono, incluidas las fotos, se cifran en el teléfono y solo pueden leerlos sus dispositivos con la frase de recuperación. Satflux los guarda cifrados hasta que los añada o los quite. Si no, los elimina automáticamente después de 7 días. El gasto guardado y la foto forman parte de sus datos cifrados.
 
 El escaneo está disponible con la facturación local. Añada los recibos de otros países como gastos normales.

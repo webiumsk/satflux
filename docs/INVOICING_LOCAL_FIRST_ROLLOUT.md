@@ -119,22 +119,32 @@ Satflux Reverb (`wss://your-domain/...`) is separate from Evolu relay.
 
 ## Rollback
 
-Without local-first the scanning page is closed, so receipts sent by phones must be taken over first. Do not roll back
-their tables.
+Without local-first the scanning page is closed, so receipts sent by phones must be taken over first. Do not reverse
+these migrations, also in an emergency:
+
+- `2026_12_24_100000_create_receipt_scan_inbox_tables` - reversing it deletes the waiting receipts.
+- `2026_12_26_200000_add_link_id_to_receipt_scan_items_table` - reversing it deletes the link ids, without which no
+  waiting receipt can be opened.
+
+To roll back:
 
 1. Set `INVOICING_RECEIPT_SCAN_PHONE=false` in `.env.standalone` and run `./deploy.sh`. No QR code accepts receipts any
    more and no new one can be created. Receipts already sent stay readable. To check it, select **Scan by phone**: the QR
    code cannot be created.
 2. Ask users to add the waiting receipts to their expenses. Continue when
-   `select count(*) from receipt_scan_items where size > 0;` returns 0. Receipts that nobody takes over are deleted
-   7 days after they were sent, so this is at most 7 days after step 1.
+   `select count(*) from receipt_scan_items where size > 0;` returns 0. The hourly cleanup deletes
+   receipts that nobody takes over once they are 7 days old. If some are left 8 days after step 1, the cleanup does not
+   run: check the scheduler.
 3. Set `VITE_INVOICING_LOCAL_FIRST=false` and `INVOICING_LOCAL_FIRST=false` in `.env.standalone`.
 4. Run `./deploy.sh` (rebuild frontend).
 5. Run `php artisan optimize:clear` in the PHP container.
 
-The same applies before deploying a release without phone scanning. If such a release is already running, waiting receipts
-stay in the database but nobody can open them: deploy a release with phone scanning again, with both local-first flags
-set to `true`, and follow the steps above.
+The same applies before deploying a release without phone scanning.
+
+If a failure forces you to deploy such a release first, change only the code and keep both migrations. Waiting receipts
+stay in the database, but nobody can open them. Then deploy a release with phone scanning again, with both local-first
+flags set to `true`, and follow the steps above. Do so before the receipts are 7 days old: its first hourly cleanup
+deletes the older ones.
 
 When local-first is switched on again, remove `INVOICING_RECEIPT_SCAN_PHONE=false`. The setting refuses QR codes but does
 not delete them: one shown shortly before step 1 would work again until its time runs out, at most 60 minutes after step 1.

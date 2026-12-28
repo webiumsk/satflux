@@ -52,6 +52,6 @@ Každý bloček s údajmi z eKasa, ktorý pridáte do nákladov, použije jedno 
 
 ## Súkromie
 
-Kód bločku posiela na overenie váš prehliadač priamo Finančnej správe SR, nie cez Satflux. Satflux dostane iba číslo, podľa ktorého sa bloček započíta raz, nikdy nie kód bločku ani jeho údaje. Číslo vzniká s vaším kľúčom, preto Satflux nevie, ku ktorému bločku patrí. QR kód na fotke číta váš prehliadač. Bločky z telefónu vrátane fotiek sa zašifrujú v telefóne a prečítajú ich iba vaše zariadenia s obnovovacou frázou. Satflux ich uchováva zašifrované, kým ich nepridáte alebo neodstránite, najviac 7 dní. Uložený náklad aj fotka patria medzi vaše šifrované údaje.
+Kód bločku posiela na overenie váš prehliadač priamo Finančnej správe SR, nie cez Satflux. Satflux dostane iba číslo, podľa ktorého sa bloček započíta raz, nikdy nie kód bločku ani jeho údaje. Číslo vzniká s vaším kľúčom, preto Satflux nevie, ku ktorému bločku patrí. QR kód na fotke číta váš prehliadač. Bločky z telefónu vrátane fotiek sa zašifrujú v telefóne a prečítajú ich iba vaše zariadenia s obnovovacou frázou. Satflux ich uchováva zašifrované, kým ich nepridáte alebo neodstránite. Inak ich po 7 dňoch automaticky vymaže. Uložený náklad aj fotka patria medzi vaše šifrované údaje.
 
 Skenovanie je dostupné pri lokálnej fakturácii. Bločky z iných krajín pridajte ako bežný náklad.

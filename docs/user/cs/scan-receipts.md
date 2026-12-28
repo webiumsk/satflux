@@ -52,6 +52,6 @@ Každá účtenka s údaji z eKasa, kterou přidáte do nákladů, použije jedn
 
 ## Soukromí
 
-Kód účtenky posílá k ověření váš prohlížeč přímo Finanční správě SR, ne přes Satflux. Satflux dostane jen číslo, podle kterého se účtenka započítá jednou, nikdy ne kód účtenky ani její údaje. Číslo vzniká s vaším klíčem, proto Satflux neví, ke které účtence patří. QR kód na fotce čte váš prohlížeč. Účtenky z telefonu včetně fotek se zašifrují v telefonu a přečtou je jen vaše zařízení s obnovovací frází. Satflux je uchovává zašifrované, dokud je nepřidáte nebo neodstraníte, nejvýše 7 dní. Uložený náklad i fotka patří mezi vaše šifrované údaje.
+Kód účtenky posílá k ověření váš prohlížeč přímo Finanční správě SR, ne přes Satflux. Satflux dostane jen číslo, podle kterého se účtenka započítá jednou, nikdy ne kód účtenky ani její údaje. Číslo vzniká s vaším klíčem, proto Satflux neví, ke které účtence patří. QR kód na fotce čte váš prohlížeč. Účtenky z telefonu včetně fotek se zašifrují v telefonu a přečtou je jen vaše zařízení s obnovovací frází. Satflux je uchovává zašifrované, dokud je nepřidáte nebo neodstraníte. Jinak je po 7 dnech automaticky smaže. Uložený náklad i fotka patří mezi vaše šifrované údaje.
 
 Skenování je dostupné při lokální fakturaci. Účtenky z jiných zemí přidejte jako běžný náklad.
