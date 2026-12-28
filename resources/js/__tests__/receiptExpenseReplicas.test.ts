@@ -68,7 +68,7 @@ describe('a receipt saved on two devices that do not see each other', () => {
   /** An offline code, scanned once with and once without an answer from eKasa. */
   const scanned = (changes: Partial<ScannedReceipt> = {}): ScannedReceipt => ({
     key: OKP, code: parseEkasaCode(`${OKP}:88812345678900001:261213101500:42:190.30`)!, lookup: 'unavailable', receipt: null,
-    supplierName: 'Synthetic Shop', issueDate: '2026-12-13', total: '190.30', selected: true, photo: null, state: 'review',
+    supplierName: 'Synthetic Shop', issueDate: '2026-12-13', total: '190.30', selected: true, photo: null, sentIds: [], state: 'review',
     expenseId: null, errorKey: null, ...changes,
   });
   const answered = scanned({ lookup: 'found', receipt: { receiptId: `O-${'A1'.repeat(16)}`, sellerCode: OKP, kind: 'purchase',

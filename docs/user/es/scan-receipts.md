@@ -2,7 +2,7 @@
 title: Escanear recibos
 category: invoicing
 order: 14
-updated: 2026-12-25
+updated: 2026-12-27
 ---
 
 # Escanear recibos
@@ -19,7 +19,18 @@ Añada a sus gastos los recibos de cajas eslovacas eKasa sin teclearlos. El cód
 3. Revise el proveedor, la fecha y el importe. Puede modificarlos.
 4. Seleccione **Añadir a los gastos**. Hasta entonces, los recibos solo existen en esta página.
 
-Si la cámara del ordenador no enfoca un código QR pequeño, haga una foto con el teléfono y súbala.
+Si la cámara del ordenador no enfoca un código QR pequeño, escanee los recibos con el teléfono.
+
+## Escanear con el teléfono
+
+1. En la página de escaneo del ordenador, seleccione **Escanear con el teléfono**. Aparece un código QR.
+2. Escanéelo con la cámara del teléfono y abra el enlace. El teléfono no necesita ninguna aplicación ni iniciar sesión.
+3. Active la cámara en el teléfono y escanee un recibo tras otro, o seleccione **Hacer una foto de un recibo**. Para enviar fotos que ya tiene, seleccione **Subir fotos**. Si eKasa no confirma un recibo, el teléfono pide una foto.
+4. Revise los recibos en el ordenador y seleccione **Añadir a los gastos**. Aparecen allí en unos segundos.
+
+El código QR funciona durante una hora y cada recibo enviado lo prolonga, hasta un máximo de 12 horas. Un código QR nuevo o **Terminar el escaneo con el teléfono** anula el anterior. Si todavía funciona un código mostrado antes o en otro dispositivo, la página lo indica y permite anularlo. Quien tenga el código puede enviarle recibos, pero no ve sus gastos. Los recibos pertenecen a la empresa en cuya página se mostró el código. Las páginas de otras empresas solo muestran cuántos recibos no pueden abrir y permiten eliminarlos, por ejemplo si alguien le envió recibos no deseados.
+
+Puede cerrar la página del ordenador mientras escanea. Los recibos le esperan durante 7 días. Si el teléfono pierde la conexión, mantenga abierta su página hasta que los recibos aparezcan como enviados. Si eKasa no confirmó un recibo y su foto llega después de añadirlo, seleccione **Guardar foto** para guardarla. Si el teléfono envía otra foto de un recibo que ya tiene una, la página conserva la primera. Si el recibo necesita una foto, la otra aparece cuando vuelva a abrir la página después de añadir el recibo. Para usarla, guarde la imagen de la página y adjúntela al gasto.
 
 ## Qué se guarda
 
@@ -33,7 +44,7 @@ Un recibo que ya está entre los gastos de la empresa no se añade otra vez. La 
 
 ## Foto del recibo
 
-La foto solo se guarda cuando los datos no están confirmados: eKasa no encontró el recibo, no respondió, o usted cambió la fecha o el importe. Entonces se guarda con el gasto una versión reducida de la foto subida; si escaneó el código con la cámara, puede adjuntar una. Si la foto no se guardó, por ejemplo porque cerró la página, vuelva a escanear el recibo y la página le ofrecerá añadirla. La foto de un recibo que coincide con eKasa no se guarda. Pregunte a su contable si los datos de eKasa bastan como justificante.
+La foto solo se guarda cuando los datos no están confirmados: eKasa no encontró el recibo, no respondió, o usted cambió la fecha o el importe. Entonces se guarda con el gasto una versión reducida de la foto subida; si escaneó el código con la cámara, puede adjuntar una. La página muestra la foto antes de guardarla; selecciónela para ampliarla. Compruebe que muestra este recibo, sobre todo si llegó del teléfono, porque Satflux no lo compara. Si la foto no se guardó, por ejemplo porque cerró la página, vuelva a escanear el recibo y la página le ofrecerá añadirla. La foto de un recibo que coincide con eKasa no se guarda. Pregunte a su contable si los datos de eKasa bastan como justificante.
 
 ## Límite de extracciones
 
@@ -41,6 +52,6 @@ Cada recibo con datos de eKasa que añade a los gastos usa una extracción del m
 
 ## Privacidad
 
-Su navegador envía el código del recibo directamente a la Administración Financiera eslovaca, no a través de Satflux. Satflux solo recibe un número que cuenta el recibo una vez, nunca el código del recibo ni sus datos. Se crea con su clave, por lo que Satflux no puede saber a qué recibo corresponde. El código QR de una foto se lee en su navegador. El gasto guardado y la foto forman parte de sus datos cifrados.
+Su navegador envía el código del recibo directamente a la Administración Financiera eslovaca, no a través de Satflux. Satflux solo recibe un número que cuenta el recibo una vez, nunca el código del recibo ni sus datos. Se crea con su clave, por lo que Satflux no puede saber a qué recibo corresponde. El código QR de una foto se lee en su navegador. Los recibos del teléfono, incluidas las fotos, se cifran en el teléfono y solo pueden leerlos sus dispositivos con la frase de recuperación. Satflux los guarda cifrados hasta que los añada o los quite. Si no, los elimina automáticamente después de 7 días. El gasto guardado y la foto forman parte de sus datos cifrados.
 
 El escaneo está disponible con la facturación local. Añada los recibos de otros países como gastos normales.

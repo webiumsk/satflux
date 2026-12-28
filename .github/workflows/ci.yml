@@ -318,6 +318,7 @@ jobs:
           {
             echo "DB_DATABASE=${{ github.workspace }}/database/e2e.sqlite"
             echo "VITE_INVOICING_LOCAL_FIRST=true"
+            echo "INVOICING_LOCAL_FIRST=true"
             echo "VITE_EVOLU_RELAY_URL="
             echo "BTCPAY_BASE_URL=http://localhost:14142"
             echo "BTCPAY_API_KEY=stub-server-key"

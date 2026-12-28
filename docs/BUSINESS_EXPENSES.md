@@ -135,6 +135,43 @@ validated, requests run one at a time with two retries, and a receipt with an of
 - The camera policy belongs to the document response. A camera route needs `meta.camera` in the router and
   its path in the `$satflux_camera_allowlist` map of `docker/nginx/prod.conf` and `standalone.conf`.
 
+### Scanning by phone
+
+The computer shows a QR code with the address `/receipt-scan?lang=<locale>#<token>.<public key>.<company id>`.
+The phone needs no session. `lang` applies only when the phone has no stored language.
+
+- The fragment never reaches the server in a page request. The token is a bearer permission to add receipts, sent in
+  the `X-Receipt-Scan-Token` header; the server stores only its hash. It cannot read or delete anything.
+- The phone seals `{company, code, photo}` for the public key (`resources/js/services/sealedBox.ts`). The key pair
+  is derived from the recovery phrase, the company and the id of the link, so every device of the account opens the
+  receipts and a new QR code does not make waiting ones unreadable. The server records which link admitted a receipt;
+  the receipt therefore opens only in the company that showed the QR code. The server sees the user, the link, the
+  time and the size of a receipt.
+- `receipt_scan_links`: one link per user, valid for 60 minutes, extended by each upload up to 12 hours.
+  `receipt_scan_items`: at most 300 items and 60 MB per user, deleted by the hourly `model:prune` once they
+  are 7 days old. Until it runs, they stay readable.
+- The computer asks for new items every 4 seconds while a link of the account works, otherwise every 30 seconds, and
+  looks the receipt up at eKasa itself; the phone's answer only informs the person scanning. The content is deleted from the server after the
+  expense is written or before the receipt disappears from the list. An empty row keeps the id from the phone, so a
+  repeated upload does not bring the receipt back. An item of another company stays for the scanning page of that company.
+  A page cannot tell it from a damaged one, so it shows only their number and deletes them when the user asks.
+- A phone never changes an expense by itself: its photo that arrives after the user selected **Add to expenses** waits
+  for a click, even while the expense is still being written. Nothing checks that a photo belongs to its receipt, so the
+  page shows the photo itself for review before it can be saved. Another photo of a receipt that already has one is
+  not shown. If the receipt needs a photo, that copy outlives the saved expense and a later visit shows it, without
+  offering to save it: the page cannot tell it from the saved one that could not be deleted. Otherwise it is deleted.
+- **Stop scanning by phone** ends the link that the page shows. A working link whose QR code the page cannot show, for
+  example after a reload, is announced and can be ended as well. Opening a link needs the plan;
+  ending it, and reading and deleting received receipts, does not. Without the plan the page still shows the details
+  of a verified receipt, but adding it needs the plan because it uses an extraction. A receipt that eKasa does not
+  know, the only kind whose photo matters, can be added.
+- A new link ends the previous one at once, so a page that is left before the answer arrives has ended it without
+  showing a QR code. Sent receipts are safe; the user opens another link.
+- `INVOICING_RECEIPT_SCAN_PHONE=false` refuses all links, existing and new, while received receipts stay readable.
+  `INVOICING_LOCAL_FIRST` other than `true` does the same, because without local-first the scanning page is closed. See
+  the rollback in [INVOICING_LOCAL_FIRST_ROLLOUT.md](INVOICING_LOCAL_FIRST_ROLLOUT.md#rollback).
+- API: `resources/js/services/api.ts` (`receiptScanApi`), `ReceiptScanInboxController`.
+
 ## Later
 
 - Bulk extract on list

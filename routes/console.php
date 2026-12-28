@@ -2,6 +2,8 @@
 
 use App\Jobs\ProcessMonthlyExports;
 use App\Models\EmailVerificationChallenge;
+use App\Models\ReceiptScanItem;
+use App\Models\ReceiptScanLink;
 use Illuminate\Support\Facades\Schedule;
 
 // Check subscription statuses daily at 2 AM
@@ -133,7 +135,7 @@ Schedule::command('wallet-connections:learn-payees')
     ->withoutOverlapping()
     ->runInBackground();
 
-Schedule::command('model:prune', ['--model' => [EmailVerificationChallenge::class]])
+Schedule::command('model:prune', ['--model' => [EmailVerificationChallenge::class, ReceiptScanLink::class, ReceiptScanItem::class]])
     ->hourly()
     ->withoutOverlapping();
 

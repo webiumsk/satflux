@@ -18,6 +18,16 @@ describe("companyInviteSeal", () => {
         expect(opened).toBe(secret);
     });
 
+    it("opens an invitation sealed before the sealing code was shared with receipt scanning", async () => {
+        const sealed = {
+            v: 1 as const,
+            epkB64: "42faSAC6Cg8+K0mrK80Vf3+dv8xW7HS08K11igMVAHo=",
+            ivB64: "f7XI4/4tQDXJG0o6",
+            ctB64: "3cr+89RJKhaTY98izL4vQSvRBqaR2IM/c3rPXJB7",
+        };
+        expect(await openCompanyInviteSecret(new Uint8Array(32).fill(7), sealed)).toBe("made-up secret");
+    });
+
     it("produces a fresh ephemeral key per seal (no deterministic reuse)", async () => {
         const { pubHex } = recipient();
         const a = await sealCompanyInviteSecret(pubHex, "same-secret");

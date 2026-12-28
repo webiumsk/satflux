@@ -108,7 +108,8 @@ docker compose -f docker-compose.standalone.yml --env-file .env.standalone exec 
 3. **Pro user** - open Invoicing: companies load from Evolu; create company works after relay sync settles.
 4. **Recovery phrase** - sign out, restore with phrase on a second browser profile: companies appear after sync (wait up to ~45 s).
 5. **WooCommerce** (if used) - create document with `INVOICING_LOCAL_FIRST=true` routes to inbox integration, not legacy `BusinessDocument` rows.
-6. **Relay** - browser Network tab: WebSocket to `wss://free.evoluhq.com` (or your `VITE_EVOLU_RELAY_URL`) connects without errors.
+6. **Scanning by phone** - Expenses, **Scan receipts**, **Scan by phone** shows a QR code. If the QR code cannot be created, check that `INVOICING_LOCAL_FIRST=true` is set too; the `VITE_` flag alone only opens the page.
+7. **Relay** - browser Network tab: WebSocket to `wss://free.evoluhq.com` (or your `VITE_EVOLU_RELAY_URL`) connects without errors.
 
 ### D. Reverse proxy / CSP
 
@@ -118,9 +119,36 @@ Satflux Reverb (`wss://your-domain/...`) is separate from Evolu relay.
 
 ## Rollback
 
-1. Set `VITE_INVOICING_LOCAL_FIRST=false` and `INVOICING_LOCAL_FIRST=false` in `.env.standalone`.
-2. Run `./deploy.sh` (rebuild frontend).
-3. Run `php artisan optimize:clear` in the PHP container.
+Without local-first the scanning page is closed, so receipts sent by phones must be taken over first. Do not reverse
+these migrations, also in an emergency:
+
+- `2026_12_24_100000_create_receipt_scan_inbox_tables` - reversing it deletes the waiting receipts.
+- `2026_12_26_200000_add_link_id_to_receipt_scan_items_table` - reversing it deletes the link ids, without which no
+  waiting receipt can be opened.
+
+To roll back:
+
+1. Set `INVOICING_RECEIPT_SCAN_PHONE=false` in `.env.standalone` and run `./deploy.sh`. No QR code accepts receipts any
+   more and no new one can be created. Receipts already sent stay readable. To check it, select **Scan by phone**: the QR
+   code cannot be created.
+2. Ask users to add the waiting receipts to their expenses. Continue when
+   `select count(*) from receipt_scan_items where size > 0;` returns 0. The hourly cleanup deletes
+   receipts that nobody takes over once they are 7 days old. If some are left 8 days after step 1, the cleanup does not
+   run: check the scheduler.
+3. Set `VITE_INVOICING_LOCAL_FIRST=false` and `INVOICING_LOCAL_FIRST=false` in `.env.standalone`.
+4. Run `./deploy.sh` (rebuild frontend).
+5. Run `php artisan optimize:clear` in the PHP container.
+
+The same applies before deploying a release without phone scanning.
+
+If a failure forces you to deploy such a release first, change only the code and keep both migrations. Waiting receipts
+stay in the database, but nobody can open them. Then deploy a release with phone scanning again, with both local-first
+flags set to `true`, and follow the steps above. Do so before the receipts are 7 days old: its first hourly cleanup
+deletes the older ones.
+
+When local-first is switched on again, remove `INVOICING_RECEIPT_SCAN_PHONE=false`. The setting refuses QR codes but does
+not delete them: one shown shortly before step 1 would work again until its time runs out, at most 60 minutes after step 1.
+To remove the setting sooner, run `delete from receipt_scan_links;` first. Receipts already sent are not affected.
 
 Server PostgreSQL invoicing data from before rollout is **unchanged** (not deleted). Users who created data only in Evolu during local-first mode will not see it in server mode until you export/restore via recovery phrase again.
 

@@ -9,13 +9,20 @@
 
     <div class="grid gap-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] items-start">
       <section class="invoicing-card-pad space-y-5">
-        <QrCameraScanner @decoded="onCode($event)" />
+        <ReceiptPhoneLink :url="inbox.url.value" :hidden="inbox.hidden.value" :opening="inbox.opening.value" :failed="inbox.failed.value" @open="inbox.open" @close="inbox.close" />
+        <p v-if="inbox.elsewhere.value.length" class="text-sm text-amber-800">
+          {{ t('invoicing.receipt_phone_elsewhere', { count: inbox.elsewhere.value.length }) }}
+          <button type="button" class="font-medium underline" @click="discardElsewhere">{{ t('invoicing.receipt_phone_elsewhere_remove') }}</button>
+        </p>
 
         <div>
-          <label class="invoicing-btn-secondary inline-block cursor-pointer" :class="{ 'opacity-60': readingPhotos }">
-            {{ readingPhotos ? t('common.loading') : t('invoicing.receipt_scan_photo') }}
-            <input type="file" class="sr-only" accept="image/*" multiple :disabled="readingPhotos" @change="onPhotos" />
-          </label>
+          <QrCameraScanner @decoded="onCode($event)">
+            <label class="invoicing-btn-secondary cursor-pointer gap-2" :class="{ 'opacity-60': readingPhotos }">
+              <InvoicingIcons name="photo" />
+              {{ readingPhotos ? t('common.loading') : t('invoicing.receipt_scan_photo') }}
+              <input type="file" class="sr-only" accept="image/*" multiple :disabled="readingPhotos" @change="onPhotos" />
+            </label>
+          </QrCameraScanner>
           <p class="mt-1 text-xs text-gray-500">{{ t('invoicing.receipt_scan_photo_hint') }}</p>
         </div>
 
@@ -49,7 +56,7 @@
             <div class="min-w-0 flex-1 space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
                 <span class="font-medium" :class="status(entry).class">{{ status(entry).text }}</span>
-                <button v-if="!saving" type="button" class="invoicing-link text-sm" @click="remove(entry)">
+                <button v-if="!saving" type="button" class="invoicing-link text-sm" :disabled="removing.has(entry)" @click="discard(entry)">
                   {{ t('invoicing.receipt_scan_remove') }}
                 </button>
               </div>
@@ -72,27 +79,29 @@
 
               <p v-if="related(entry)" class="text-sm text-amber-800">
                 {{ t(`invoicing.${related(entry)!.key}`) }}
-                <RouterLink :to="showTo(related(entry)!.row.id)" target="_blank" rel="noopener noreferrer" class="font-medium underline">
+                <RouterLink :to="showTo(related(entry)!.row.id)" target="_blank" rel="opener" class="font-medium underline">
                   {{ related(entry)!.row.internalNumber }}
                 </RouterLink>
               </p>
               <p v-if="entry.errorKey" role="alert" class="text-sm text-red-700">{{ t(entry.errorKey) }}</p>
 
+              <ReceiptPhoto v-if="entry.photo && photoOpen(entry)" :file="entry.photo" />
+
               <div class="flex flex-wrap items-center gap-3 text-sm">
                 <button v-if="(entry.lookup === 'unavailable' || (entry.lookup === 'not_found' && !receiptIdentified(entry))) && entry.state === 'review'" type="button" class="invoicing-btn-secondary" :disabled="saving" @click="lookUp(entry)">
                   {{ t('invoicing.receipt_scan_verify_again') }}
                 </button>
-                <template v-if="(editable(entry) || (entry.state === 'photo_failed' && !saving)) && receiptNeedsPhoto(entry)">
+                <template v-if="photoOpen(entry) && !savedBefore(entry)">
                   <span v-if="entry.photo" class="break-all text-gray-600">{{ t('invoicing.receipt_scan_photo_kept', { file: entry.photo.name }) }}</span>
                   <label class="invoicing-link cursor-pointer">
                     {{ t(entry.photo ? 'invoicing.receipt_scan_change_photo' : 'invoicing.receipt_scan_attach_photo') }}
                     <input type="file" class="sr-only" accept="image/*" @change="onEntryPhoto(entry, $event)" />
                   </label>
                 </template>
-                <button v-if="entry.state === 'photo_failed' && entry.photo" type="button" class="invoicing-btn-secondary" :disabled="saving" @click="retryPhoto(entry)">
-                  {{ t('common.retry') }}
+                <button v-if="entry.state === 'photo_failed' && entry.photo" type="button" class="invoicing-btn-secondary" :disabled="saving || removing.has(entry)" @click="retryPhoto(entry)">
+                  {{ t('invoicing.receipt_scan_save_photo') }}
                 </button>
-                <RouterLink v-if="entry.expenseId" :to="showTo(entry.expenseId)" target="_blank" rel="noopener noreferrer" class="invoicing-link">
+                <RouterLink v-if="entry.expenseId" :to="showTo(entry.expenseId)" target="_blank" rel="opener" class="invoicing-link">
                   {{ t('invoicing.receipt_scan_open_expense') }}
                 </RouterLink>
               </div>
@@ -119,9 +128,13 @@ import { useI18n } from 'vue-i18n';
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRouter } from 'vue-router';
 import InvoicingAppHeader from '../../components/invoicing/InvoicingAppHeader.vue';
 import InvoicingPageShell from '../../components/invoicing/InvoicingPageShell.vue';
+import InvoicingIcons from '../../components/invoicing/icons/InvoicingIcons.vue';
 import QrCameraScanner from '../../components/invoicing/QrCameraScanner.vue';
+import ReceiptPhoneLink from '../../components/invoicing/ReceiptPhoneLink.vue';
+import ReceiptPhoto from '../../components/invoicing/ReceiptPhoto.vue';
 import { useInvoicingExpenses } from '../../composables/useInvoicingExpenses';
 import { useInvoicingLayout } from '../../composables/useInvoicingLayout';
+import { useReceiptInbox } from '../../composables/useReceiptInbox';
 import { receiptEdited, receiptIdentified, receiptNeedsPhoto, receiptReady, useReceiptScan, type ScannedReceipt } from '../../composables/useReceiptScan';
 import type { EvoluExpenseRow } from '../../evolu/expenseMap';
 import { isInvoicingLocalFirst } from '../../evolu/flags';
@@ -133,6 +146,7 @@ import {
 } from '../../evolu/receiptExpenseImport';
 import type { CompanyId, ExpenseId } from '../../evolu/schema';
 import { invoicingApi } from '../../services/api';
+import type { SentReceipt } from '../../services/receiptScanLink';
 import { parseEkasaCode } from '../../utils/ekasaReceipt';
 import { expenseMutationErrorKey, extractionQuotaExceeded } from '../../utils/expenseError';
 import { receiptExpensePayload, receiptNumber, receiptNumbers } from '../../utils/receiptExpensePayload';
@@ -145,19 +159,28 @@ const localFirst = isInvoicingLocalFirst();
 const resource = useInvoicingExpenses(companyId);
 const rows = computed(() => toAppRows<EvoluExpenseRow>(resource.expenseRows.value));
 const { entries, unsaved, add, remove, lookUp } = useReceiptScan();
+const inbox = useReceiptInbox(companyId, onSent);
 
 const typed = ref('');
 const readingPhotos = ref(false);
 const saving = ref(false);
+/** Receipts whose copy on the server is being deleted. */
+const removing = ref(new Set<ScannedReceipt>());
+/** Copies on the server with a photo that the page does not show, because the receipt already had one. */
+const unseen = new Set<number>();
 type ScanQuota = { unlimited: boolean; free_remaining: number; purchased_credits: number; can_extract: boolean };
 const quota = ref<ScanQuota | null>(null);
 const notice = ref<{ text: string; warning: boolean } | null>(null);
 
 const listTo = computed(() => ({ name: 'invoicing-expenses', params: { companyId: companyId.value } }));
+/** Opened in a new tab with rel="opener": only such a tab gets the recovery phrase of this one, others ask for it. */
 const showTo = (id: string) => ({ name: 'invoicing-expense-show', params: { companyId: companyId.value, expenseId: id } });
 
-const editable = (entry: ScannedReceipt) => !saving.value && entry.lookup !== 'waiting' && (entry.state === 'review' || entry.state === 'failed')
+const editable = (entry: ScannedReceipt) => !saving.value && !removing.value.has(entry) && entry.lookup !== 'waiting' && (entry.state === 'review' || entry.state === 'failed')
   && entry.receipt?.kind !== 'unusable' && receiptIdentified(entry);
+/** Whether the photo of the receipt is still to be reviewed and saved. */
+const photoOpen = (entry: ScannedReceipt) => receiptNeedsPhoto(entry)
+  && (editable(entry) || (entry.state === 'photo_failed' && !saving.value && !removing.value.has(entry)));
 const savedBefore = (entry: ScannedReceipt) => entry.expenseId ? null
   : findReceiptExpense(rows.value, companyId.value, receiptNumbers(entry));
 const canSave = (entry: ScannedReceipt) => editable(entry) && receiptReady(entry) && !savedBefore(entry);
@@ -195,6 +218,54 @@ function onCode(text: string, photo: File | null = null): boolean {
   else if (outcome.status === 'repeated') notice.value = { text: t('invoicing.receipt_scan_repeated'), warning: true };
   else notice.value = { text: t('invoicing.receipt_scan_added'), warning: false };
   return outcome.status !== 'unknown';
+}
+
+/** A receipt from a phone. Its copy on the server is kept until the receipt is saved or removed here. */
+function onSent({ code, photo }: SentReceipt, id: number) {
+  const file = photo && new File([photo as BlobPart], 'receipt.jpg', { type: 'image/jpeg' });
+  const outcome = add(code, file);
+  if (outcome.status === 'unknown') return void inbox.discard([id]);
+  const { entry } = outcome;
+  entry.sentIds.push(id);
+  if (file && entry.photo && entry.photo !== file) unseen.add(id);
+  if (outcome.status === 'added') return void (notice.value = { text: t('invoicing.receipt_phone_received'), warning: false });
+  if (file && !entry.photo && entry.expenseId && receiptNeedsPhoto(entry)) {
+    // The expense was saved before its photo arrived. Whoever has the QR code can send one, so the user decides.
+    // Also during a removal: if that fails, the photo must be offered, or removing again would delete it unseen.
+    entry.photo = file;
+    entry.state = 'photo_failed';
+  } else if (entry.state === 'saved') settle(entry);
+}
+
+/**
+ * The receipt is saved, so the copies that a phone sent are no longer needed. One that could not be deleted comes
+ * back on the next visit as a receipt that is already saved, and so does another photo that the user has not seen.
+ */
+function settle(entry: ScannedReceipt) {
+  // A removal in progress deletes them itself and reports a failure.
+  if (removing.value.has(entry)) return;
+  const kept = receiptNeedsPhoto(entry) ? entry.sentIds.filter((id) => unseen.has(id)) : [];
+  void inbox.discard(entry.sentIds.filter((id) => !kept.includes(id)));
+  entry.sentIds = kept;
+}
+
+/** A removed receipt would come back on the next visit, so it stays listed until its copies are deleted. */
+async function discard(entry: ScannedReceipt) {
+  removing.value.add(entry);
+  entry.errorKey = null;
+  // The photo of the receipt can arrive in the meantime.
+  while (entry.sentIds.length && !entry.errorKey) {
+    const failed = await inbox.discard(entry.sentIds.splice(0));
+    entry.sentIds.unshift(...failed);
+    if (failed.length) entry.errorKey = 'invoicing.receipt_phone_remove_failed';
+  }
+  removing.value.delete(entry);
+  if (!entry.errorKey) remove(entry);
+}
+
+async function discardElsewhere() {
+  if (!window.confirm(t('invoicing.receipt_phone_elsewhere_confirm', { count: inbox.elsewhere.value.length }))) return;
+  if (!await inbox.discardElsewhere()) notice.value = { text: t('invoicing.receipt_phone_remove_failed'), warning: true };
 }
 
 function onTyped() {
@@ -235,9 +306,8 @@ async function onPhotos(event: Event) {
 
 function onEntryPhoto(entry: ScannedReceipt, event: Event) {
   const [file] = takeFiles(event);
-  if (!file) return;
-  entry.photo = file;
-  if (entry.state === 'photo_failed') void retryPhoto(entry);
+  // Saved with the expense, or by its own button: the user sees every photo first.
+  if (file) entry.photo = file;
 }
 
 /** An expense saved from this receipt in an earlier visit, when eKasa does not confirm what it states. */
@@ -275,8 +345,13 @@ watch(() => saving.value ? [] : entries.value.filter((entry) => entry.state === 
   Object.assign(entry, { expenseId: null, state: 'review', errorKey: null });
 }));
 
-async function savePhoto(entry: ScannedReceipt, company: string) {
-  if (!entry.photo || !receiptNeedsPhoto(entry)) return void (entry.state = 'saved');
+/** Stores the photo that the user saw. One that a phone sent since then waits for the user to select it. */
+async function savePhoto(entry: ScannedReceipt, company: string, reviewed: File | null) {
+  if (!entry.photo || !receiptNeedsPhoto(entry)) {
+    entry.state = 'saved';
+    return settle(entry);
+  }
+  if (entry.photo !== reviewed) return void (entry.state = 'photo_failed');
   try {
     const file = await compactReceiptPhoto(entry.photo, `blocek-${entry.issueDate}.jpg`);
     await saveManualExpenseAttachmentArchive(resource.evolu!, {
@@ -287,6 +362,7 @@ async function savePhoto(entry: ScannedReceipt, company: string) {
     });
     entry.state = 'saved';
     entry.errorKey = null;
+    settle(entry);
   } catch (error) {
     entry.state = 'photo_failed';
     entry.errorKey = expenseMutationErrorKey(error);
@@ -308,7 +384,7 @@ async function countScan(entry: ScannedReceipt, company: string): Promise<boolea
   }
 }
 
-async function saveEntry(entry: ScannedReceipt, company: string) {
+async function saveEntry(entry: ScannedReceipt, company: string, reviewed: File | null) {
   try {
     const result = await saveReceiptExpense(resource.evolu!, company as CompanyId, receiptExpensePayload(entry, t), receiptNumbers(entry));
     if (!result.ok) {
@@ -324,23 +400,24 @@ async function saveEntry(entry: ScannedReceipt, company: string) {
     entry.errorKey = expenseMutationErrorKey(error) ?? 'errors.generic';
     return;
   }
-  await savePhoto(entry, company);
+  await savePhoto(entry, company, reviewed);
 }
 
 async function saveChosen() {
   if (saving.value || !resource.evolu) return;
   // Internal numbers follow the dates of the purchases, not the order of scanning.
   const batch = chosen.value.slice().reverse().sort((a, b) => a.issueDate.localeCompare(b.issueDate));
+  const photos = batch.map((entry) => entry.photo);
   const company = companyId.value;
   saving.value = true;
   notice.value = null;
   try {
     // An exhausted limit does not end the batch: receipts filled in by hand need no extraction, and only the
     // server knows which of the others were already counted.
-    for (const entry of batch) {
+    for (const [index, entry] of batch.entries()) {
       entry.state = 'saving';
       entry.errorKey = null;
-      if (await countScan(entry, company)) await saveEntry(entry, company);
+      if (await countScan(entry, company)) await saveEntry(entry, company, photos[index]!);
     }
     const count = batch.filter((entry) => entry.expenseId).length;
     if (count) notice.value = { text: t('invoicing.receipt_scan_saved', { count }), warning: false };
@@ -350,15 +427,18 @@ async function saveChosen() {
 }
 
 async function retryPhoto(entry: ScannedReceipt) {
-  if (saving.value) return;
+  if (saving.value || removing.value.has(entry)) return;
   saving.value = true;
-  try { await savePhoto(entry, companyId.value); }
+  try { await savePhoto(entry, companyId.value, entry.photo); }
   finally { saving.value = false; }
 }
 
 // Scanned receipts live only on this page. Leaving it loads a new document, which would ask a second time.
 let leaving = false;
-const wouldLose = () => unsaved.value.some((entry) => entry.state === 'photo_failed' ? entry.photo !== null : !savedBefore(entry));
+// A receipt from a phone comes back on the next visit, unless something was filled in here.
+const comesBack = (entry: ScannedReceipt) => entry.sentIds.length > 0 && entry.receipt !== null && !receiptEdited(entry)
+  && entry.supplierName === (entry.receipt.supplierName ?? '');
+const wouldLose = () => unsaved.value.some((entry) => entry.state === 'photo_failed' ? entry.photo !== null : !savedBefore(entry) && !comesBack(entry));
 function onBeforeUnload(event: BeforeUnloadEvent) {
   if (!leaving && wouldLose()) event.preventDefault();
 }
@@ -378,6 +458,7 @@ onMounted(() => {
   rememberCompany(companyId.value);
   window.addEventListener('beforeunload', onBeforeUnload);
   void resource.refresh();
+  void inbox.poll();
   // Only informs; saving checks the limit itself.
   invoicingApi.expenses.ephemeral.isdocQuota<ScanQuota>().then((value) => { quota.value ??= value; }, () => {});
 });

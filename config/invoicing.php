@@ -14,6 +14,17 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Receipts sent by a phone
+    |--------------------------------------------------------------------------
+    | When false, or when local_first above is false, no phone can send receipts
+    | and no new QR code can be created.
+    | Receipts already sent stay readable. Used before a rollback of local-first.
+    */
+
+    'receipt_scan_phone' => filter_var(env('INVOICING_RECEIPT_SCAN_PHONE', true), FILTER_VALIDATE_BOOL),
+
+    /*
+    |--------------------------------------------------------------------------
     | Company SMTP - private host guard (SSRF protection)
     |--------------------------------------------------------------------------
     | Company SMTP settings accept an arbitrary host:port. By default hosts that

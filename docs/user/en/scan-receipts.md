@@ -2,7 +2,7 @@
 title: Scan receipts
 category: invoicing
 order: 14
-updated: 2026-12-25
+updated: 2026-12-27
 ---
 
 # Scan receipts
@@ -19,7 +19,18 @@ Add receipts from Slovak eKasa cash registers to your expenses without typing th
 3. Check the supplier, date and amount. You can edit them.
 4. Select **Add to expenses**. Until you do, the receipts exist only on this page.
 
-If the camera of your computer cannot focus on a small QR code, take a photo with your phone and upload it.
+If the camera of your computer cannot focus on a small QR code, scan the receipts with your phone.
+
+## Scan by phone
+
+1. On the scanning page on your computer, select **Scan by phone**. A QR code appears.
+2. Scan it with the camera of your phone and open the link. The phone needs no app and no sign-in.
+3. Turn on the camera on the phone and scan one receipt after another, or select **Take a photo of a receipt**. To send photos you already have, select **Upload photos**. If eKasa does not confirm a receipt, the phone asks for its photo.
+4. Check the receipts on your computer and select **Add to expenses**. They appear there within a few seconds.
+
+The QR code works for one hour, and each receipt you send extends it, for at most 12 hours. A new QR code or **Stop scanning by phone** ends the previous one. If a code shown earlier or on another device still works, the page says so and lets you stop it. Anyone who has the code can send receipts to you, but cannot see your expenses. The receipts belong to the company whose page shows the code. Other pages only show how many receipts they cannot open and let you delete them, for example when someone sent you unwanted ones.
+
+You can close the page on your computer while you scan. The receipts wait for you for 7 days. If the phone loses its connection, keep its page open until the receipts are marked as sent. If eKasa did not confirm a receipt and its photo arrives after you added it, select **Save photo** to save it. If the phone sends another photo of a receipt that already has one, the page keeps the first one. If the receipt needs a photo, the other one appears when you open the page again after adding the receipt. To use it, save the picture from the page and attach it to the expense.
 
 ## What is saved
 
@@ -33,7 +44,7 @@ A receipt that is already among the expenses of the company is not added again. 
 
 ## Photo of the receipt
 
-A photo is saved only when the details are not confirmed: eKasa did not find the receipt, did not respond, or you changed the date or the amount. A reduced version of the uploaded photo is then saved with the expense, and you can attach one if you scanned the code by camera. If the photo was not saved, for example because you closed the page, scan the receipt again and the page offers to add it. The photo of a receipt that matches eKasa is not saved. Ask your accountant whether the details from eKasa are enough to keep as a record.
+A photo is saved only when the details are not confirmed: eKasa did not find the receipt, did not respond, or you changed the date or the amount. A reduced version of the uploaded photo is then saved with the expense, and you can attach one if you scanned the code by camera. The page shows the photo before you save it; select it to enlarge it. Check that it shows this receipt, especially if it came from a phone, because Satflux does not compare them. If the photo was not saved, for example because you closed the page, scan the receipt again and the page offers to add it. The photo of a receipt that matches eKasa is not saved. Ask your accountant whether the details from eKasa are enough to keep as a record.
 
 ## Extraction limit
 
@@ -41,6 +52,6 @@ Each receipt with details from eKasa that you add to expenses uses one extractio
 
 ## Privacy
 
-Your browser sends the receipt code directly to the Slovak Financial Administration, not through Satflux. Satflux receives only a number that counts the receipt once, never the receipt code or its details. It is created with your key, so Satflux cannot tell which receipt it stands for. The QR code on a photo is read in your browser. The saved expense and photo are part of your encrypted data.
+Your browser sends the receipt code directly to the Slovak Financial Administration, not through Satflux. Satflux receives only a number that counts the receipt once, never the receipt code or its details. It is created with your key, so Satflux cannot tell which receipt it stands for. The QR code on a photo is read in your browser. Receipts from a phone, including photos, are encrypted on the phone and only your devices with the recovery phrase can read them. Satflux stores them encrypted until you add or remove them. Otherwise it deletes them automatically after 7 days. The saved expense and photo are part of your encrypted data.
 
 Scanning is available with local-first invoicing. Add receipts from other countries as ordinary expenses.

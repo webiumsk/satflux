@@ -1,0 +1,7 @@
+{
+  "id": "scan-receipts",
+  "source": "https://github.com/webiumsk/satflux/pull/484",
+  "title": "Scan Slovak receipts into expenses",
+  "body": "Add receipts from Slovak eKasa cash registers without typing them in. Open **Expenses** and select **Scan receipts**, then use the camera of your computer, upload photos or type the receipt code. You can also select **Scan by phone** and scan the QR code with your phone, which needs no app and no sign-in. Satflux fills in the supplier, date and amount from eKasa, you check them and add the receipts with one click. A receipt that is already among your expenses is not added again. Receipts travel from the phone to your computer encrypted, so Satflux cannot read them.",
+  "labels": ["feature", "invoicing"]
+}
