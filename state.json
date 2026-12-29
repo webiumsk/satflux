@@ -164,7 +164,8 @@
       "hash": "bec961bdb1bdfee7678c1a13e0f691298756271381befc7ac0f0031c84543b80",
       "source": "https://github.com/webiumsk/satflux/pull/484",
       "sourceSha": "3c8fbd9224bf8be333271418069de47a1a95d266",
-      "phase": "create_pending"
+      "phase": "created",
+      "entryId": "cl_B3PDXftqoLo46AYIOmQWe"
     }
   },
   "deploymentSha": "9dfc4166a6fd52575b831bf1fd0d31fabbb4a9a5"
