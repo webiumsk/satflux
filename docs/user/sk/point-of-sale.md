@@ -17,7 +17,7 @@ meta_description: Prijímajte Bitcoin a Lightning platby osobne cez pokladňu.
 
 ## Texty tlačidiel
 
-Texty na platobných tlačidlách môžu mať najviac 30 znakov. `{0}` zastupuje cenu, napríklad `Kúpiť za {0}`. Dlhší text uložený v minulosti sa pri otvorení nastavení skráti a tak sa aj uloží.
+Texty na platobných tlačidlách môžu mať najviac 30 znakov. Väčšina emoji sa počíta ako dva alebo viac znakov. `{0}` zastupuje cenu, napríklad `Kúpiť za {0}`. Dlhší text uložený v minulosti sa pri otvorení nastavení skráti a tak sa aj uloží.
 
 ## Prijatie platby
 

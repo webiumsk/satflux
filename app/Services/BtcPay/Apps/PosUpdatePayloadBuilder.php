@@ -32,7 +32,8 @@ class PosUpdatePayloadBuilder
             $text = mb_substr($text, 0, -1);
         }
 
-        return rtrim(preg_replace('/\{0?$/', '', $text));
+        // The class is the whitespace JavaScript's trimEnd() removes; rtrim() leaves a non-breaking space.
+        return preg_replace(['/\{0?\z/u', '/[\t-\r\p{Z}\x{FEFF}]+\z/u'], '', $text);
     }
 
     /**

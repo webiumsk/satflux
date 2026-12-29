@@ -17,7 +17,7 @@ A **Point of Sale** (PoS) turns your store into a simple checkout for in-person 
 
 ## Button texts
 
-The texts on the pay buttons can have at most 30 characters. `{0}` stands for the price, for example `Buy for {0}`. A longer text saved earlier is shortened when you open the settings and saved that way.
+The texts on the pay buttons can have at most 30 characters. Most emoji count as two or more. `{0}` stands for the price, for example `Buy for {0}`. A longer text saved earlier is shortened when you open the settings and saved that way.
 
 ## Taking a payment
 

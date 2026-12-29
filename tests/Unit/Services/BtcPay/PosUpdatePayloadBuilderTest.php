@@ -66,6 +66,10 @@ class PosUpdatePayloadBuilderTest extends TestCase
             'over the limit' => [str_repeat('á', 31), str_repeat('á', 30)],
             'cut inside the placeholder' => ['Zaplatiť bitcoinom teraz za {0} hneď', 'Zaplatiť bitcoinom teraz za'],
             'emoji across the limit' => [str_repeat('a', 29).'🎉 pay', str_repeat('a', 29)],
+            'only emoji' => [str_repeat('🎉', 16), str_repeat('🎉', 15)],
+            'space at the limit' => [str_repeat('a', 29).' pay', str_repeat('a', 29)],
+            'non-breaking space at the limit' => [str_repeat('a', 29)."\u{00A0}pay", str_repeat('a', 29)],
+            'mixed whitespace before the placeholder' => [str_repeat('a', 25)." \u{202F}\u{FEFF}{0} now", str_repeat('a', 25)],
         ];
     }
 
