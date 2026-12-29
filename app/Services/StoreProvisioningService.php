@@ -9,7 +9,6 @@ use App\Services\BtcPay\CashuService;
 use App\Services\BtcPay\Exceptions\BtcPayException;
 use App\Services\BtcPay\LightningService;
 use App\Services\BtcPay\StoreService;
-use App\Services\BtcPay\UserService;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -26,7 +25,6 @@ class StoreProvisioningService
 {
     public function __construct(
         protected StoreService $storeService,
-        protected UserService $userService,
         protected LightningService $lightningService,
         protected CashuService $cashuService,
         protected WalletConnectionService $walletConnectionService,
@@ -99,7 +97,7 @@ class StoreProvisioningService
             // delete it so the DB rollback does not leave an orphan behind.
             try {
                 $this->forgetStoreCaches($btcpayStoreId, $user);
-                $this->assignOwners($btcpayStoreId, $user);
+                $this->assignMerchantAsOwner($btcpayStoreId, $user);
 
                 $store = new Store([
                     'id' => (string) Str::uuid(),
@@ -230,9 +228,10 @@ class StoreProvisioningService
     }
 
     /**
-     * Merchant ownership is mandatory; support access is best-effort.
+     * The server key creates the store, so its BTCPay user (support access) is
+     * already an Owner. Only the merchant has to be added.
      */
-    protected function assignOwners(string $btcpayStoreId, User $user): void
+    protected function assignMerchantAsOwner(string $btcpayStoreId, User $user): void
     {
         if ($user->btcpay_user_id) {
             try {
@@ -254,32 +253,6 @@ class StoreProvisioningService
             }
         } else {
             throw new \RuntimeException('Merchant does not have a BTCPay user ID.');
-        }
-
-        // Admin as Owner (for support access)
-        try {
-            $adminBtcPayUserId = $this->userService->getAdminBtcPayUserId();
-            if (! $adminBtcPayUserId) {
-                Log::error('Could not determine admin BTCPay user ID - admin will not have access to store', [
-                    'store_id' => $btcpayStoreId,
-                    'merchant_user_id' => $user->id,
-                ]);
-            } else {
-                $this->storeService->addUserToStore($btcpayStoreId, $adminBtcPayUserId, 'Owner');
-                Log::info('Assigned admin to store after creation', [
-                    'admin_btcpay_user_id' => $adminBtcPayUserId,
-                    'store_id' => $btcpayStoreId,
-                    'merchant_user_id' => $user->id,
-                ]);
-            }
-        } catch (\Exception $e) {
-            // Don't fail the request - store is created, but admin assignment failed
-            Log::error('Failed to assign admin to store after creation - admin will not have access to store', [
-                'store_id' => $btcpayStoreId,
-                'merchant_user_id' => $user->id,
-                'error' => $e->getMessage(),
-                'error_type' => get_class($e),
-            ]);
         }
     }
 

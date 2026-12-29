@@ -7,7 +7,6 @@ use App\Services\BtcPay\CashuService;
 use App\Services\BtcPay\Exceptions\BtcPayException;
 use App\Services\BtcPay\LightningService;
 use App\Services\BtcPay\StoreService;
-use App\Services\BtcPay\UserService;
 use App\Services\BtcPay\WebhookService;
 use App\Services\StoreProvisioningService;
 use App\Services\WalletConnectionService;
@@ -19,14 +18,14 @@ class StoreProvisioningServiceTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function service(StoreService $stores, UserService $users): StoreProvisioningService
+    private function service(StoreService $stores): StoreProvisioningService
     {
         config(['services.btcpay.api_key' => 'server-key']);
         $webhooks = $this->createMock(WebhookService::class);
         $webhooks->method('replacePanelWebhookForStore')->willReturn(['id' => 'webhook-id', 'secret' => 'test-secret']);
         $this->app->instance(WebhookService::class, $webhooks);
 
-        return new StoreProvisioningService($stores, $users,
+        return new StoreProvisioningService($stores,
             $this->createMock(LightningService::class), $this->createMock(CashuService::class),
             $this->createMock(WalletConnectionService::class));
     }
@@ -44,11 +43,9 @@ class StoreProvisioningServiceTest extends TestCase
         $stores->expects($this->once())->method('addUserToStore')->with('remote-store', 'merchant-id', 'Owner')
             ->willThrowException(new BtcPayException('Invitation permission denied', 403));
         $stores->expects($this->once())->method('deleteStore')->with('remote-store', null);
-        $users = $this->createMock(UserService::class);
-        $users->expects($this->never())->method('getAdminBtcPayUserId');
 
         try {
-            $this->service($stores, $users)->create($user, $this->data());
+            $this->service($stores)->create($user, $this->data());
             $this->fail('Merchant ownership failure must abort store creation.');
         } catch (BtcPayException $e) {
             $this->assertSame(403, $e->getStatusCode());
@@ -60,7 +57,7 @@ class StoreProvisioningServiceTest extends TestCase
     {
         $stores = $this->createMock(StoreService::class);
         $stores->expects($this->never())->method('createStore');
-        $service = $this->service($stores, $this->createMock(UserService::class));
+        $service = $this->service($stores);
         foreach (['btcpay_user_id', 'btcpay_api_key'] as $missing) {
             $user = User::factory()->create([$missing => null]);
             try {
@@ -74,17 +71,15 @@ class StoreProvisioningServiceTest extends TestCase
         $this->assertDatabaseCount('stores', 0);
     }
 
-    public function test_support_assignment_failure_preserves_a_store_owned_by_the_merchant(): void
+    public function test_only_the_merchant_is_added_because_the_server_key_user_already_owns_the_store(): void
     {
         $user = User::factory()->create(['btcpay_user_id' => 'merchant-id']);
         $stores = $this->createMock(StoreService::class);
         $stores->method('createStore')->willReturn(['id' => 'remote-store']);
         $stores->expects($this->once())->method('addUserToStore')->with('remote-store', 'merchant-id', 'Owner')->willReturn([]);
         $stores->expects($this->never())->method('deleteStore');
-        $users = $this->createMock(UserService::class);
-        $users->method('getAdminBtcPayUserId')->willThrowException(new BtcPayException('Support unavailable', 503));
 
-        $store = $this->service($stores, $users)->create($user, $this->data());
+        $store = $this->service($stores)->create($user, $this->data());
 
         $this->assertSame($user->id, $store->user_id);
         $this->assertDatabaseCount('stores', 1);

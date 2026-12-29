@@ -1,5 +1,27 @@
 # Project state
 
+## BTCPay 2.5.1 compatibility for Satflux - 2026-12-29
+
+Branch `fix/btcpay-251-compatibility` is based on `master` after PR #485 and works on
+BTCPay 2.5.0 and 2.5.1. Deploy it before the host is upgraded, after the EmailConfirm
+plugin 1.1.0.
+
+BTCPay 2.5.1 accepts two calls to `POST /api/v1/stores/{storeId}/users` at once and then
+one every 30 seconds from one IP address, server administrators included. Satflux made
+two such calls for every new store, so a second store in a row failed, also for a guest.
+The merchant is now added through the EmailConfirm endpoint
+`PUT /api/v1/plugins/email-confirm/stores/{storeId}/owners/{userId}`. A host without it
+gets the core call as before. The second call, which added the user of the server key,
+is gone: that user creates the store and already owns it, and the lookup returned the ID
+of the API key instead of the user, so BTCPay answered 404.
+
+The two pay button texts of a Point of Sale are limited to 30 characters, because 2.5.1
+rejects longer ones and the whole save with them. The Pay Button code now uses the field
+name BTCPay reads for the return address (`browserRedirect`), and the Server IPN and
+Buyer email inputs are removed: BTCPay 2.4.7 to 2.5.1 ignored them under the names
+Satflux sent, and 2.5.1 has no Server IPN. Code already placed on merchant sites has to
+be generated again to use the return address.
+
 ## BTCPay 2.5.0 compatibility for Satflux - 2026-12-12
 
 Branch `fix/btcpay-250-compatibility` is based on `master` after PR #476 and
