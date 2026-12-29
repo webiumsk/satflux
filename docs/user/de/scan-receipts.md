@@ -2,7 +2,7 @@
 title: Belege scannen
 category: invoicing
 order: 14
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 
 # Belege scannen
@@ -15,7 +15,7 @@ Belege slowakischer eKasa-Kassen fügen Sie Ihren Ausgaben ohne Abtippen hinzu. 
 2. Lesen Sie den Code auf eine dieser Arten ein:
    - **Kamera einschalten** und den QR-Code des Belegs vor die Kamera halten. Sie können einen Beleg nach dem anderen zeigen.
    - **Fotos hochladen** - Sie können mehrere Fotos auf einmal auswählen.
-   - Im Feld **Belegcode** einen Handscanner verwenden oder die auf dem Beleg gedruckte UID eingeben.
+   - Im Feld **Belegcode** die auf dem Beleg gedruckte UID eingeben oder einen USB-Scanner für QR-Codes verwenden, wie Sie ihn von Ladenkassen kennen: Feld anklicken und den Code scannen.
 3. Prüfen Sie Lieferant, Datum und Betrag. Sie können die Angaben ändern.
 4. Wählen Sie **Zu den Ausgaben hinzufügen**. Bis dahin bestehen die Belege nur auf dieser Seite.
 

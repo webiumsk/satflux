@@ -2,7 +2,7 @@
 title: Skenování účtenek
 category: invoicing
 order: 14
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 
 # Skenování účtenek
@@ -15,7 +15,7 @@ updated: 2026-12-27
 2. Načtěte kód jedním ze způsobů:
    - **Zapnout kameru** a držte QR kód účtenky před kamerou. Účtenky můžete ukazovat jednu za druhou.
    - **Nahrát fotky** - najednou můžete vybrat více fotek.
-   - Do pole **Kód účtenky** načtěte kód ruční čtečkou nebo opište UID vytištěné na účtence.
+   - Do pole **Kód účtenky** opište UID vytištěné na účtence nebo použijte USB čtečku QR kódů, jakou znáte od pokladen v obchodech: klikněte do pole a načtěte kód.
 3. Zkontrolujte dodavatele, datum a částku. Údaje můžete upravit.
 4. Klikněte na **Přidat do nákladů**. Dokud to neuděláte, účtenky existují jen na této stránce.
 

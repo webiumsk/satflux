@@ -2,7 +2,7 @@
 title: Skenovanie bločkov
 category: invoicing
 order: 14
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 
 # Skenovanie bločkov
@@ -15,7 +15,7 @@ Bločky zo slovenských pokladníc eKasa pridáte do nákladov bez prepisovania.
 2. Načítajte kód jedným zo spôsobov:
    - **Zapnúť kameru** a držte QR kód bločku pred kamerou. Bločky môžete ukazovať jeden za druhým.
    - **Nahrať fotky** - naraz môžete vybrať viac fotiek.
-   - Do poľa **Kód bločku** načítajte kód ručnou čítačkou alebo prepíšte UID vytlačené na bločku.
+   - Do poľa **Kód bločku** prepíšte UID vytlačené na bločku alebo použite USB čítačku QR kódov, akú poznáte od pokladní v obchodoch: kliknite do poľa a načítajte kód.
 3. Skontrolujte dodávateľa, dátum a sumu. Údaje môžete upraviť.
 4. Kliknite na **Pridať do nákladov**. Kým to neurobíte, bločky existujú len na tejto stránke.
 

@@ -2,7 +2,7 @@
 title: Scan receipts
 category: invoicing
 order: 14
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 
 # Scan receipts
@@ -15,7 +15,7 @@ Add receipts from Slovak eKasa cash registers to your expenses without typing th
 2. Read the code in one of these ways:
    - Select **Turn on camera** and hold the QR code of the receipt in front of the camera. You can show one receipt after another.
    - Select **Upload photos**. You can choose several photos at once.
-   - Use a handheld reader in the **Receipt code** field, or type the UID printed on the receipt.
+   - In the **Receipt code** field, type the UID printed on the receipt, or use a USB QR code scanner like those at shop checkouts: select the field and scan the code.
 3. Check the supplier, date and amount. You can edit them.
 4. Select **Add to expenses**. Until you do, the receipts exist only on this page.
 
