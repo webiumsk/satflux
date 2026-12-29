@@ -35,15 +35,17 @@ describe('absolute checkout HTTP(S) destinations', () => {
   });
 });
 
-describe('Pay Button buyer identity and redirect generation', () => {
-  it('emits buyerEmail without removed notification fields or an unsupported notification toggle', async () => {
+describe('Pay Button fields and redirect generation', () => {
+  it('emits only fields the BTCPay pay button reads', async () => {
     const wrapper = payButton();
-    await wrapper.get('#buyerEmail').setValue('buyer@example.test');
+    await wrapper.get('#browserRedirect').setValue('https://example.test/paid');
     const html = (wrapper.find('textarea').element as HTMLTextAreaElement).value;
-    expect(wrapper.text()).toContain('stores.pay_button_buyer_email_help');
-    expect(wrapper.find('#receiveEmailNotifications').exists()).toBe(false);
-    expect(html).toContain('name="buyerEmail" value="buyer@example.test"');
-    expect(html).not.toMatch(/name="(?:notifyEmail|notificationEmail)"/);
+    // PayButtonViewModel of BTCPay 2.5.1; anything else is silently ignored.
+    const supported = ['storeId', 'price', 'currency', 'defaultPaymentMethod', 'checkoutDesc', 'orderId', 'browserRedirect', 'checkoutQueryString', 'submit'];
+    const names = [...html.matchAll(/ name="([^"]+)"/g)].map(match => match[1]);
+    expect(names).toContain('browserRedirect');
+    expect(names.filter(name => !supported.includes(name))).toEqual([]);
+    for (const id of ['#serverIpn', '#buyerEmail', '#receiveEmailNotifications']) expect(wrapper.find(id).exists()).toBe(false);
   });
 
   it('blocks stale code/copy for an unsafe redirect and recovers with the original query string', async () => {
@@ -52,7 +54,7 @@ describe('Pay Button buyer identity and redirect generation', () => {
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
     const generated = () => (wrapper.find('textarea').element as HTMLTextAreaElement).value;
     await wrapper.get('#browserRedirect').setValue('https://example.test/paid?order=1&lang=sk');
-    expect(generated()).toContain('name="redirectURL" value="https://example.test/paid?order=1&amp;lang=sk"');
+    expect(generated()).toContain('name="browserRedirect" value="https://example.test/paid?order=1&amp;lang=sk"');
     await wrapper.get('#browserRedirect').setValue('javascript:alert(1)');
     expect(generated()).toBe('');
     expect(wrapper.get('#browserRedirect').attributes('aria-invalid')).toBe('true');
@@ -68,10 +70,10 @@ describe('Pay Button buyer identity and redirect generation', () => {
 
   it('keeps generated attribute values escaped', async () => {
     const wrapper = payButton();
-    await wrapper.get('#buyerEmail').setValue('buyer@example.test"><img src=x>');
+    await wrapper.get('#checkoutDescription').setValue('Coffee"><img src=x>');
     const html = (wrapper.find('textarea').element as HTMLTextAreaElement).value;
-    expect(html).toContain('buyer@example.test&quot;&gt;&lt;img src=x&gt;');
-    expect(html).not.toContain('buyer@example.test"><img');
+    expect(html).toContain('Coffee&quot;&gt;&lt;img src=x&gt;');
+    expect(html).not.toContain('Coffee"><img');
   });
 });
 

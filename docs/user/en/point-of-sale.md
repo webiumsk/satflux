@@ -15,6 +15,10 @@ A **Point of Sale** (PoS) turns your store into a simple checkout for in-person 
 2. Add your products (name, price) or use a keypad for ad-hoc amounts.
 3. Open the PoS link on the device you will use at the counter.
 
+## Button texts
+
+The texts on the pay buttons can have at most 30 characters. `{0}` stands for the price, for example `Buy for {0}`. A longer text saved earlier is shortened when you open the settings and saved that way.
+
 ## Taking a payment
 
 Pick items or type an amount, show the customer the QR code, and they pay over Lightning or on-chain. The screen confirms when the payment settles.

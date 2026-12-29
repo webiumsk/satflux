@@ -589,6 +589,7 @@
                               id="customAmountPayButtonText"
                               v-model="form.customAmountPayButtonText"
                               type="text"
+                              :maxlength="POS_BUTTON_TEXT_MAX_LENGTH"
                               class="block w-full px-3 py-2 bg-gray-800 border border-gray-600 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent text-sm"
                             />
                           </div>
@@ -685,6 +686,7 @@
                           id="fixedAmountPayButtonText"
                           v-model="form.fixedAmountPayButtonText"
                           type="text"
+                          :maxlength="POS_BUTTON_TEXT_MAX_LENGTH"
                           :placeholder="t('apps.pos_buy_button_placeholder')"
                           class="block w-full px-4 py-2 bg-gray-900 border border-gray-600 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all"
                         />
@@ -1179,6 +1181,7 @@ import UpgradeModal from "../../components/stores/UpgradeModal.vue";
 import ProPlanBadge from "../../components/stores/ProPlanBadge.vue";
 import { currencies } from "../../data/currencies";
 import { useBtcPayUrl } from "../../composables/useBtcPayUrl";
+import { limitPosButtonText, POS_BUTTON_TEXT_MAX_LENGTH } from "../../utils/posButtonText";
 import { canEditPosConfig, capturePosCategories, capturePosSettings, hasPosConfigReadErrors, preserveUnchangedPosSettings, readPosProducts, serializePosCategories, type PosCategorySnapshots, type PosSettingsSnapshot } from "../../utils/posEditorConfig";
 
 const { t } = useI18n();
@@ -1462,9 +1465,9 @@ async function loadApp(clearErrors: boolean = true) {
     );
     form.value.requestCustomerData = config.requestCustomerData || "";
     form.value.fixedAmountPayButtonText =
-      config.fixedAmountPayButtonText ?? "Buy for {0}";
+      limitPosButtonText(config.fixedAmountPayButtonText ?? "Buy for {0}");
     form.value.customAmountPayButtonText =
-      config.customAmountPayButtonText ?? "Pay";
+      limitPosButtonText(config.customAmountPayButtonText ?? "Pay");
     form.value.htmlLang = config.htmlLang || "";
     form.value.htmlMetaTags = config.htmlMetaTags || "";
     form.value.redirectUrl = config.redirectUrl || "";

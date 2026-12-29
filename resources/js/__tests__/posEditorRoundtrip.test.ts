@@ -396,6 +396,14 @@ describe('PoS editor settings and product round-trip', () => {
   });
 
 
+  it('shows pay button texts saved before the 30-character limit the way they will be saved', async () => {
+    const page = await mountSpaEditor({ defaultView: 'Static', showCustomAmount: true, fixedAmountPayButtonText: 'x'.repeat(31), customAmountPayButtonText: 'Pay' });
+    const fixed = page.get('#fixedAmountPayButtonText');
+    expect((fixed.element as HTMLInputElement).value).toBe('x'.repeat(30));
+    expect(fixed.attributes('maxlength')).toBe('30');
+    expect(page.get('#customAmountPayButtonText').attributes('maxlength')).toBe('30');
+  });
+
   it.each([
     { profile: 'custom values', fields: { title: 'Custom title', description: 'Custom description', currency: 'USD', tipText: 'Custom tips', defaultTaxRate: '21.25', tipTaxRate: '8.50', taxIncludedInPrice: true, fixedAmountPayButtonText: 'Purchase {0}', customAmountPayButtonText: 'Contribute', htmlLang: 'sk', htmlMetaTags: '<meta name="description" content="Synthetic">', redirectUrl: 'https://merchant.example/complete', redirectAutomatically: false, notificationUrl: 'https://merchant.example/notify', requestCustomerData: 'email_name' } },
     { profile: 'empty values', fields: { title: '', description: '', currency: '', tipText: '', defaultTaxRate: '', tipTaxRate: '', taxIncludedInPrice: false, fixedAmountPayButtonText: '', customAmountPayButtonText: '', htmlLang: '', htmlMetaTags: '', redirectUrl: '', redirectAutomatically: false, notificationUrl: '', requestCustomerData: '' } },

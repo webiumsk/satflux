@@ -3,7 +3,7 @@ title: Pay Button
 category: payments
 order: 2
 meta_description: Přidejte na web platební tlačítko Bitcoin pomocí krátkého HTML úryvku.
-updated: 2026-10-30
+updated: 2026-12-29
 ---
 
 # Pay Button
@@ -18,8 +18,10 @@ updated: 2026-10-30
 
 Po kliknutí návštěvník otevře platební obrazovku. Pro plnohodnotný obchod použijte místo jednotlivých tlačítek integraci s WooCommerce.
 
-## Email kupujícího a návratová adresa
+## Návratová adresa po platbě
 
-Volitelný **Email kupujícího** identifikuje zákazníka na faktuře. Nezapíná emailová oznámení obchodníkovi. Ta nastavíte v emailových pravidlech obchodu.
+Volitelné **Přesměrování prohlížeče** je stránka, na kterou se zákazník po zaplacení vrátí. Musí to být úplná HTTP nebo HTTPS adresa, například `https://example.com/thanks?order=123`. Relativní cesty a jiná schémata URL se odmítnou. Před kopírováním vygenerovaného kódu opravte neplatnou adresu.
 
-Přesměrování prohlížeče musí být úplná HTTP nebo HTTPS adresa, například `https://example.com/thanks?order=123`. Relativní cesty a jiná schémata URL se odmítnou. Před kopírováním vygenerovaného kódu opravte neplatnou adresu.
+Pokud kód na vašem webu obsahuje `redirectURL`, je starší a zákazníka na tuto adresu nevrátí. Vygenerujte kód znovu a na webu ho vyměňte.
+
+Pokud chcete dostávat zprávy o platbách, nastavte emailová pravidla obchodu. Samotné tlačítko oznámení na váš server neposílá.

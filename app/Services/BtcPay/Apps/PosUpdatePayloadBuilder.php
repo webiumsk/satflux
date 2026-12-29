@@ -10,6 +10,31 @@ use Illuminate\Support\Facades\Log;
  */
 class PosUpdatePayloadBuilder
 {
+    /** BTCPay 2.5.1 rejects longer pay button texts (PR btcpayserver#7951). */
+    public const MAX_BUTTON_TEXT_LENGTH = 30;
+
+    public const BUTTON_TEXT_FIELDS = ['fixedAmountPayButtonText', 'customAmountPayButtonText'];
+
+    /**
+     * Shorten a pay button text the way BTCPay does on the storefront, in UTF-16
+     * units, without leaving a part of the `{0}` price placeholder behind.
+     * Keep in sync with resources/js/utils/posButtonText.ts.
+     */
+    public static function limitButtonText(string $text): string
+    {
+        $utf16Length = fn (string $value): int => intdiv(strlen(mb_convert_encoding($value, 'UTF-16LE', 'UTF-8')), 2);
+        if ($utf16Length($text) <= self::MAX_BUTTON_TEXT_LENGTH) {
+            return $text;
+        }
+
+        $text = mb_substr($text, 0, self::MAX_BUTTON_TEXT_LENGTH);
+        while ($utf16Length($text) > self::MAX_BUTTON_TEXT_LENGTH) {
+            $text = mb_substr($text, 0, -1);
+        }
+
+        return rtrim(preg_replace('/\{0?$/', '', $text));
+    }
+
     /**
      * @return array PUT body for /api/v1/apps/pos/{appId}
      */
@@ -54,6 +79,9 @@ class PosUpdatePayloadBuilder
                     $filteredConfig[$btcpayField] = null;
 
                     continue;
+                }
+                if (is_string($value) && in_array($btcpayField, self::BUTTON_TEXT_FIELDS, true)) {
+                    $value = self::limitButtonText($value);
                 }
                 // Skip null values (but keep empty strings, 0, false, and empty arrays)
                 if ($value !== null) {

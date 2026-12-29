@@ -15,6 +15,10 @@ meta_description: Prijímajte Bitcoin a Lightning platby osobne cez pokladňu.
 2. Pridajte produkty (názov, cena) alebo použite klávesnicu na ľubovoľné sumy.
 3. Otvorte odkaz pokladne na zariadení, ktoré použijete pri pulte.
 
+## Texty tlačidiel
+
+Texty na platobných tlačidlách môžu mať najviac 30 znakov. `{0}` zastupuje cenu, napríklad `Kúpiť za {0}`. Dlhší text uložený v minulosti sa pri otvorení nastavení skráti a tak sa aj uloží.
+
 ## Prijatie platby
 
 Vyberte položky alebo zadajte sumu, ukážte zákazníkovi QR kód a ten zaplatí cez Lightning alebo on-chain. Obrazovka potvrdí, keď je platba vysporiadaná.
