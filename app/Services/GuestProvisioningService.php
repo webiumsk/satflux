@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Models\Store;
 use App\Models\User;
 use App\Services\BtcPay\BtcPayClient;
-use App\Services\BtcPay\Exceptions\BtcPayException;
 use App\Services\BtcPay\StoreService;
 use App\Services\BtcPay\UserService;
 use App\Services\BtcPay\WebhookService;
@@ -187,9 +186,8 @@ class GuestProvisioningService
                 Cache::forget("btcpay:store:{$btcpayStoreId}:".md5($btcpayApiKey));
             }
 
+            // The server key created the store, so its BTCPay user is already an Owner.
             $this->storeService->addUserToStore($btcpayStoreId, $btcpayUserId, 'Owner');
-
-            $this->attachBtcpayServerKeyUserToGuestStore((string) $btcpayStoreId);
 
             try {
                 $webhookData = $this->webhookService->replacePanelWebhookForStore($btcpayStoreId, $btcpayApiKey);
@@ -336,41 +334,6 @@ class GuestProvisioningService
                 0,
                 $e
             );
-        }
-    }
-
-    /**
-     * Same as StoreController after store create: add the BTCPay user tied to the server Greenfield key (BTCPAY_API_KEY) as Owner.
-     */
-    private function attachBtcpayServerKeyUserToGuestStore(string $btcpayStoreId): void
-    {
-        try {
-            $adminBtcPayUserId = $this->userService->getAdminBtcPayUserId();
-            if (! $adminBtcPayUserId) {
-                Log::error('Guest store: could not determine server API key BTCPay user ID', [
-                    'btcpay_store_id' => $btcpayStoreId,
-                ]);
-
-                return;
-            }
-
-            $this->storeService->addUserToStore($btcpayStoreId, $adminBtcPayUserId, 'Owner');
-            Log::info('Assigned server API key user to guest store as Owner', [
-                'btcpay_store_id' => $btcpayStoreId,
-                'admin_btcpay_user_id' => $adminBtcPayUserId,
-            ]);
-        } catch (BtcPayException $e) {
-            Log::error('Failed to assign server API key user to guest store', [
-                'btcpay_store_id' => $btcpayStoreId,
-                'error' => $e->getMessage(),
-                'error_type' => $e::class,
-            ]);
-        } catch (\Exception $e) {
-            Log::error('Unexpected error when assigning server API key user to guest store', [
-                'btcpay_store_id' => $btcpayStoreId,
-                'error' => $e->getMessage(),
-                'error_type' => $e::class,
-            ]);
         }
     }
 }

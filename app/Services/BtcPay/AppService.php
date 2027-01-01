@@ -361,6 +361,9 @@ class AppService
                     }
                 }
             }
+            if (is_string($value) && $appTypeLower === 'pointofsale' && in_array($key, PosUpdatePayloadBuilder::BUTTON_TEXT_FIELDS, true)) {
+                $value = PosUpdatePayloadBuilder::limitButtonText($value);
+            }
             $requestBody[$key] = $value;
         }
 

@@ -1,0 +1,9 @@
+{
+  "id": "pay-button-return-address",
+  "source": "https://github.com/webiumsk/satflux/pull/486",
+  "title": "Pay Button returns customers to your page",
+  "body": "The code generated for the Pay Button now sends customers back to the return address you set. If the code on your website contains `redirectURL`, generate it again and replace it. The Server IPN and Buyer email fields were removed because they had no effect. Texts on the Point of Sale pay buttons are now limited to 30 characters.",
+  "labels": [
+    "fix"
+  ]
+}

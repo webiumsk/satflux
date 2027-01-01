@@ -587,6 +587,7 @@ class BtcPayClient
             'server', 'api-keys', 'tokens', 'plans', 'addresses', 'payouts',
             'onchain', 'derivation-schemes', 'pull-payments', 'cashumelt',
             'satflux-tickets', 'store', 'settings', 'name', 'logo', 'current',
+            'plugins', 'email-confirm', 'owners',
         ], true);
         $segments = explode('/', trim($path, '/'));
         foreach ($segments as &$segment) {

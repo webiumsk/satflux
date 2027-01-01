@@ -52,7 +52,7 @@ class GuestProvisioningServiceTest extends TestCase
 
     public function test_guest_store_name_is_derived_from_guest_email_token(): void
     {
-        $svc = $this->makeServiceForHappyPath();
+        $svc = $this->makeServiceForHappyPath(provisions: false);
 
         $this->assertSame(
             'My Store - 6WPQ3GRT',
@@ -130,12 +130,11 @@ class GuestProvisioningServiceTest extends TestCase
         $this->assertTrue($repair->withoutOverlapping);
     }
 
-    private function makeServiceForHappyPath(?callable $onCreateStore = null, bool $webhookFails = false): GuestProvisioningService
+    private function makeServiceForHappyPath(?callable $onCreateStore = null, bool $webhookFails = false, bool $provisions = true): GuestProvisioningService
     {
         $userService = $this->createMock(UserService::class);
         $userService->method('createUser')->willReturn(['id' => 'btcpay-user-1', 'emailConfirmed' => true]);
         $userService->method('createApiKey')->willReturn(['apiKey' => 'merchant-key']);
-        $userService->method('getAdminBtcPayUserId')->willReturn('admin-user');
 
         $storeService = $this->createMock(StoreService::class);
         $storeService->method('createStore')->willReturnCallback(function (array $data) use ($onCreateStore) {
@@ -145,7 +144,8 @@ class GuestProvisioningServiceTest extends TestCase
 
             return ['id' => 'btcpay-store-1'];
         });
-        $storeService->method('addUserToStore')->willReturn([]);
+        // Only the guest: the server key user already owns the store it created.
+        $storeService->expects($provisions ? $this->once() : $this->never())->method('addUserToStore')->with('btcpay-store-1', 'btcpay-user-1', 'Owner')->willReturn([]);
 
         $webhookService = $this->createMock(WebhookService::class);
         if ($webhookFails) {

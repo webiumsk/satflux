@@ -118,8 +118,14 @@ class StoreService
     }
 
     /**
-     * Add a user to a store.
+     * Add an existing BTCPay user to a store.
      * Requires server-level API key with store management permissions.
+     *
+     * Owners go through our EmailConfirm plugin when it offers the endpoint:
+     * since BTCPay 2.5.1 (PR btcpayserver#7943) the core endpoint accepts two
+     * calls at once and then one every 30 seconds per IP address, server
+     * administrators included, so the second store in a row would fail. Hosts
+     * without the plugin endpoint keep using the core one.
      *
      * Since BTCPay 2.4.4 (PR btcpayserver#7519) this endpoint creates a
      * pending invitation by default, which the merchant would never see -
@@ -138,6 +144,10 @@ class StoreService
     public function addUserToStore(string $storeId, string $userId, string $role = 'Owner'): array
     {
         try {
+            if ($role === 'Owner' && ($owner = $this->addOwnerThroughPlugin($storeId, $userId)) !== null) {
+                return $owner;
+            }
+
             return $this->client->post("/api/v1/stores/{$storeId}/users", [
                 'userId' => $userId,
                 'role' => $role,
@@ -191,6 +201,28 @@ class StoreService
                 throw $e;
             }
             // Re-throw other errors
+            throw $e;
+        }
+    }
+
+    /**
+     * @return array|null Result of the plugin, or null when the core endpoint has to be used
+     *
+     * @throws BtcPayException
+     */
+    private function addOwnerThroughPlugin(string $storeId, string $userId): ?array
+    {
+        try {
+            return $this->client->put("/api/v1/plugins/email-confirm/stores/{$storeId}/owners/{$userId}", []);
+        } catch (BtcPayException $e) {
+            // A 404 without an error code means the route does not exist (plugin missing,
+            // disabled or older than 1.1.0). 401/403: this key may not use the plugin
+            // endpoint, which says nothing about the core one.
+            $routeMissing = $e->getStatusCode() === 404 && $e->getErrorCode() === null;
+            if ($routeMissing || in_array($e->getStatusCode(), [401, 403], true)) {
+                return null;
+            }
+
             throw $e;
         }
     }

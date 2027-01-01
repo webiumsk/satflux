@@ -471,53 +471,14 @@
         </div>
       </div>
 
-      <!-- Payment Notifications -->
+      <!-- After the payment -->
       <div
         class="bg-gray-800 shadow-xl rounded-2xl border border-gray-700 overflow-hidden"
       >
         <div class="p-6 md:p-8 space-y-6">
           <h2 class="text-xl font-bold text-white mb-4">
-            {{ t('stores.pay_button_payment_notifications') }}
+            {{ t('stores.pay_button_after_payment') }}
           </h2>
-
-          <div>
-            <label
-              for="serverIpn"
-              class="block text-sm font-medium text-gray-300 mb-1"
-            >
-              {{ t('stores.pay_button_server_ipn') }}
-            </label>
-            <input
-              id="serverIpn"
-              v-model="form.serverIpn"
-              type="url"
-              placeholder="https://example.com/webhook"
-              class="block w-full px-4 py-2 bg-gray-900 border border-gray-600 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all"
-            />
-            <p class="mt-1 text-xs text-gray-500">
-              The URL to post purchase data.
-            </p>
-          </div>
-
-          <div>
-            <label
-              for="buyerEmail"
-              class="block text-sm font-medium text-gray-300 mb-1"
-            >
-              {{ t('stores.pay_button_buyer_email') }}
-            </label>
-            <input
-              id="buyerEmail"
-              v-model="form.buyerEmail"
-              type="email"
-              placeholder="user@example.com"
-              aria-describedby="pay-button-buyer-email-help"
-              class="block w-full px-4 py-2 bg-gray-900 border border-gray-600 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all"
-            />
-            <p id="pay-button-buyer-email-help" class="mt-1 text-xs text-gray-500">
-              {{ t('stores.pay_button_buyer_email_help') }}
-            </p>
-          </div>
 
           <div>
             <label
@@ -722,8 +683,6 @@ const form = ref({
   stepAmount: 1,
   simpleInputStyle: false,
   fitButtonInline: false,
-  serverIpn: "",
-  buyerEmail: "",
   browserRedirect: "",
   checkoutQueryString: "",
 });
@@ -1014,16 +973,8 @@ function generateHtmlCode(): string {
     html += `  <input type="hidden" name="orderId" value="${escapeAttr(form.value.orderId)}" />
 `;
   }
-  if (form.value.serverIpn) {
-    html += `  <input type="hidden" name="notificationURL" value="${escapeAttr(form.value.serverIpn)}" />
-`;
-  }
-  if (form.value.buyerEmail) {
-    html += `  <input type="hidden" name="buyerEmail" value="${escapeAttr(form.value.buyerEmail)}" />
-`;
-  }
   if (form.value.browserRedirect) {
-    html += `  <input type="hidden" name="redirectURL" value="${escapeAttr(form.value.browserRedirect)}" />
+    html += `  <input type="hidden" name="browserRedirect" value="${escapeAttr(form.value.browserRedirect)}" />
 `;
   }
   if (form.value.checkoutQueryString) {

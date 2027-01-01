@@ -3,7 +3,7 @@ title: Pay Button
 category: payments
 order: 2
 meta_description: Fügen Sie mit einem HTML-Ausschnitt eine Bitcoin-Zahlungsschaltfläche auf Ihrer Website ein.
-updated: 2026-10-30
+updated: 2026-12-29
 ---
 
 # Pay Button
@@ -18,8 +18,10 @@ Ein **Pay Button** ist ein HTML-Ausschnitt, mit dem Sie Bitcoin oder Lightning a
 
 Beim Anklicken öffnet der Besucher die Zahlungsansicht. Für einen vollständigen Onlineshop verwenden Sie die WooCommerce-Integration anstelle einzelner Schaltflächen.
 
-## Käufer-E-Mail und Rücksprungadresse
+## Rücksprungadresse nach der Zahlung
 
-Die optionale **E-Mail des Käufers** identifiziert den Kunden auf der Rechnung. Sie aktiviert keine E-Mail-Benachrichtigungen an Händler. Richten Sie diese über die E-Mail-Regeln des Shops ein.
+Die optionale **Browser-Weiterleitung** ist die Seite, zu der Kunden nach der Zahlung zurückkehren. Sie muss eine vollständige HTTP- oder HTTPS-Adresse sein, etwa `https://example.com/thanks?order=123`. Relative Pfade und andere URL-Schemata werden abgelehnt. Korrigieren Sie ungültige Adressen, bevor Sie den erzeugten Code kopieren.
 
-Die Browser-Weiterleitung muss eine vollständige HTTP- oder HTTPS-Adresse sein, etwa `https://example.com/thanks?order=123`. Relative Pfade und andere URL-Schemata werden abgelehnt. Korrigieren Sie ungültige Adressen, bevor Sie den erzeugten Code kopieren.
+Wenn der Code auf Ihrer Website `redirectURL` enthält, ist er älter und leitet Kunden nicht zu dieser Adresse zurück. Erzeugen Sie den Code neu und ersetzen Sie ihn auf Ihrer Website.
+
+Um über Zahlungen informiert zu werden, richten Sie die E-Mail-Regeln des Shops ein. Die Schaltfläche selbst sendet keine Benachrichtigungen an Ihren Server.
